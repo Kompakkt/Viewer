@@ -56,17 +56,13 @@ export class TranslateService {
     }
 
     const bundles = this.bundleMap();
-    if (bundles[locale]) {
-      console.log('[TranslateService] Requested locale already loaded');
-      return;
-    }
+    if (bundles[locale]) return;
 
     this.#http
       .get(sources[locale], { responseType: 'text' })
       .pipe(first())
       .subscribe(content => {
         if (!content) return;
-        console.log('[TranslateService] Got content', content);
         const resource = new FluentResource(content);
         const bundle = new FluentBundle(locale);
         bundle.addResource(resource);
@@ -78,10 +74,7 @@ export class TranslateService {
 
   requestLanguage(locale: string) {
     const sources = this.sourceMap();
-    if (!sources[locale]) {
-      console.warn('[TranslateService] Requested locale is not available in sources');
-      return;
-    }
+    if (!sources[locale]) return;
     this.#requestedLocale.set(locale);
   }
 
@@ -98,10 +91,7 @@ export class TranslateService {
     const defaultLocale = this.defaultLocale();
     const localeBundle: FluentBundle | undefined = bundles[locale];
     const defaultBundle: FluentBundle | undefined = bundles[defaultLocale];
-    if (!localeBundle && !defaultBundle) {
-      console.log('[TranslateService] No bundle ready for request', { key, args });
-      return key;
-    }
+    if (!localeBundle && !defaultBundle) return key;
 
     const translatedKey = (() => {
       fromLocale: {

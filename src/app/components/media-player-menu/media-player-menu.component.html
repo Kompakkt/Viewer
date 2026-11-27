@@ -17,7 +17,7 @@
   [attr.data-mouse-time]="mouseTime() | prettyTime"
 ></div>
 <div class="playtime-label">
-  <span>{{ mediaElement()?.currentTime ?? 0 | prettyTime }}</span>
+  <span>{{ currentTime() | prettyTime }}</span>
   <span>{{ totalDuration() | prettyTime }}</span>
 </div>
 

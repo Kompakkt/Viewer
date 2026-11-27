@@ -35,6 +35,8 @@ import {
   Color3,
   DirectionalLight,
   ShadowGenerator,
+  Tags,
+  MeshBuilder,
 } from '@babylonjs/core';
 import '@babylonjs/core/Debug/debugLayer';
 import '@babylonjs/inspector';
@@ -127,10 +129,9 @@ export class BabylonService {
   audioEffectRef = effect(() => {
     const audio = this.containers.audio();
     if (!audio) return;
-    // Define as function so we can unregister by variable name
-    let renderAudio = () => beforeAudioRender(this.scene, audio);
+    // Named so clearScene can unregister it by callback name
+    const renderAudio = () => beforeAudioRender(audio);
     this.scene.registerBeforeRender(renderAudio);
-    this.scene.registerAfterRender(renderAudio);
   });
 
   public cameraManager = {
@@ -503,23 +504,25 @@ export class BabylonService {
   }
 
   private clearScene() {
+    // Audio & Video, before the meshes so the spectrogram can dispose its own plane
+    const audio = this.containers.audio();
+    const video = this.containers.video();
+    if (audio) {
+      audio.audio.dispose();
+      audio.analyzer?.disconnect();
+      audio.analyzerSink?.disconnect();
+      audio.spectrogram.dispose();
+    }
+    if (video) {
+      video.video.pause();
+      video.video.remove();
+    }
     // Meshes
     this.scene.meshes.forEach(mesh => mesh.dispose());
     this.scene.meshes = [];
     // Lights
     this.scene.lights.forEach(light => light.dispose());
     this.scene.lights = [];
-    // Audio & Video
-    const audio = this.containers.audio();
-    const video = this.containers.video();
-    if (audio) {
-      audio.audio.dispose();
-    }
-    // Video
-    if (video) {
-      video.video.pause();
-      video.video.remove();
-    }
     // Unregister renderers
     const preObservers = this.scene.onBeforeRenderObservable['_observers'];
     const postObservers = this.scene.onAfterRenderObservable['_observers'];
@@ -556,13 +559,9 @@ export class BabylonService {
 
     switch (mediaType) {
       case 'audio':
-        const meshes = this.containers.entity()?.meshes;
-        if (!meshes) {
-          throw new Error('No meshes found');
-        }
-        return loadAudio(rootUrl, this.scene, meshes).then(result => {
-          this.containers.audio.set(result);
-          return [];
+        return loadAudio(rootUrl, this.scene).then(({ container, meshes }) => {
+          this.containers.audio.set(container);
+          return meshes;
         });
       case 'video':
         return loadVideo(rootUrl, this.scene).then(result => {

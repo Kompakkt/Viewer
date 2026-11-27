@@ -1,8 +1,8 @@
 import {
   AbstractMesh,
   ActionManager,
-  Analyser,
-  Engine,
+  Color3,
+  Constants,
   ExecuteCodeAction,
   GaussianSplattingMesh,
   ImportMeshAsync,
@@ -21,6 +21,7 @@ import {
   VideoTexture,
 } from '@babylonjs/core';
 import '@babylonjs/loaders';
+import { AudioSpectrogram } from '../audio-spectrogram';
 import { IAudioContainer, IImageContainer, IVideoContainer } from '../container.interfaces';
 
 let counter = 0;
@@ -197,9 +198,20 @@ export const loadImage = async (rootUrl: string, scene: Scene, isDefault?: boole
 export const loadVideo = async (rootUrl: string, scene: Scene) => {
   const filename = Tools.GetFilename(rootUrl);
 
-  // TODO: Reject on videoTexture fails loading?
-  return new Promise<IVideoContainer>((resolve, __) => {
-    const videoTexture = new VideoTexture(`Video: ${filename}`, rootUrl, scene, false);
+  return new Promise<IVideoContainer>((resolve, reject) => {
+    const videoTexture = new VideoTexture(
+      `Video: ${filename}`,
+      rootUrl,
+      scene,
+      false,
+      false,
+      Constants.TEXTURE_TRILINEAR_SAMPLINGMODE,
+      { autoPlay: true, autoUpdateTexture: true, loop: true },
+      (message, exception) => {
+        console.error('[loadVideo] Loading video failed:', message);
+        reject(JSON.stringify({ message, exception }));
+      },
+    );
     videoTexture.onLoadObservable.add(texture => {
       const video = videoTexture.video;
       const { plane } = createVideoScene(videoTexture, texture, scene);
@@ -207,8 +219,6 @@ export const loadVideo = async (rootUrl: string, scene: Scene) => {
       resolve(newContainer);
       return newContainer;
     });
-  }).then(resultContainer => {
-    return resultContainer;
   });
 };
 
@@ -227,6 +237,8 @@ const createVideoScene = (videoTexture: VideoTexture, texture: Texture, scene: S
 
   groundVideo.material = videoMat;
   videoMat.diffuseTexture = videoTexture;
+  videoMat.emissiveColor = new Color3(1, 1, 1);
+  videoMat.disableLighting = true;
 
   // Click on plane -> start/ stop sound
   groundVideo.isPickable = true;
@@ -242,36 +254,51 @@ const createVideoScene = (videoTexture: VideoTexture, texture: Texture, scene: S
   return { plane };
 };
 
-export const loadAudio = async (rootUrl: string, scene: Scene, meshes: AbstractMesh[]) => {
+export const loadAudio = async (
+  rootUrl: string,
+  scene: Scene,
+): Promise<{ container: IAudioContainer; meshes: AbstractMesh[] }> => {
   const filename = Tools.GetFilename(rootUrl);
-  return fetch(rootUrl)
-    .then(response => response.arrayBuffer())
-    .then(async (arrayBuffer): Promise<IAudioContainer> => {
-      const audio = await new Promise<Sound>((resolve, __) => {
-        const sound = new Sound(`Audio: ${filename}`, arrayBuffer, scene, () => {
-          resolveSound();
-        });
-        const resolveSound = () => resolve(sound);
-      });
-
-      const { analyser } = createAudioScene(audio, scene, meshes);
-      return { audio, analyser };
-    });
-};
-
-const createAudioScene = (audio: Sound, scene: Scene, meshes: AbstractMesh[]) => {
-  // audio analyser
-  const analyser = new Analyser(scene);
-  // TODO: AudioEngine implements IAudioEngine
-  (Engine.audioEngine as any).connectToAnalyser(analyser);
-  analyser.FFT_SIZE = 4096;
-  analyser.SMOOTHING = 0.9;
-
-  // Click on cube -> start/ stop sound
-  meshes.forEach(mesh => {
-    Tags.AddTagsTo(mesh, 'audioCenter');
-    mesh.isPickable = true;
+  const audio = await new Promise<Sound>(resolve => {
+    const sound = new Sound(
+      `Sound: ${filename}`,
+      rootUrl,
+      scene,
+      () => {
+        resolve(sound);
+      },
+      { autoplay: false, loop: true, streaming: false },
+    );
   });
 
-  return { analyser };
+  const spectrogram = new AudioSpectrogram(scene);
+  const { analyzer, analyzerSink } = createAudioAnalyzer(audio);
+
+  return { container: { audio, analyzer, analyzerSink, spectrogram }, meshes: [spectrogram.plane] };
+};
+
+const createAudioAnalyzer = (
+  audio: Sound,
+): { analyzer?: AnalyserNode; analyzerSink?: GainNode } => {
+  const gain = audio.getSoundGain();
+  if (!gain) {
+    console.warn('[loadAudio] Sound gain node unavailable, audio spectrogram disabled');
+    return {};
+  }
+
+  const context = gain.context;
+  const analyzer = context.createAnalyser();
+  analyzer.fftSize = 4096;
+  analyzer.smoothingTimeConstant = 0.8;
+  analyzer.minDecibels = -90;
+  analyzer.maxDecibels = -20;
+
+  // A silent sink keeps the analyzer part of the rendered graph without doubling the output
+  const analyzerSink = context.createGain();
+  analyzerSink.gain.value = 0;
+  gain.connect(analyzer);
+  analyzer.connect(analyzerSink);
+  analyzerSink.connect(context.destination);
+
+  return { analyzer, analyzerSink };
 };

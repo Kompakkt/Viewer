@@ -1,4 +1,4 @@
-import { effect, EventEmitter, inject, Injectable, Output, signal } from '@angular/core';
+import { effect, EventEmitter, inject, Injectable, Output, signal, untracked } from '@angular/core';
 import {
   Color3,
   Mesh,
@@ -96,8 +96,12 @@ export class EntitySettingsService {
 
   constructor() {
     effect(() => {
-      const { entity, meshes, settings } = this.processing.state();
-      if (!entity || !meshes) return;
+      const entity = this.processing.entity();
+      const meshes = this.processing.meshes();
+      if (!entity) return;
+      // settings are read untracked: localSettings changes are applied imperatively
+      // (loadRotation/loadScaling) and must not re-run the whole setup pipeline
+      const settings = untracked(() => this.processing.localSettings());
       console.log('[EntitySettingsService]', entity?._id, {
         settings,
         entity,
@@ -267,13 +271,12 @@ export class EntitySettingsService {
   }
 
   private loadSettings() {
-    const mediaType = this.processing.mediaType();
     const hasMeshSettings = this.processing.hasMeshSettings();
     this.initialiseCamera();
     this.loadCameraInititalPosition();
     this.loadBackgroundSettings();
     this.initialiseLights();
-    if (hasMeshSettings || mediaType === 'audio') {
+    if (hasMeshSettings) {
       this.loadRotation();
       this.loadScaling();
     }
@@ -390,12 +393,15 @@ export class EntitySettingsService {
       throw new Error('RotationQuaternion for center missing: loadRotation');
     }
 
+    // read from the processing signal (not entitySettings()): the settings editor replaces
+    // that object on rotation changes, the entitySettings mirror is only synced on setup
+    const settings = this.processing.localSettings();
     this.entitySettings.update(state => ({
       ...state,
       rotation: {
-        x: isDegreeSpectrum(state.rotation.x),
-        y: isDegreeSpectrum(state.rotation.y),
-        z: isDegreeSpectrum(state.rotation.z),
+        x: isDegreeSpectrum(settings.rotation.x),
+        y: isDegreeSpectrum(settings.rotation.y),
+        z: isDegreeSpectrum(settings.rotation.z),
       },
     }));
     const rotation = this.entitySettings().rotation;
@@ -540,7 +546,7 @@ export class EntitySettingsService {
       throw new Error('Center missing: loadScaling');
     }
 
-    const scale = getScaleVector(this.entitySettings().scale);
+    const scale = getScaleVector(this.processing.localSettings().scale);
     this.center.scaling = new Vector3(scale.x, scale.y, scale.z);
 
     this.entitySize.set({
@@ -611,6 +617,9 @@ export class EntitySettingsService {
 
   // Load cameraPosition
   public loadCameraInititalPosition() {
+    // Audio framing is derived from the spectrogram plane, see CameraHandlerService.setupCamera
+    if (this.processing.mediaType() === 'audio') return;
+
     const cameraSettings = this.entitySettings().cameraPositionInitial;
 
     // Saved position is { x: alpha, y: beta, z: radius } (spherical ArcRotate)

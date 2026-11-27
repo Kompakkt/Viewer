@@ -7,12 +7,11 @@ import {
   PipeTransform,
   signal,
   OnDestroy,
-  OnInit,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Sound } from '@babylonjs/core';
 import { ButtonComponent, SliderComponent } from '@kompakkt/komponents';
-import { interval, Subscription } from 'rxjs';
+import { fromEvent, interval, Subscription } from 'rxjs';
 import { BabylonService } from 'src/app/services/babylon/babylon.service';
 
 @Pipe({ name: 'prettyTime' })
@@ -40,14 +39,40 @@ class PrettyTimePipe implements PipeTransform {
   templateUrl: './media-player-menu.component.html',
   styleUrl: './media-player-menu.component.scss',
 })
-export class MediaPlayerMenuComponent implements OnInit, OnDestroy {
+export class MediaPlayerMenuComponent implements OnDestroy {
   #babylon = inject(BabylonService);
+
+  ngOnDestroy() {
+    this.#mediaElSubscriptions.forEach(sub => sub.unsubscribe());
+    this.#mediaElSubscriptions = [];
+  }
 
   mediaElement = computed(() => {
     return this.#babylon.containers.video()?.video ?? this.#babylon.containers.audio()?.audio;
   });
+  #mediaElSubscriptions: Subscription[] = [];
   _mediaElChangedRef = effect(() => {
     const el = this.mediaElement();
+    this.#mediaElSubscriptions.forEach(sub => sub.unsubscribe());
+    this.#mediaElSubscriptions = [];
+    this.currentTime.set(0);
+    if (el instanceof Sound) {
+      // Sound exposes no change events, so its playback state is polled
+      this.#syncSound(el);
+      this.#mediaElSubscriptions.push(interval(100).subscribe(() => this.#syncSound(el)));
+    } else if (el) {
+      this.#mediaElSubscriptions.push(
+        fromEvent(el, 'play').subscribe(() => this.isPlaying.set(true)),
+        fromEvent(el, 'pause').subscribe(() => this.isPlaying.set(false)),
+        fromEvent(el, 'timeupdate').subscribe(() => this.#syncVideo()),
+        fromEvent(el, 'volumechange').subscribe(() =>
+          this.currentVolumePercentage.set(this.#currentVolumePercentageGetter()),
+        ),
+      );
+      this.isPlaying.set(!el.paused);
+      this.currentTime.set(this.#position(el.currentTime));
+      this.currentVolumePercentage.set(el.volume * 100);
+    }
     console.log('[MediaPlayerMenuComponent] Media element changed:', el);
   });
   totalDuration = computed(() => {
@@ -60,26 +85,37 @@ export class MediaPlayerMenuComponent implements OnInit, OnDestroy {
     }
   });
   isPlaying = signal(false);
+  currentTime = signal(0);
   currentVolumePercentage = signal(0);
   playPercentage = signal(0);
 
-  #isPlaying() {
+  #syncSound(sound: Sound) {
+    this.isPlaying.set(sound.isPlaying);
+    this.currentTime.set(this.#position(sound.currentTime));
+    this.currentVolumePercentage.set(sound.getVolume() * 100);
+    this.playPercentage.set(this.#playPercentage());
+  }
+
+  #syncVideo() {
     const el = this.mediaElement();
-    if (!el) return false;
-    if (el instanceof Sound) {
-      return el.isPlaying;
-    } else {
-      return !el.paused;
-    }
+    if (!el || el instanceof Sound) return;
+    this.currentTime.set(this.#position(el.currentTime));
+    this.playPercentage.set(this.#playPercentage());
+  }
+
+  // Looping Babylon sounds keep counting past their duration, unlike media elements
+  #position(value: number) {
+    const duration = this.totalDuration();
+    if (duration <= 0) return 0;
+    return value % duration;
   }
 
   #playPercentage() {
     const el = this.mediaElement();
     if (!el) return 0;
-    const duration = el instanceof Sound ? (el.getAudioBuffer()?.duration ?? 0) : el.duration;
-    if (duration === 0) return 0;
-    const currentTime = el.currentTime;
-    return (currentTime / duration) * 100;
+    const duration = this.totalDuration();
+    if (duration <= 0) return 0;
+    return (this.#position(el.currentTime) / duration) * 100;
   }
 
   #currentVolumePercentageGetter() {
@@ -96,21 +132,6 @@ export class MediaPlayerMenuComponent implements OnInit, OnDestroy {
     const el = this.mediaElement();
     if (!el) return;
     void (this.isPlaying() ? el.pause() : el.play());
-  }
-
-  #signalSubscription?: Subscription;
-  ngOnInit() {
-    this.#signalSubscription = interval(200).subscribe(() => this.#updateSignals());
-    this.#updateSignals();
-  }
-  ngOnDestroy() {
-    this.#signalSubscription?.unsubscribe();
-  }
-
-  #updateSignals() {
-    this.currentVolumePercentage.set(this.#currentVolumePercentageGetter());
-    this.playPercentage.set(this.#playPercentage());
-    this.isPlaying.set(this.#isPlaying());
   }
 
   setVolume(percentage: number) {
@@ -138,10 +159,18 @@ export class MediaPlayerMenuComponent implements OnInit, OnDestroy {
     const el = this.mediaElement();
     if (!el) return;
     if (el instanceof Sound) {
-      (el as any).currentTime = newTime;
+      this.#seekSound(el, newTime);
     } else {
       el.currentTime = newTime;
     }
+    this.currentTime.set(this.#position(newTime));
+    this.playPercentage.set(this.#playPercentage());
+  }
+
+  #seekSound(sound: Sound, time: number) {
+    // The v1 Sound API has no seek, but the AudioV2 instance it wraps does
+    const audioV2 = (sound as unknown as { _soundV2?: { currentTime: number } })._soundV2;
+    if (audioV2) audioV2.currentTime = time;
   }
 
   #mouseTracker = signal<number>(0);

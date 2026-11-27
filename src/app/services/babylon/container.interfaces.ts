@@ -1,17 +1,19 @@
 import {
   Mesh,
-  Analyser,
   AnimationGroup,
   IParticleSystem,
   Skeleton,
-  Sound,
   StandardMaterial,
   Texture,
+  Sound,
 } from '@babylonjs/core';
+import { AudioSpectrogram } from './audio-spectrogram';
 
 export interface IAudioContainer {
   audio: Sound;
-  analyser?: Analyser;
+  analyzer?: AnalyserNode;
+  analyzerSink?: GainNode;
+  spectrogram: AudioSpectrogram;
 }
 
 export interface IVideoContainer {

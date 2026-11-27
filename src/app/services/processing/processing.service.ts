@@ -656,22 +656,12 @@ export class ProcessingService {
     // cases: entity, image, audio, video, text
     const quality = this.quality();
     const path: string = newEntity.externalFile ?? newEntity.processed[quality];
-    const isAudio = mediaType === 'audio';
     const url = path.includes('http') || path.includes('https') ? path : `${baseURL}${path}`;
     const isDefault = newEntity._id === 'default';
 
     this.loadingScreen.show();
     return this.babylon
-      .loadEntity(
-        true,
-        isAudio ? 'assets/models/kompakkt.babylon' : url,
-        isAudio ? 'model' : mediaType,
-        isDefault,
-      )
-      .then(meshes => {
-        if (isAudio) return this.babylon.loadEntity(false, url, mediaType);
-        return meshes;
-      })
+      .loadEntity(true, url, mediaType, isDefault)
       .then(meshes => {
         this.updateActiveEntity(newEntity, meshes);
         return meshes;

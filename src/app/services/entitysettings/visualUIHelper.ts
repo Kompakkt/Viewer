@@ -93,7 +93,7 @@ const createAxisLabel = (
   direction: Vector3,
   parent: TransformNode,
 ) => {
-  const label = createTextPlane(text, color.toHexString(), size / 10, 'axis', `axis${text}`, scene);
+  const label = createTextPlane(text, size / 10, 'axis', `axis${text}`, scene);
   label.position = direction.scale(size * 1.1);
   label.billboardMode = Mesh.BILLBOARDMODE_ALL;
   label.parent = parent;
@@ -124,7 +124,6 @@ export const createWorldAxis = (scene: Scene, size: number) => {
 
 export const createTextPlane = (
   text: string,
-  color: string,
   size: number,
   tag: string,
   tagIndividual: string,
@@ -132,7 +131,7 @@ export const createTextPlane = (
 ) => {
   const dynamicTexture = new DynamicTexture('DynamicTexture', 50, scene, true);
   dynamicTexture.hasAlpha = true;
-  dynamicTexture.drawText(text, 5, 40, 'bold 36px Arial', color, 'transparent', true);
+  dynamicTexture.drawText(text, 5, 40, 'bold 36px Arial', 'white', 'transparent', true);
 
   const plane = MeshBuilder.CreatePlane(tag, { size, updatable: true }, scene);
   Tags.AddTagsTo(plane, tag);
@@ -142,6 +141,7 @@ export const createTextPlane = (
   material.backFaceCulling = false;
   material.specularColor = new Color3(0, 0, 0);
   material.diffuseTexture = dynamicTexture;
+  material.emissiveColor = new Color3(1, 1, 1);
   plane.material = material;
 
   return plane;

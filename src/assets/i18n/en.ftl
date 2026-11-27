@@ -72,7 +72,7 @@ k_point-cloud-settings-octree-hint = Toggle the visibility of boxes displaying t
 k_point-cloud-settings-octree-size-hint = A larger box indicates a lower level of detail, and smaller boxes indicate higher levels of detail.
 
 # src/app/services/babylon/loadingscreen.ts
-k_loadingscreen-text = Loading: { $percentage }
+k_loadingscreen-text = Loading: { $percentage }%
 
 # src/app/components/entity-feature-settings/entity-feature-settings.component.html
 k_entity-feature-settings-title = Settings
