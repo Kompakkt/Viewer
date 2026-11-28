@@ -1,4 +1,4 @@
-import { Component, computed, inject, viewChildren } from '@angular/core';
+import { Component, computed, inject, signal, viewChildren } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { saveAs } from 'file-saver';
 import { ButtonComponent, TooltipDirective } from '@kompakkt/komponents';
@@ -55,8 +55,12 @@ export class AnnotationsEditorComponent {
     );
   }
 
-  closeNote(event: Event) {
-    const target = event.target as HTMLElement;
-    if (target) target.parentElement?.remove();
+  #dismissedNotes = signal<string[]>([]);
+  isDismissed(note: string) {
+    return this.#dismissedNotes().includes(note);
+  }
+
+  closeNote(note: string) {
+    this.#dismissedNotes.update(notes => [...notes, note]);
   }
 }

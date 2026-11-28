@@ -3,9 +3,10 @@ import { BehaviorSubject } from 'rxjs';
 
 export class PointCloudImporter {
   public static debugMat?: StandardMaterial;
-  public static toggleDebugMatVisibility() {
-    if (!PointCloudImporter.debugMat) return;
+  public static toggleDebugMatVisibility(): boolean {
+    if (!PointCloudImporter.debugMat) return false;
     PointCloudImporter.debugMat.alpha = PointCloudImporter.debugMat.alpha <= 0.5 ? 1 : 0;
+    return PointCloudImporter.debugMat.alpha > 0.5;
   }
 
   public static pointMat$ = new BehaviorSubject<StandardMaterial | undefined>(undefined);

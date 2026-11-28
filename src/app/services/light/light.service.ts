@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import {
   Color3,
   DirectionalLight,
@@ -15,7 +15,6 @@ import {
 } from '@babylonjs/core';
 
 import { IColor, IEntityLight, IEntitySettings, IVector3 } from '@kompakkt/common';
-import { Subject } from 'rxjs';
 import { BabylonService } from '../babylon/babylon.service';
 import { ProcessingService } from '../processing/processing.service';
 import { LightHelper } from './light-helper';
@@ -102,17 +101,20 @@ export class LightEntry {
 
 const WHITE: IColor = { r: 255, g: 255, b: 255, a: 255 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class LightService {
   private babylon = inject(BabylonService);
   private processing = inject(ProcessingService);
   readonly entries: Map<number, LightEntry> = new Map();
   readonly entryList = signal<{ index: number; light: LightEntry }[]>([]);
-  readonly lightPicked = new Subject<number>();
   readonly selectedLightIndex = signal<number | undefined>(undefined);
-  // Global show/hide preferences: helper visuals default to on, gizmos stay
-  // opt-in, and the light panel's own activation gates everything.
-  readonly helpersOn = signal(true);
+  // Global show/hide preferences: helper visuals default to on inside the upload
+  // wizard and off everywhere else; an explicit toggle wins from then on. Gizmos
+  // stay opt-in, and the light panel's own activation gates everything.
+  private helpersVisibleOverride = signal<boolean | undefined>(undefined);
+  readonly helpersOn = computed(
+    () => this.helpersVisibleOverride() ?? this.processing.isInUpload(),
+  );
   readonly positionGizmosOn = signal(false);
   readonly rotationGizmosOn = signal(false);
   private panelActive = false;
@@ -175,12 +177,10 @@ export class LightService {
   }
 
   public addLight(type: LightType): number {
-    const settings = this.processing.settings().localSettings;
     const newLight = this.createDefaultLight(type);
-    const index = settings.lights.length;
-    settings.lights.push(newLight);
+    const index = this.processing.settings().localSettings.lights.length;
+    this.processing.localSettings.update(s => ({ ...s, lights: [...s.lights, newLight] }));
     this.createLight(index, newLight);
-    this.processing.localSettings.set(settings);
     this.selectLight(index);
     return index;
   }
@@ -191,9 +191,11 @@ export class LightService {
       throw new Error(`Invalid light index: ${index}`);
     }
     this.disposeLight(index);
-    settings.lights.splice(index, 1);
-    this.processing.localSettings.set(settings);
-    this.rebuildEntriesFromSettings(settings);
+    this.processing.localSettings.update(s => ({
+      ...s,
+      lights: s.lights.filter((_, i) => i !== index),
+    }));
+    this.rebuildEntriesFromSettings(this.processing.settings().localSettings);
 
     const selected = this.selectedLightIndex();
     if (selected === index) {
@@ -268,7 +270,7 @@ export class LightService {
   }
 
   public setHelpersVisible(visible: boolean): void {
-    this.helpersOn.set(visible);
+    this.helpersVisibleOverride.set(visible);
     this.applyHelperState();
   }
 
@@ -290,11 +292,11 @@ export class LightService {
 
   private applyHelperState(): void {
     for (const entry of this.entries.values()) {
-      // Helper meshes (arrows, cones, outlines) follow both the panel activation
-      // and the global toggle; the LightGizmo sphere only follows the panel so
-      // lights stay pickable in the scene while the panel is open.
-      entry.helper?.setVisualsVisible(this.panelActive && this.helpersOn());
-      entry.helper?.setLightGizmoVisible(this.panelActive);
+      // Helper meshes (arrows, cones, outlines) and the pickable LightGizmo
+      // sphere follow both the panel activation and the global toggle.
+      const visible = this.panelActive && this.helpersOn();
+      entry.helper?.setVisualsVisible(visible);
+      entry.helper?.setLightGizmoVisible(visible);
     }
   }
 
@@ -362,13 +364,12 @@ export class LightService {
       size: this.modelSize(),
       angle: entry.angle,
       onPick: () => {
-        this.lightPicked.next(index);
         this.selectLight(index);
       },
     });
     entry.helper.root.parent = proxy;
     entry.helper.setVisualsVisible(this.panelActive && this.helpersOn());
-    entry.helper.setLightGizmoVisible(this.panelActive);
+    entry.helper.setLightGizmoVisible(this.panelActive && this.helpersOn());
     this.syncAmbientDirection(entry);
 
     this.entries.set(index, entry);
@@ -408,9 +409,14 @@ export class LightService {
     const entry = this.entries.get(index);
     if (!entry) return;
     const position = entry.proxy.position;
-    const settings = this.processing.settings().localSettings;
-    settings.lights[index].position = { x: position.x, y: position.y, z: position.z };
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(settings => ({
+      ...settings,
+      lights: settings.lights.map((light, i) =>
+        i === index
+          ? { ...light, position: { x: position.x, y: position.y, z: position.z } }
+          : light,
+      ),
+    }));
     this.touch();
   }
 
@@ -418,13 +424,21 @@ export class LightService {
     const entry = this.entries.get(index);
     if (!entry) return;
     const rotation = entry.proxy.rotationQuaternion?.toEulerAngles() ?? entry.proxy.rotation;
-    const settings = this.processing.settings().localSettings;
-    settings.lights[index].rotation = {
-      x: this.radiansToDegrees(rotation.x),
-      y: this.radiansToDegrees(rotation.y),
-      z: this.radiansToDegrees(rotation.z),
-    };
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(settings => ({
+      ...settings,
+      lights: settings.lights.map((light, i) =>
+        i === index
+          ? {
+              ...light,
+              rotation: {
+                x: this.radiansToDegrees(rotation.x),
+                y: this.radiansToDegrees(rotation.y),
+                z: this.radiansToDegrees(rotation.z),
+              },
+            }
+          : light,
+      ),
+    }));
     this.syncAmbientDirection(entry);
     this.touch();
   }
@@ -470,9 +484,10 @@ export class LightService {
     if (index < 0 || index >= settings.lights.length) {
       throw new Error(`Invalid light index: ${index}`);
     }
-    const updatedLight = { ...settings.lights[index], ...changes };
-    settings.lights[index] = updatedLight;
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => ({
+      ...s,
+      lights: s.lights.map((light, i) => (i === index ? { ...light, ...changes } : light)),
+    }));
   }
 
   private createDefaultLight(type: LightType): IEntityLight {

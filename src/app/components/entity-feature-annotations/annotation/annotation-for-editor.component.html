@@ -19,6 +19,16 @@
     "
   />
   <k-button-row justify="end" gap="4">
+    @if (isUnsaved() && canUserSave()) {
+      <k-button
+        icon-button
+        type="outlined-primary"
+        [disabled]="!hasContent()"
+        [tooltip]="'k_button-save' | fluent"
+        (click)="saveAnnotation()"
+        ><mat-icon>save</mat-icon></k-button
+      >
+    }
     @if (canUserEditAndDelete()) {
       <k-button
         icon-button

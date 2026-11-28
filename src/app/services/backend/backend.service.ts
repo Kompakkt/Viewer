@@ -1,5 +1,5 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
 import { Collection, isAnnotation, isCompilation, isEntity } from '@kompakkt/common';
 import {
@@ -13,7 +13,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { environment } from 'src/environment';
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class BackendService {
   #http = inject(HttpClient);
   #endpoint = environment.server_url;

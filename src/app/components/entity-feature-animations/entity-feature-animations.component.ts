@@ -48,7 +48,7 @@ export class EntityFeatureAnimationsComponent implements OnDestroy {
     return group.targetedAnimations.every(ta => {
       const keys = ta.animation?.getKeys();
       if (!keys || keys.length <= 1) return true;
-      const first = JSON.stringify(keys[0].value);
+      const first = JSON.stringify(keys.at(0)!.value);
       return keys.every(k => JSON.stringify(k.value) === first);
     });
   }

@@ -1,7 +1,8 @@
 /* tslint:disable:max-line-length */
 import {
+    ElementRef,
   EnvironmentInjector,
-  Injectable,
+  Service,
   ViewContainerRef,
   createComponent,
   effect,
@@ -35,8 +36,6 @@ import {
   Color3,
   DirectionalLight,
   ShadowGenerator,
-  Tags,
-  MeshBuilder,
 } from '@babylonjs/core';
 import '@babylonjs/core/Debug/debugLayer';
 import '@babylonjs/inspector';
@@ -75,7 +74,7 @@ DracoDecoder.DefaultConfiguration = {
 
 type RGBA = { r: number; b: number; g: number; a: number };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class BabylonService {
   private environmentInjector = inject(EnvironmentInjector);
   private loadingScreen = inject(LoadingScreenService);
@@ -94,8 +93,8 @@ export class BabylonService {
     return this.canvasRefs.main;
   }
   private canvases = {
-    main: this.canvasRefs.main.location.nativeElement.childNodes[0] as HTMLCanvasElement,
-    gizmo: this.canvasRefs.gizmo.location.nativeElement.childNodes[0] as HTMLCanvasElement,
+    main: (this.canvasRefs.main.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
+    gizmo: (this.canvasRefs.gizmo.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
   };
   get canvas() {
     return this.canvases.main;
@@ -126,12 +125,13 @@ export class BabylonService {
     entity: signal<ISceneLoaderAsyncResult | undefined>(undefined),
   };
 
-  audioEffectRef = effect(() => {
+  audioEffectRef = effect(onCleanup => {
     const audio = this.containers.audio();
     if (!audio) return;
     // Named so clearScene can unregister it by callback name
     const renderAudio = () => beforeAudioRender(audio);
     this.scene.registerBeforeRender(renderAudio);
+    onCleanup(() => this.scene.unregisterBeforeRender(renderAudio));
   });
 
   public cameraManager = {
@@ -218,17 +218,14 @@ export class BabylonService {
       }
       return this.scene.activeCamera as T;
     },
-    cameraSpeed: 1.0,
+    cameraSpeed: signal(1.0),
     cameraType: signal<'ArcRotateCamera' | 'UniversalCamera'>('ArcRotateCamera'),
   };
 
-  public background: {
-    url: string;
-    layer: Layer | undefined;
-  } = {
+  public background = signal<{ url: string; layer: Layer | undefined }>({
     url: 'assets/textures/backgrounds/darkgrey.jpg',
     layer: undefined,
-  };
+  });
 
   isTransparent = signal(!!new URLSearchParams(location.search).get('transparent'));
 
@@ -275,14 +272,14 @@ export class BabylonService {
     this.effects.push(fxaa, sharpen);
     console.log('Effects applied', this.effects);
 
-    setInterval(() => {
+    this.scene.onBeforeRenderObservable.add(() => {
       const camera = this.getActiveCamera();
       if (!camera) return;
-      camera.panningSensibility =
-        1000 / (this.cameraManager.cameraSpeed * Math.min(Math.max(camera.radius, 1), 10));
-      camera.wheelDeltaPercentage = this.cameraManager.cameraSpeed * 0.01;
-      camera.speed = this.cameraManager.cameraSpeed;
-    }, 100);
+      const cameraSpeed = this.cameraManager.cameraSpeed();
+      camera.panningSensibility = 1000 / (cameraSpeed * Math.min(Math.max(camera.radius, 1), 10));
+      camera.wheelDeltaPercentage = cameraSpeed * 0.01;
+      camera.speed = cameraSpeed;
+    });
 
     const orbitGizmoResult = this.initializeOrbitGizmo();
 
@@ -393,7 +390,9 @@ export class BabylonService {
 
   public getActiveCamera() {
     if (!this.scene.activeCamera) {
-      this.scene.activeCamera = this.scene.cameras[0];
+      const firstCamera = this.scene.cameras.at(0);
+      if (firstCamera) this.scene.activeCamera = firstCamera;
+      else throw new Error('Scene has no camera');
     }
     return this.scene.activeCamera as ArcRotateCamera;
   }
@@ -420,12 +419,13 @@ export class BabylonService {
   }
 
   public setBackgroundImage(setBackground: boolean): void {
-    this.background.layer?.dispose();
+    const background = this.background();
+    background.layer?.dispose();
     if (setBackground && !this.isTransparent()) {
-      const layer = new Layer('background', this.background.url, this.scene, true);
+      const layer = new Layer('background', background.url, this.scene, true);
       layer.alphaBlendingMode = Engine.ALPHA_ADD;
       layer.isBackground = true;
-      this.background.layer = layer;
+      this.background.set({ ...background, layer });
     }
   }
 

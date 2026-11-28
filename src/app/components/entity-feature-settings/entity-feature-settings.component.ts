@@ -74,6 +74,7 @@ export class EntityFeatureSettingsComponent {
   stepper = viewChild<WizardComponent>('stepper');
   lightsStep = viewChild<WizardStepComponent>('lightsStep');
   skyboxUploadInput = viewChild<ElementRef<HTMLInputElement>>('skyboxUploadInput');
+  meshStep = viewChild(EntityFeatureSettingsMeshComponent);
 
   // Light helpers are only shown while the light controls are actually on screen.
   lightsHelpersActive = computed(
@@ -214,12 +215,10 @@ export class EntityFeatureSettingsComponent {
   }
 
   private setPreview() {
-    const settings = this.processing.settings().localSettings;
     return this.#babylon
       .createPreviewScreenshot()
       .then(screenshot => {
-        settings.preview = screenshot;
-        this.processing.localSettings.set(settings);
+        this.processing.localSettings.update(s => ({ ...s, preview: screenshot }));
       })
       .catch(error => {
         console.error(error);
@@ -228,27 +227,27 @@ export class EntityFeatureSettingsComponent {
   }
 
   private setViewAsInitialView() {
-    const settings = this.processing.settings().localSettings;
     const { position, target } = this.#babylon.cameraManager.getInitialPosition();
-    settings.cameraPositionInitial = {
-      position,
-      target,
-    };
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => ({
+      ...s,
+      cameraPositionInitial: { position, target },
+    }));
     return this.entitySettings.loadCameraInititalPosition();
   }
 
   public setBackgroundColor(color: IColor) {
-    const settings = this.processing.settings().localSettings;
-    settings.background.color = color;
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => ({
+      ...s,
+      background: { ...s.background, color },
+    }));
     this.entitySettings.loadBackgroundSettings();
   }
 
   public setBackgroundEffect(enabled: boolean) {
-    const settings = this.processing.settings().localSettings;
-    settings.background.effect = enabled;
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => ({
+      ...s,
+      background: { ...s.background, effect: enabled },
+    }));
     this.entitySettings.loadBackgroundSettings();
   }
 
@@ -259,31 +258,34 @@ export class EntityFeatureSettingsComponent {
       return;
     }
     const settings = this.processing.settings().localSettings;
-    settings.skybox =
-      value === 'custom'
-        ? undefined
-        : {
-            preset: value,
-            microSurface: settings.skybox?.microSurface ?? DEFAULT_MICRO_SURFACE,
-          };
-    this.processing.localSettings.set(settings);
+    const microSurface = settings.skybox?.microSurface ?? DEFAULT_MICRO_SURFACE;
+    this.processing.localSettings.update(s => ({
+      ...s,
+      skybox:
+        value === 'custom'
+          ? undefined
+          : {
+              preset: value,
+              microSurface,
+            },
+    }));
     this.selectedSkybox.set(value);
-    this.skyboxMicroSurface.set(settings.skybox?.microSurface ?? DEFAULT_MICRO_SURFACE);
+    this.skyboxMicroSurface.set(microSurface);
     this.entitySettings.loadBackgroundSettings();
   }
 
   public setSkyboxMicroSurface(microSurface: number) {
     const settings = this.processing.settings().localSettings;
     if (!settings.skybox) return;
-    settings.skybox = { ...settings.skybox, microSurface };
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => ({ ...s, skybox: { ...s.skybox, microSurface } }));
     this.skyboxMicroSurface.set(microSurface);
     this.entitySettings.loadBackgroundSettings();
   }
 
   public async onSkyboxFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
+    if (!input.files) return;
+    const file = [...input.files].at(0);
     input.value = '';
     if (!file || this.skyboxUploadBusy()) return;
 
@@ -307,9 +309,11 @@ export class EntityFeatureSettingsComponent {
         const old = this.pendingSkybox();
         if (old) URL.revokeObjectURL(old.blobUrl);
         const blobUrl = URL.createObjectURL(new Blob([env]));
-        const settings = this.processing.settings().localSettings;
-        settings.skybox = { url: blobUrl, microSurface: this.skyboxMicroSurface() };
-        this.processing.localSettings.set(settings);
+        const microSurface = this.skyboxMicroSurface();
+        this.processing.localSettings.update(s => ({
+          ...s,
+          skybox: { url: blobUrl, microSurface },
+        }));
         this.selectedSkybox.set('custom-upload');
         this.entitySettings.loadBackgroundSettings();
         this.pendingSkybox.set({ blobUrl, data });
@@ -323,9 +327,11 @@ export class EntityFeatureSettingsComponent {
           throw new Error(`Failed to upload the skybox: ${message}`);
         }
 
-        const settings = this.processing.settings().localSettings;
-        settings.skybox = { url: result.skyboxUrl, microSurface: this.skyboxMicroSurface() };
-        this.processing.localSettings.set(settings);
+        const microSurface = this.skyboxMicroSurface();
+        this.processing.localSettings.update(s => ({
+          ...s,
+          skybox: { url: result.skyboxUrl, microSurface },
+        }));
         this.selectedSkybox.set('custom-upload');
         this.entitySettings.loadBackgroundSettings();
       }
@@ -365,9 +371,11 @@ export class EntityFeatureSettingsComponent {
         const message = error instanceof Error ? error.message : String(error);
         throw new Error(`Failed to upload the skybox: ${message}`);
       }
-      const settings = this.processing.settings().localSettings;
-      settings.skybox = { url: result.skyboxUrl, microSurface: this.skyboxMicroSurface() };
-      this.processing.localSettings.set(settings);
+      const microSurface = this.skyboxMicroSurface();
+      this.processing.localSettings.update(s => ({
+        ...s,
+        skybox: { url: result.skyboxUrl, microSurface },
+      }));
       URL.revokeObjectURL(pending.blobUrl);
       this.pendingSkybox.set(undefined);
       this.entitySettings.loadBackgroundSettings();
@@ -398,7 +406,6 @@ export class EntityFeatureSettingsComponent {
     if (isDefault || isFallback) return;
     return this.#backend.updateSettings(entity._id, settings).then(result => {
       console.log('Settings gespeichert', result);
-      this.processing.localSettings.set(settings);
       this.processing.serverSettings.set(settings);
       if (isInUpload) {
         return this.#postMessage.sendToParent({
@@ -467,7 +474,11 @@ export class EntityFeatureSettingsComponent {
     const result = await firstValueFrom(dialogRef.afterClosed());
     console.log('Result', result, this.stepper());
     if (!result) return false;
-    this.entitySettings.meshSettingsCompleted.emit(true);
+    if (this.meshStep()) {
+      this.meshStep()!.completeMeshSettings();
+    } else {
+      this.entitySettings.completeMeshSettings();
+    }
     this.stepper()?.nextStep();
   }
 

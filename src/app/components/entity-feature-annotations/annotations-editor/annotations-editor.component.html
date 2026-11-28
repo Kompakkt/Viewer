@@ -1,38 +1,38 @@
 <h1>{{ 'k_annotations-editor-title' | fluent }}</h1>
 
-@if (processing.isInUpload()) {
+@if (processing.isInUpload() && !isDismissed('upload')) {
   <div class="note">
     <mat-icon>info</mat-icon>
     <span>{{ 'k_annotations-editor-note-badge' | fluent }}</span>
-    <mat-icon class="pointer" (click)="closeNote($event)">close</mat-icon>
+    <mat-icon class="pointer" (click)="closeNote('upload')">close</mat-icon>
     <p>{{ 'k_annotations-editor-upload-note' | fluent }}</p>
   </div>
 }
-@if (isDefaultAnnotationMode()) {
+@if (isDefaultAnnotationMode() && !isDismissed('default-mode')) {
   <div class="note">
     <mat-icon>info</mat-icon>
     <span>{{ 'k_annotations-editor-note-badge' | fluent }}</span>
-    <mat-icon class="pointer" (click)="closeNote($event)">close</mat-icon>
+    <mat-icon class="pointer" (click)="closeNote('default-mode')">close</mat-icon>
     <p>
       {{ 'k_annotations-editor-default-mode-note' | fluent }}
     </p>
   </div>
 }
-@if (isForbidden()) {
+@if (isForbidden() && !isDismissed('forbidden')) {
   <div class="note">
     <mat-icon>info</mat-icon>
     <span>{{ 'k_annotations-editor-note-badge' | fluent }}</span>
-    <mat-icon class="pointer" (click)="closeNote($event)">close</mat-icon>
+    <mat-icon class="pointer" (click)="closeNote('forbidden')">close</mat-icon>
     <p>
       {{ 'k_annotations-editor-forbidden-note' | fluent }}
     </p>
   </div>
 }
-@if (processing.hasAnnotationAllowance()) {
+@if (processing.hasAnnotationAllowance() && !isDismissed('add-hint')) {
   <div class="note">
     <mat-icon>info</mat-icon>
     <span>{{ 'k_annotations-editor-note-badge' | fluent }}</span>
-    <mat-icon class="pointer" (click)="closeNote($event)">close</mat-icon>
+    <mat-icon class="pointer" (click)="closeNote('add-hint')">close</mat-icon>
     <p>{{ 'k_annotations-editor-add-hint' | fluent }}</p>
   </div>
 }

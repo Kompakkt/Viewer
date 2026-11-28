@@ -49,7 +49,6 @@ export class AnnotationComponentForEditorComponent extends AnnotationComponent i
   }
 
   selectPerspective() {
-    const annotation = this.annotation();
     return this.babylon.createPreviewScreenshot().then(detailScreenshot => {
       const camera = this.babylon.getActiveCamera();
       if (!camera) {
@@ -57,12 +56,20 @@ export class AnnotationComponentForEditorComponent extends AnnotationComponent i
         throw new Error('AnnotationComponentForEditorComponent cannot get ActiveCamera');
       }
 
-      annotation.body.content.relatedPerspective = {
-        ...this.babylon.cameraManager.getInitialPosition(),
-        preview: detailScreenshot,
-      };
-
-      return this.annotationService.updateAnnotation(annotation);
+      const annotation = this.annotation();
+      return this.annotationService.updateAnnotation({
+        ...annotation,
+        body: {
+          ...annotation.body,
+          content: {
+            ...annotation.body.content,
+            relatedPerspective: {
+              ...this.babylon.cameraManager.getInitialPosition(),
+              preview: detailScreenshot,
+            },
+          },
+        },
+      });
     });
   }
 

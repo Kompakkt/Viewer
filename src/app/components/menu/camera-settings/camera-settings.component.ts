@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { ButtonComponent, ButtonRowComponent, SliderComponent } from '@kompakkt/komponents';
 import { AnnotationService } from 'src/app/services/annotation/annotation.service';
 import { BabylonService } from 'src/app/services/babylon/babylon.service';
@@ -30,10 +30,12 @@ export class CameraSettingsComponent {
   opened = signal(false);
   showNotification = signal<string | undefined>(undefined);
 
+  #notificationTimeout: number | undefined;
+
   constructor() {
     effect(() => {
       const cameraSpeed = this.cameraSpeed();
-      this.babylon.cameraManager.cameraSpeed = cameraSpeed;
+      this.babylon.cameraManager.cameraSpeed.set(cameraSpeed);
     });
 
     let isInitial = true;
@@ -50,17 +52,21 @@ export class CameraSettingsComponent {
       );
     });
 
-    let notificationTimeout: number | undefined;
     effect(() => {
       const showNotification = this.showNotification();
       if (showNotification !== undefined) {
-        if (notificationTimeout !== undefined) {
-          clearTimeout(notificationTimeout);
+        if (this.#notificationTimeout !== undefined) {
+          clearTimeout(this.#notificationTimeout);
         }
-        notificationTimeout = setTimeout(() => {
+        this.#notificationTimeout = setTimeout(() => {
+          this.#notificationTimeout = undefined;
           this.showNotification.set(undefined);
         }, 2_500) as unknown as number;
       }
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      if (this.#notificationTimeout !== undefined) clearTimeout(this.#notificationTimeout);
     });
 
     // Switch to ArcRotateCamera when annotation mode is enabled

@@ -21,6 +21,8 @@ import { createEPTWorkerPool } from './worker-pool';
 import { PointCloudImporter } from '../common/point-cloud-importer';
 import { retryWithBackoff } from '../common/retry-utils';
 
+/* oxlint-disable unicorn/prefer-at */
+
 type Nodes = Record<string, number>;
 
 const createMeshFadeAnimation = (mesh: Mesh, scene: Scene) => {

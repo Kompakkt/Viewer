@@ -6,7 +6,6 @@ import { FluentPipe } from '../../../pipes/fluent.pipe';
 
 @Component({
   selector: 'app-animation-group-controls',
-  standalone: true,
   templateUrl: './animation-group-controls.component.html',
   styleUrls: ['./animation-group-controls.component.scss'],
 

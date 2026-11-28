@@ -1,24 +1,30 @@
-import { AfterViewInit, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { IAnnotation } from '@kompakkt/common';
 
-import { Engine, Matrix, Scene, Vector3 } from '@babylonjs/core';
 import { AnnotationService } from '../../../services/annotation/annotation.service';
-import { BabylonService } from '../../../services/babylon/babylon.service';
+import { MarkerProjectionService } from '../../../services/annotation/marker-projection.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
 
 @Component({
   selector: 'app-annotation-marker',
   templateUrl: './annotation-marker.component.html',
   styleUrls: ['./annotation-marker.component.scss'],
-
-  standalone: true,
 })
-export class AnnotationMarkerComponent implements OnInit, AfterViewInit {
+export class AnnotationMarkerComponent implements OnInit {
   annotationService = inject(AnnotationService);
-  babylon = inject(BabylonService);
   dialog = inject(MatDialog);
   processing = inject(ProcessingService);
+  #projection = inject(MarkerProjectionService);
 
   entityFileName = input<string>();
   annotation = input.required<IAnnotation>();
@@ -28,22 +34,41 @@ export class AnnotationMarkerComponent implements OnInit, AfterViewInit {
     return hidden.includes(annotation._id.toString());
   });
 
-  positionData = signal({
-    top: 0,
-    left: 0,
-    z: 0,
-    behind: false,
+  positionData = computed(() => {
+    const annotation = this.annotation();
+    const point = this.#projection.positions().get(annotation._id.toString());
+    if (!point) return { top: 0, left: 0, z: 0, behind: false };
+    const { width, height } = this.#projection.viewportSize();
+    return {
+      top:
+        point.top < 0
+          ? 0
+          : point.top + this.markerSize > height
+            ? height - this.markerSize
+            : point.top,
+      left:
+        point.left < 0
+          ? 0
+          : point.left + this.markerSize > width
+            ? width - this.markerSize
+            : point.left,
+      z: point.z,
+      behind: point.behind,
+    };
   });
 
   markerSize = 32;
-  private scene: Scene;
-  private engine: Engine;
 
-  selectedAnnotation: IAnnotation | undefined;
+  selectedAnnotation = signal<IAnnotation | undefined>(undefined);
 
   constructor() {
-    this.scene = this.babylon.getScene();
-    this.engine = this.babylon.getEngine();
+    effect(() => {
+      const annotation = this.annotation();
+      this.#projection.register(annotation._id.toString(), `${annotation._id}_marker`);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.#projection.unregister(this.annotation()._id.toString());
+    });
   }
 
   ngOnInit() {
@@ -53,43 +78,8 @@ export class AnnotationMarkerComponent implements OnInit, AfterViewInit {
     }
   }
 
-  ngAfterViewInit(): void {
-    const loop = () => {
-      this.setPosition();
-      requestAnimationFrame(loop);
-    };
-    loop();
-  }
-
-  setPosition() {
-    const annotation = this.annotation();
-    const camera = this.babylon.getActiveCamera();
-    if (!this.scene || !camera || !annotation) return;
-
-    const marker = this.scene.getMeshByName(`${annotation._id}_marker`);
-    if (!marker) return;
-
-    const [width, height] = [this.engine.getRenderWidth(), this.engine.getRenderHeight()];
-
-    const { x, y, z } = Vector3.Project(
-      marker.getBoundingInfo().boundingBox.centerWorld,
-      Matrix.Identity(),
-      this.scene.getTransformMatrix(),
-      camera.viewport.toGlobal(width, height),
-    );
-
-    const [left, top] = [Math.round(x), Math.round(y)];
-
-    this.positionData.set({
-      top: top < 0 ? 0 : top + this.markerSize > height ? height - this.markerSize : top,
-      left: left < 0 ? 0 : left + this.markerSize > width ? width - this.markerSize : left,
-      z: Math.round(z * 1000000) / 1000000,
-      behind: marker.isOccluded,
-    });
-  }
-
   selectAnnotation(annotation: IAnnotation) {
-    this.selectedAnnotation = annotation;
+    this.selectedAnnotation.set(annotation);
     this.annotationService.setSelectedAnnotation(annotation._id.toString());
   }
 }

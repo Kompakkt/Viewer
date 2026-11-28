@@ -1,4 +1,4 @@
-import { AfterContentChecked, Component, effect, inject } from '@angular/core';
+import { Component, afterNextRender, effect, inject } from '@angular/core';
 import { LoadingscreenComponent } from './components/loadingscreen/loadingscreen.component';
 import { SceneComponent } from './components/scene/scene.component';
 import { EntitySettingsService } from './services/entitysettings/entitysettings.service';
@@ -10,7 +10,7 @@ import { UserdataService } from './services/userdata/userdata.service';
   styleUrls: ['./app.component.scss'],
   imports: [LoadingscreenComponent, SceneComponent],
 })
-export class AppComponent implements AfterContentChecked {
+export class AppComponent {
   #userdata = inject(UserdataService);
   entitySettings = inject(EntitySettingsService);
 
@@ -19,13 +19,13 @@ export class AppComponent implements AfterContentChecked {
       const userdata = this.#userdata.userdata();
       console.log('Userdata changed:', userdata);
     });
-  }
 
-  ngAfterContentChecked(): void {
-    const queryParams = new URLSearchParams(location.search);
-    if (queryParams.get('transparent')) {
-      document.querySelector('html')?.style.setProperty('background-color', 'transparent');
-      document.body.style.setProperty('background-color', 'transparent');
-    }
+    afterNextRender(() => {
+      const queryParams = new URLSearchParams(location.search);
+      if (queryParams.get('transparent')) {
+        document.querySelector('html')?.style.setProperty('background-color', 'transparent');
+        document.body.style.setProperty('background-color', 'transparent');
+      }
+    });
   }
 }

@@ -6,7 +6,6 @@ import { LoadingScreenService } from 'src/app/services/babylon/loadingscreen';
   selector: 'app-guide',
   templateUrl: './guide.component.html',
   styleUrls: ['./guide.component.scss'],
-  standalone: true,
 
   host: {
     '[class.visible]': 'isVisible()',

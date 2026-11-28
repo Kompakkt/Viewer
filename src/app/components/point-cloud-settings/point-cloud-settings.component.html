@@ -61,5 +61,6 @@
 
 <k-labelled-checkbox
   [label]="'k_point-cloud-settings-octree-heading' | fluent"
+  [checked]="octreeBoxesVisible()"
   (checkedChange)="toggleOctreeBoxes()"
 />

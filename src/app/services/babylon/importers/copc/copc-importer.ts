@@ -20,6 +20,8 @@ import { createCOPCWorkerPool } from './worker-pool';
 import { PointCloudImporter } from '../common/point-cloud-importer';
 import { retryWithBackoff } from '../common/retry-utils';
 
+/* oxlint-disable unicorn/prefer-at */
+
 const createMeshFadeAnimation = (mesh: Mesh, scene: Scene) => {
   const animation = new Animation(
     'fadeIn',

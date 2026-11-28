@@ -8,6 +8,8 @@ import {
   Tags,
 } from '@babylonjs/core';
 
+/* oxlint-disable unicorn/prefer-at */
+
 export const AUDIO_PLANE_WIDTH = 16;
 export const AUDIO_PLANE_HEIGHT = 9;
 export const AUDIO_PLANE_NAME = 'audioSpectrogramPlane';

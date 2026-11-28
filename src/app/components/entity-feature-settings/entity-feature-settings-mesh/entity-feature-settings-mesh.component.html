@@ -6,11 +6,13 @@
 
     <k-labelled-checkbox
       [label]="'k_entity-feature-settings-mesh-entity-bounding-boxes-label' | fluent"
+      [checked]="boundingBoxVisibility()"
       (checkedChange)="setBoundingBoxEntityVisibility($event)"
     />
 
     <k-labelled-checkbox
       [label]="'k_entity-feature-settings-mesh-mesh-bounding-boxes-label' | fluent"
+      [checked]="boundingBoxMeshesVisibility()"
       (checkedChange)="setBoundingBoxMeshesVisibility($event)"
     />
 
@@ -22,33 +24,35 @@
 
     <k-labelled-checkbox
       [label]="'k_entity-feature-settings-mesh-world-axes-label' | fluent"
+      [checked]="worldAxisVisibility()"
       (checkedChange)="setAxesVisibility('worldAxis', $event)"
     />
 
     <k-slider
       [label]="
         'k_entity-feature-settings-mesh-world-axes-size-label'
-          | fluent: { size: worldAxisScalingFactor }
+          | fluent: { size: worldAxisScalingFactor() }
       "
       [min]="1"
       [max]="3"
-      [value]="worldAxisScalingFactor"
+      [value]="worldAxisScalingFactor()"
       (valueChange)="setScalingFactorAxis($event, 'world')"
     />
 
     <k-labelled-checkbox
       [label]="'k_entity-feature-settings-mesh-local-axes-label' | fluent"
+      [checked]="localAxisVisibility()"
       (checkedChange)="setAxesVisibility('localAxis', $event)"
     />
 
     <k-slider
       [label]="
         'k_entity-feature-settings-mesh-local-axes-size-label'
-          | fluent: { size: localAxisScalingFactor }
+          | fluent: { size: localAxisScalingFactor() }
       "
       [min]="1"
       [max]="3"
-      [value]="localAxisScalingFactor"
+      [value]="localAxisScalingFactor()"
       (valueChange)="setScalingFactorAxis($event, 'local')"
     />
 
@@ -56,16 +60,18 @@
 
     <k-labelled-checkbox
       [label]="'k_entity-feature-settings-mesh-ground-label' | fluent"
+      [checked]="groundVisibility()"
       (checkedChange)="setGroundVisibility($event)"
     />
 
     <k-slider
       [label]="
-        'k_entity-feature-settings-mesh-ground-scale-label' | fluent: { scale: groundScalingFactor }
+        'k_entity-feature-settings-mesh-ground-scale-label'
+          | fluent: { scale: groundScalingFactor() }
       "
       [min]="1"
       [max]="10"
-      [value]="groundScalingFactor"
+      [value]="groundScalingFactor()"
       (valueChange)="setScalingFactorGround($event)"
     />
 

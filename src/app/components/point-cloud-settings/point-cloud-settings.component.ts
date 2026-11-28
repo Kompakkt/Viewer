@@ -1,4 +1,4 @@
-import { Component, computed } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ButtonComponent, LabelledCheckboxComponent, SliderComponent } from '@kompakkt/komponents';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
@@ -15,6 +15,7 @@ export class PointCloudSettingsComponent {
   maxLevelOfDetail = toSignal(PointCloudImporter.maxLOD$, { initialValue: 0 });
   #pointMat = toSignal(PointCloudImporter.pointMat$);
   currentPointSize = computed(() => this.#pointMat()?.pointSize ?? 1);
+  octreeBoxesVisible = signal(false);
 
   #totalLoadedPoints = toSignal(PointCloudImporter.totalLoadedPoints$, { initialValue: 0 });
   loadedPointsCount = computed(() => this.#totalLoadedPoints());
@@ -31,7 +32,7 @@ export class PointCloudSettingsComponent {
   );
 
   loadNextLevelOfDetail() {
-    if (this.currentLevelOfDetail < this.maxLevelOfDetail) {
+    if (this.currentLevelOfDetail() < this.maxLevelOfDetail()) {
       void PointCloudImporter.loadNextLevelOfDetail?.();
     }
   }
@@ -41,6 +42,6 @@ export class PointCloudSettingsComponent {
   }
 
   toggleOctreeBoxes() {
-    PointCloudImporter.toggleDebugMatVisibility();
+    this.octreeBoxesVisible.set(PointCloudImporter.toggleDebugMatVisibility());
   }
 }

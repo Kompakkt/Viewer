@@ -1,4 +1,4 @@
-import { computed, effect, Injectable, inject, signal } from '@angular/core';
+import { computed, effect, Service, inject, signal } from '@angular/core';
 import { AnimationGroup } from '@babylonjs/core';
 import { AnimationService } from '../animation/animation.service';
 import { SequenceEditorService, TimelineItem } from '../sequence-editor.service';
@@ -7,7 +7,7 @@ export type TransportState = 'stopped' | 'playing' | 'paused';
 
 type ItemSpan = { item: TimelineItem; startFrame: number; endFrame: number };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class PlaybackControllerService {
   #animation = inject(AnimationService);
   #seq = inject(SequenceEditorService);
@@ -115,7 +115,7 @@ export class PlaybackControllerService {
     this.fps.set(Math.max(1, v));
     if (this.transport() !== 'playing') return;
     this.forEachActiveSequence(group => {
-      const nativeFps = group.targetedAnimations[0]?.animation.framePerSecond || 60;
+      const nativeFps = group.targetedAnimations.at(0)?.animation.framePerSecond ?? 60;
       for (const animatable of group.animatables) {
         animatable.speedRatio = v / nativeFps;
       }
@@ -178,7 +178,7 @@ export class PlaybackControllerService {
       }
       acc += item.duration;
     }
-    const last = items[items.length - 1];
+    const last = items.at(-1);
     return last
       ? { item: last, startFrame: acc - last.duration, endFrame: acc }
       : { item: null as never, startFrame: 0, endFrame: 0 };
@@ -197,7 +197,7 @@ export class PlaybackControllerService {
         this.playingRowItem[row] = item.id;
         return;
       }
-      const nativeFps = group.targetedAnimations[0]?.animation.framePerSecond || 60;
+      const nativeFps = group.targetedAnimations.at(0)?.animation.framePerSecond ?? 60;
       const speedRatio = this.fps() / nativeFps;
       const offset = Math.max(0, cursor - span.startFrame);
       const from = group.from + offset;

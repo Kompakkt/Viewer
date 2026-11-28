@@ -1,4 +1,4 @@
-import { effect, EventEmitter, inject, Injectable, Output, signal, untracked } from '@angular/core';
+import { effect, inject, Service, signal, untracked } from '@angular/core';
 import {
   Color3,
   Mesh,
@@ -49,7 +49,7 @@ interface RotationDragTooltip {
   y: number;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class EntitySettingsService {
   private babylon = inject(BabylonService);
   private cameraHandler = inject(CameraHandlerService);
@@ -67,7 +67,7 @@ export class EntitySettingsService {
   private center: Mesh | undefined;
   public boundingBox: Mesh | undefined;
 
-  @Output() meshSettingsCompleted = new EventEmitter<boolean>();
+  meshSettingsCompleted = signal(false);
   public ground: Mesh | undefined;
   private groundInitialSize = 0;
   public localAxisInitialSize = 0;
@@ -288,7 +288,7 @@ export class EntitySettingsService {
     this.lights.initialiseLights();
   }
 
-  private initialiseCamera() {
+  private initialiseCamera(persistInitialPosition = true) {
     const mediaType = this.processing.mediaType();
     const isInUpload = this.processing.isInUpload();
     const isDefault = this.processing.isDefaultEntity();
@@ -317,7 +317,7 @@ export class EntitySettingsService {
     const max = !isDefault ? (isInUpload && isModel ? diagonalLength * 2.5 : diagonalLength) : 87.5;
     this.babylon.cameraManager.setUpActiveCamera(max, mediaType!);
 
-    if (isInUpload && mediaType !== 'audio') {
+    if (persistInitialPosition && isInUpload && mediaType !== 'audio') {
       const position = new Vector3(
         isModel ? Math.PI / 4 : -Math.PI / 2,
         isModel ? Math.PI / 4 : Math.PI / 2,
@@ -369,7 +369,13 @@ export class EntitySettingsService {
     this.destroyMesh('worldAxis');
     this.destroyMesh('localAxis');
     this.destroyMesh('ground');
-    this.initialiseCamera();
+    this.initialiseCamera(false);
+  }
+
+  public completeMeshSettings() {
+    this.meshSettingsCompleted.set(true);
+    this.destroyVisualUIMeshSettingsHelper();
+    this.decomposeMeshSettingsHelper();
   }
 
   private destroyMesh(tag: string) {

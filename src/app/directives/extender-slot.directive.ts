@@ -13,7 +13,6 @@ import { Observable } from 'rxjs';
 
 @Directive({
   selector: '[extendSlot]',
-  standalone: true,
 })
 export class ExtenderSlotDirective implements OnInit, OnDestroy {
   #viewContainerRef = inject(ViewContainerRef);

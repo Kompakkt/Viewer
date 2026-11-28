@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Service, computed, effect, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { AbstractMesh } from '@babylonjs/core';
 import { firstValueFrom } from 'rxjs';
@@ -77,9 +77,7 @@ const areSettingsSet = (entity: IEntity) => {
   return !props.some(prop => !settings || settings[prop] === undefined || settings[prop] === '');
 };
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class ProcessingService {
   private backend: BackendService = inject(BackendService);
   private message: MessageService = inject(MessageService);
@@ -569,7 +567,9 @@ export class ProcessingService {
     specifiedEntity?: string,
   ) {
     const specified = specifiedEntity && compilation.entities[specifiedEntity.toString()];
-    const entityToLoad = isEntity(specified) ? specified : Object.values(compilation.entities)[0];
+    const entityToLoad = isEntity(specified)
+      ? specified
+      : Object.values(compilation.entities).at(0);
     if (isEntity(entityToLoad)) return this.fetchEntityData(entityToLoad._id);
   }
 

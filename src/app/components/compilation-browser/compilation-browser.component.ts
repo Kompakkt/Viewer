@@ -94,10 +94,13 @@ export class CompilationBrowserComponent {
       if (action === 'move_bottom') return entitiesArr.length - 1;
       return index;
     })();
-    const entity = entitiesArr.splice(index, 1)[0];
-    entitiesArr.splice(newIndex, 0, entity);
-    console.log('After', entitiesArr, newIndex, action);
-
-    this.processing.compilation.set(this.#combineArrayWithCompilation(entitiesArr, compilation));
+    const entity = entitiesArr.splice(index, 1).at(0);
+    if (entity) {
+      entitiesArr.splice(newIndex, 0, entity);
+      console.log('After', entitiesArr, newIndex, action);
+      this.processing.compilation.set(this.#combineArrayWithCompilation(entitiesArr, compilation));
+    } else {
+      throw new Error('Failed to reorder entity in collection. Entity not found after splice');
+    }
   }
 }

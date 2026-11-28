@@ -1,7 +1,7 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Service, signal } from '@angular/core';
 import { TranslateService } from '../translate/translate.service';
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class LoadingScreenService {
   #translate = inject(TranslateService);
   opacity = signal<string>('1');

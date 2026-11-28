@@ -118,7 +118,7 @@ export class SequenceEditorComponent {
     input.type = 'file';
     input.accept = 'application/json,.json';
     input.onchange = () => {
-      const file = input.files?.[0];
+      const file = [...(input.files ?? [])].at(0);
       if (!file) return;
       void file.text().then(text => {
         try {

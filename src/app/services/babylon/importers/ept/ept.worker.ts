@@ -1,5 +1,7 @@
 /// <reference lib="webworker" />
 
+/* oxlint-disable unicorn/prefer-at */
+
 import { type LASHeader } from './las-helper';
 
 export type EPTWorkerMessageData = {

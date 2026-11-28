@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { Vector3 } from '@babylonjs/core';
 import {
   ButtonComponent,
@@ -33,23 +33,19 @@ import { AsAbsolutePipe } from 'src/app/pipes/as-absolute.pipe';
     InputComponent,
   ],
 })
-export class EntityFeatureSettingsMeshComponent implements OnInit, OnDestroy {
+export class EntityFeatureSettingsMeshComponent implements OnDestroy {
   #babylon = inject(BabylonService);
   entitySettings = inject(EntitySettingsService);
   processing = inject(ProcessingService);
 
-  meshSettingsHelperToggle = false;
-  boundingBoxVisibility = false;
-  boundingBoxMeshesVisibility = false;
-  backgroundColorPickerToggle = false;
-  localAxisVisibility = false;
-  worldAxisVisibility = false;
-  groundVisibility = false;
-  groundScalingFactor = 1;
-  localAxisScalingFactor = 1;
-  worldAxisScalingFactor = 1;
-  meshScaleToggle = false;
-  meshOrientationToggle = false;
+  boundingBoxVisibility = signal(false);
+  boundingBoxMeshesVisibility = signal(false);
+  localAxisVisibility = signal(false);
+  worldAxisVisibility = signal(false);
+  groundVisibility = signal(false);
+  groundScalingFactor = signal(1);
+  localAxisScalingFactor = signal(1);
+  worldAxisScalingFactor = signal(1);
   rotationGizmoActive = signal(false);
   groundColor = signal<IColor>({ r: 255, g: 255, b: 255, a: 1 });
 
@@ -63,15 +59,10 @@ export class EntityFeatureSettingsMeshComponent implements OnInit, OnDestroy {
     return mirroredAxes.length > 0 ? mirroredAxes.join(', ') : '';
   });
 
-  ngOnInit() {
-    this.entitySettings.meshSettingsCompleted.subscribe((finished: boolean) => {
-      if (finished) {
-        this.resetVisualUIMeshSettingsHelper();
-        this.entitySettings.destroyVisualUIMeshSettingsHelper();
-        this.entitySettings.decomposeMeshSettingsHelper();
-        this.rotationGizmoActive.set(false);
-      }
-    });
+  public completeMeshSettings() {
+    this.resetVisualUIMeshSettingsHelper();
+    this.entitySettings.completeMeshSettings();
+    this.rotationGizmoActive.set(false);
   }
 
   ngOnDestroy() {
@@ -80,60 +71,59 @@ export class EntityFeatureSettingsMeshComponent implements OnInit, OnDestroy {
   }
 
   public async setBackgroundColor(color: IColor) {
-    const settings = this.processing.settings().localSettings;
-    settings.background.color = color;
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => ({
+      ...s,
+      background: { ...s.background, color },
+    }));
     this.entitySettings.loadBackgroundSettings();
   }
   // ________Mesh Settings__________
 
   // Scaling
   public async handleChangeDimension(value: number) {
-    const settings = this.processing.settings().localSettings;
-    const signX = settings.scale.x >= 0 ? 1 : -1;
-    const signY = settings.scale.y >= 0 ? 1 : -1;
-    const signZ = settings.scale.z >= 0 ? 1 : -1;
-    settings.scale.x = Math.abs(value) * signX;
-    settings.scale.y = Math.abs(value) * signY;
-    settings.scale.z = Math.abs(value) * signZ;
-
-    this.processing.localSettings.set(settings);
+    const { scale } = this.processing.localSettings();
+    const signX = scale.x >= 0 ? 1 : -1;
+    const signY = scale.y >= 0 ? 1 : -1;
+    const signZ = scale.z >= 0 ? 1 : -1;
+    this.processing.localSettings.update(s => ({
+      ...s,
+      scale: {
+        x: Math.abs(value) * signX,
+        y: Math.abs(value) * signY,
+        z: Math.abs(value) * signZ,
+      },
+    }));
     this.entitySettings.loadScaling();
   }
 
   // Mirror
   public async handleMirrorAxis(axis: 'x' | 'y' | 'z' | 'reset') {
-    const settings = this.processing.settings().localSettings;
-    if (axis === 'reset') {
-      settings.scale.x = Math.abs(settings.scale.x);
-      settings.scale.y = Math.abs(settings.scale.y);
-      settings.scale.z = Math.abs(settings.scale.z);
-    } else {
-      settings.scale[axis] = settings.scale[axis] * -1;
-    }
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => {
+      const { scale } = s;
+      if (axis === 'reset') {
+        return {
+          ...s,
+          scale: { x: Math.abs(scale.x), y: Math.abs(scale.y), z: Math.abs(scale.z) },
+        };
+      }
+      return { ...s, scale: { ...scale, [axis]: scale[axis] * -1 } };
+    });
     this.entitySettings.loadScaling();
   }
 
   // Rotation
   public async setRotation(axis: 'x' | 'y' | 'z' | 'xyz_reset', degree: number) {
-    const settings = this.processing.settings().localSettings;
-    switch (axis) {
-      case 'x':
-        settings.rotation.x = degree;
-        break;
-      case 'y':
-        settings.rotation.y = degree;
-        break;
-      case 'z':
-        settings.rotation.z = degree;
-        break;
-      case 'xyz_reset':
-        settings.rotation.x = 0;
-        settings.rotation.y = 0;
-        settings.rotation.z = 0;
-    }
-    this.processing.localSettings.set(settings);
+    this.processing.localSettings.update(s => {
+      const rotation = { ...s.rotation };
+      if (axis === 'xyz_reset') {
+        rotation.x = 0;
+        rotation.y = 0;
+        rotation.z = 0;
+      } else {
+        rotation[axis] = degree;
+      }
+      return { ...s, rotation };
+    });
     this.entitySettings.loadRotation();
   }
 
@@ -176,39 +166,24 @@ export class EntityFeatureSettingsMeshComponent implements OnInit, OnDestroy {
 
   public setScalingFactorAxis(factor: number, space: 'world' | 'local') {
     if (space === 'world') {
-      this.worldAxisScalingFactor = factor;
-      //const pos = factor * 0.9 * this.entitySettings.worldAxisInitialSize;
-      const transformNode = this.#babylon.getScene().getTransformNodesByTags('worldAxis')[0];
-      transformNode.scaling = new Vector3(factor, factor, factor);
+      this.worldAxisScalingFactor.set(factor);
+      const transformNode = this.#babylon.getScene().getTransformNodesByTags('worldAxis').at(0);
+      if (transformNode) transformNode.scaling = new Vector3(factor, factor, factor);
     } else {
-      this.localAxisScalingFactor = factor;
-      //const pos = factor * 0.9 * this.entitySettings.localAxisInitialSize;
-      const transformNode = this.#babylon.getScene().getTransformNodesByTags('localAxis')[0];
-      transformNode.scaling = new Vector3(factor, factor, factor);
+      this.localAxisScalingFactor.set(factor);
+      const transformNode = this.#babylon.getScene().getTransformNodesByTags('localAxis').at(0);
+      if (transformNode) transformNode.scaling = new Vector3(factor, factor, factor);
     }
-
-    /*this.#babylon
-      .getScene()
-      .getMeshesByTags(world ? 'worldAxisX' : 'localAxisX')
-      .map(mesh => (mesh.position = new Vector3(pos * 0.9, pos * -0.05, 0)));
-    this.#babylon
-      .getScene()
-      .getMeshesByTags(world ? 'worldAxisY' : 'localAxisY')
-      .map(mesh => (mesh.position = new Vector3(0, pos * 0.9, pos * -0.05)));
-    this.#babylon
-      .getScene()
-      .getMeshesByTags(world ? 'worldAxisZ' : 'localAxisZ')
-      .map(mesh => (mesh.position = new Vector3(0, pos * 0.05, pos * 0.9)));*/
   }
 
   public setScalingFactorGround(factor: number | null) {
-    if (!factor) factor = 1;
+    const applied = factor || 1;
     if (!this.entitySettings.ground) {
       console.error('Ground missing', this);
       return;
     }
-    this.groundScalingFactor = factor;
-    this.entitySettings.ground.scaling = new Vector3(factor, factor, factor);
+    this.groundScalingFactor.set(applied);
+    this.entitySettings.ground.scaling = new Vector3(applied, applied, applied);
   }
 
   public setBoundingBoxEntityVisibility(enabled: boolean) {
@@ -216,8 +191,8 @@ export class EntityFeatureSettingsMeshComponent implements OnInit, OnDestroy {
       console.error('BoundingBox missing', this);
       return;
     }
-    this.boundingBoxVisibility = enabled;
-    this.entitySettings.boundingBox.visibility = this.boundingBoxVisibility ? 1 : 0;
+    this.boundingBoxVisibility.set(enabled);
+    this.entitySettings.boundingBox.visibility = this.boundingBoxVisibility() ? 1 : 0;
   }
 
   public setBoundingBoxMeshesVisibility(enabled: boolean) {
@@ -226,24 +201,23 @@ export class EntityFeatureSettingsMeshComponent implements OnInit, OnDestroy {
       console.error('Meshes missing', this);
       return;
     }
-    this.boundingBoxMeshesVisibility = enabled;
-    meshes.forEach(mesh => (mesh.showBoundingBox = this.boundingBoxMeshesVisibility));
+    this.boundingBoxMeshesVisibility.set(enabled);
+    meshes.forEach(mesh => (mesh.showBoundingBox = this.boundingBoxMeshesVisibility()));
   }
 
   public setAxesVisibility(axis: string, enabled: boolean) {
     if (axis === 'localAxis') {
-      this.localAxisVisibility = enabled;
+      this.localAxisVisibility.set(enabled);
     }
     if (axis === 'worldAxis') {
-      this.worldAxisVisibility = enabled;
+      this.worldAxisVisibility.set(enabled);
     }
     this.visibilityMesh(axis, enabled);
   }
 
   public setGroundVisibility(enabled: boolean) {
-    this.groundVisibility = enabled;
-    this.visibilityMesh('ground', this.groundVisibility);
-    console.log('[EntityFeatureSettingsMeshComponent] setGroundVisibility', { enabled });
+    this.groundVisibility.set(enabled);
+    this.visibilityMesh('ground', this.groundVisibility());
   }
 
   private visibilityMesh(tag: string, visibility: boolean) {

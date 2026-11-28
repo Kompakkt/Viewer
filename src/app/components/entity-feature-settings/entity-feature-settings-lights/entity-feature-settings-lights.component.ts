@@ -98,56 +98,42 @@ export class EntityFeatureSettingsLightsComponent implements OnDestroy {
   }
 
   public async addLight(type: LightType) {
-    const settings = this.processing.settings().localSettings;
     this.lights.addLight(type);
-    this.processing.localSettings.set(settings);
   }
 
   public async removeLight(index: number) {
-    const settings = this.processing.settings().localSettings;
     this.lights.removeLight(index);
-    this.processing.localSettings.set(settings);
   }
 
   public async setName(index: number, value: string) {
-    const settings = this.processing.settings().localSettings;
     this.lights.setName(index, value);
-    this.processing.localSettings.set(settings);
   }
 
   public async setIntensity(index: number, value: number | null) {
-    const settings = this.processing.settings().localSettings;
     this.lights.setIntensity(index, value ?? 0);
-    this.processing.localSettings.set(settings);
   }
 
   public async setColor(index: number, color: IColor) {
     console.log('[Light color]', color);
-    const settings = this.processing.settings().localSettings;
     this.lights.setColor(index, color);
-    this.processing.localSettings.set(settings);
   }
 
   public async setPosition(index: number, axis: 'x' | 'y' | 'z', value: number | null) {
-    const settings = this.processing.settings().localSettings;
-    const current = settings.lights[index].position;
-    const next = { ...current, [axis]: value ?? 0 };
-    this.lights.setPosition(index, next);
-    this.processing.localSettings.set(settings);
+    const current = this.processing.settings().localSettings.lights[index].position;
+    this.lights.setPosition(index, { ...current, [axis]: value ?? 0 });
   }
 
   public async setRotation(index: number, axis: 'x' | 'y' | 'z', value: number | null) {
-    const settings = this.processing.settings().localSettings;
-    const current = settings.lights[index].rotation ?? { x: 0, y: 0, z: 0 };
-    const next = { ...current, [axis]: value ?? 0 };
-    this.lights.setRotation(index, next);
-    this.processing.localSettings.set(settings);
+    const current = this.processing.settings().localSettings.lights[index].rotation ?? {
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+    this.lights.setRotation(index, { ...current, [axis]: value ?? 0 });
   }
 
   public async setSpotParams(index: number, angle: number, exponent: number) {
-    const settings = this.processing.settings().localSettings;
     this.lights.setSpotParams(index, angle, exponent);
-    this.processing.localSettings.set(settings);
   }
 
   public async toggleGizmo(kind: 'position' | 'rotation', enabled: boolean) {

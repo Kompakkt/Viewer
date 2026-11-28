@@ -8,6 +8,7 @@ import {
   provideAppInitializer,
   Service,
   signal,
+  untracked,
 } from '@angular/core';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { first } from 'rxjs';
@@ -26,14 +27,16 @@ export class TranslateService {
   sourceMap = signal<Record<string, string>>({});
   bundleMap = signal<Record<string, FluentBundle>>({});
 
+  // Both loader methods read sourceMap/bundleMap synchronously and write to the
+  // bundle/requested-locale signals, so keep those reads out of the effect graph.
   _requestLocaleChanged = effect(() => {
     const requestedLocale = this.#requestedLocale();
-    void this.#loadLocale(requestedLocale);
+    void untracked(() => this.#loadLocale(requestedLocale));
   });
 
   _sourceMapChanged = effect(() => {
     const map = this.sourceMap();
-    void this.#loadFromSources(map);
+    void untracked(() => this.#loadFromSources(map));
   });
 
   async #loadFromSources(sources: Record<string, string>) {

@@ -9,10 +9,7 @@ const SERVER_URL = environment.server_url.endsWith('/')
   ? environment.server_url.slice(0, -1)
   : environment.server_url;
 
-@Pipe({
-  name: 'fixImageUrl',
-  standalone: true,
-})
+@Pipe({ name: 'fixImageUrl' })
 export class FixImageUrlPipe implements PipeTransform {
   transform(value?: string): string {
     if (!value) {

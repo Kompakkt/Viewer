@@ -25,7 +25,7 @@
         "@fluent/bundle": "^0.19.1",
         "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#1ff4f862a5464d8cd236755a900f3722202552a9",
         "@kompakkt/fragments": "git+https://github.com/Kompakkt/engine_fragment#a58a35a1cc530c4d0589df197e99da82eae6d1fa",
-        "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#7d4ad1ec8fa03e09ead55bbf667afea5db97f9f7",
+        "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
         "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#447fce604c076da32a8e24f909bab3aea2f81e68",
         "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#9728b208cecb7b7193448324025a94b9c35ac1f2",
         "bson-objectid": "^2.0.4",
@@ -443,7 +443,7 @@
 
     "@kompakkt/fragments": ["@kompakkt/fragments@github:Kompakkt/engine_fragment#a58a35a", { "dependencies": { "flatbuffers": "25.2.10" } }, "Kompakkt-engine_fragment-a58a35a", "sha512-ohIlv9YMi/nkJ1gYLdoqLqTCtOW5LCDQsQgujgqa7X90QbaaXmp/f4atCVM0Wv1nQ9tPTb+72w059Z5ssMTi2w=="],
 
-    "@kompakkt/komponents": ["@kompakkt/komponents@github:Kompakkt/Komponents#7d4ad1e", { "dependencies": { "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/platform-browser": "22.2.3", "rxjs": "7.8.2", "tslib": "^2.8.1", "zone.js": "0.16.1" } }, "Kompakkt-Komponents-7d4ad1e", "sha512-32glzzeSjysYSbPOzbjWeP8m+HJenLzYRGpjG8p0ZzUDvvQsl5J2b0wcffnxAESm6CAK/Aip3FKfV4OeuQIIZA=="],
+    "@kompakkt/komponents": ["@kompakkt/komponents@github:Kompakkt/Komponents#2368fff", { "dependencies": { "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/platform-browser": "22.2.3", "rxjs": "7.8.2", "tslib": "^2.8.1", "zone.js": "0.16.1" } }, "Kompakkt-Komponents-2368fff", "sha512-0CcflU9kCMZtP3zJtxhbeT+C6Zr9QIzvMXhYeKujnqHXe+ZWBGsqK+aWCxeh6XGvI2QORPtGtGsQwsP8Pl0rQQ=="],
 
     "@kompakkt/plugins": ["@kompakkt/plugins@github:Kompakkt/Plugins#447fce6", { "dependencies": { "@angular/animations": "22.2.3", "@angular/cdk": "22.2.4", "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/material": "22.2.4", "@angular/platform-browser": "22.2.3", "@angular/platform-browser-dynamic": "22.2.3", "@angular/router": "22.2.3", "@fluent/bundle": "^0.19.1", "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#49b7d222f9d6edd719ae7183ba53c96acedd9d0f", "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#a8299aa77713b01270aa43d2a69a3a6ba26959e7", "bson": "^7.2.0", "bson-objectid": "^2.0.4", "fast-is-equal": "^1.3.3", "rxjs": "7.8.2", "slugify": "^1.6.6", "tslib": "^2.3.0", "uuid": "^14.0.0", "zone.js": "0.16.1" }, "hasInstallScript": true }, "Kompakkt-Plugins-447fce6", "sha512-rWFDCuObRfBzPcVAfJevWEvZHp0rZyEeGXi0NE+ucpg/jRH13A7VOieTV0LjTD4klBxlvkPghS8Q8prlU6wqng=="],
 
@@ -1552,6 +1552,8 @@
     "@inquirer/search/@inquirer/type": ["@inquirer/type@4.2.1", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-lDkPsnv5M5CcYB2T1qTc3dobNTPkVr4DU3Ic2Q6SW8/qVRHgvzdRdmVZ6YqG9Ag1aJTeMsLU0s0WPRh3CZWDQQ=="],
 
     "@inquirer/select/@inquirer/type": ["@inquirer/type@4.2.1", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-lDkPsnv5M5CcYB2T1qTc3dobNTPkVr4DU3Ic2Q6SW8/qVRHgvzdRdmVZ6YqG9Ag1aJTeMsLU0s0WPRh3CZWDQQ=="],
+
+    "@kompakkt/plugins/@kompakkt/komponents": ["@kompakkt/komponents@github:Kompakkt/Komponents#7d4ad1e", { "dependencies": { "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/platform-browser": "22.2.3", "rxjs": "7.8.2", "tslib": "^2.8.1", "zone.js": "0.16.1" } }, "Kompakkt-Komponents-7d4ad1e", "sha512-32glzzeSjysYSbPOzbjWeP8m+HJenLzYRGpjG8p0ZzUDvvQsl5J2b0wcffnxAESm6CAK/Aip3FKfV4OeuQIIZA=="],
 
     "@listr2/prompt-adapter-inquirer/@inquirer/type": ["@inquirer/type@4.2.1", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-lDkPsnv5M5CcYB2T1qTc3dobNTPkVr4DU3Ic2Q6SW8/qVRHgvzdRdmVZ6YqG9Ag1aJTeMsLU0s0WPRh3CZWDQQ=="],
 

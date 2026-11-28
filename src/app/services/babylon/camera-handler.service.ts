@@ -1,4 +1,4 @@
-import { effect, Injectable, signal } from '@angular/core';
+import { effect, Service, signal } from '@angular/core';
 import {
   Animation,
   ArcRotateCamera,
@@ -19,7 +19,7 @@ export type CameraDefaults = {
   target: Vector3;
 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class CameraHandlerService {
   readonly halfPi = Math.PI / 180;
   readonly FPS = 24;

@@ -73,7 +73,7 @@ export class BottomSheetComponent {
 
   constructor() {
     const observer = new ResizeObserver(entries => {
-      const size = entries[0]?.borderBoxSize[0];
+      const size = entries.at(0)?.borderBoxSize.at(0);
       if (size) this.#renderedHeight.set(size.blockSize);
     });
     observer.observe(this.nativeElement);

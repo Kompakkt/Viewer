@@ -84,7 +84,7 @@ export const loadPointCloud = async (
 ) => {
   const filename = Tools.GetFilename(rootUrl);
   const pluginExtension = filename.includes('.')
-    ? `.${filename.split('.').slice(-1).pop()!}`
+    ? `.${filename.split('.').at(-1)!}`
     : undefined;
 
   // TODO: Currently, point clouds do not have a mesh for mesh settings. Using the root node somehow breaks the scene.
@@ -118,7 +118,7 @@ export const load3DEntity = async (
   onProgress?: (progress: ISceneLoaderProgressEvent) => void,
 ) => {
   const filename = Tools.GetFilename(rootUrl);
-  const extension = filename.includes('.') ? `.${filename.split('.').slice(-1).pop()!}` : undefined;
+  const extension = filename.includes('.') ? `.${filename.split('.').at(-1)!}` : undefined;
 
   console.log('load3Dentity', rootUrl, filename, extension);
 

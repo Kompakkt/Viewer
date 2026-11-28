@@ -1,6 +1,6 @@
 import { moveItemInArray } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import {
   ActionManager,
@@ -56,7 +56,7 @@ const sortByRanking = (a: IAnnotation, b: IAnnotation): number =>
 // Gaussian splatting and point clouds require more complex picking logic, and for meshes we only need the point and the normal anyways, so we define a type for the picking result that is relevant for annotations in our use case
 type PartialPick = { pickedPoint: Vector3; pickedNormal: Vector3 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class AnnotationService {
   private babylon = inject(BabylonService);
   private backend = inject(BackendService);
@@ -84,14 +84,44 @@ export class AnnotationService {
     return annotations.filter(isCompilationAnnotation);
   });
   public sortedAnnotations = computed(() => {
-    const entityAnnotations = this.entityAnnotations().sort(sortByRanking);
-    const compilationAnnotations = this.compilationAnnotations().sort(sortByRanking);
+    const entityAnnotations = [...this.entityAnnotations()].sort(sortByRanking);
+    const compilationAnnotations = [...this.compilationAnnotations()].sort(sortByRanking);
     return [...entityAnnotations, ...compilationAnnotations];
   });
 
   public isTransitioning = signal(false);
 
   private defaultOffset = signal(0);
+
+  // Changes whenever the annotation list's membership or order changes, but
+  // not on content-only updates, so the ranking effect below cannot loop
+  // through its own updateAnnotation writes.
+  private rankingSignature = computed(() =>
+    this.annotations()
+      .map(ann => ann._id)
+      .join('|'),
+  );
+
+  // Marker meshes only depend on which annotations are active and where they
+  // point, so redraws are keyed on that instead of on the annotation objects.
+  #markerSignature = computed(() =>
+    this.activeAnnotations()
+      .map(annotation => {
+        const { referencePoint, referenceNormal } = annotation.target.selector;
+        const point = asVector3(referencePoint);
+        const normal = asVector3(referenceNormal);
+        const placement = [point.x, point.y, point.z, normal.x, normal.y, normal.z].join(',');
+        return `${annotation._id}:${placement}`;
+      })
+      .join('|'),
+  );
+
+  // loadAnnotations() resets the selection and the whole annotation list, so it
+  // is keyed on the identity of the entity and compilation it last ran for.
+  #previousLoaded = signal<{ entity: undefined | string; compilation: undefined | string }>({
+    entity: undefined,
+    compilation: undefined,
+  });
 
   public partialPick = signal<PartialPick | undefined>(undefined);
   public debouncedPick = computed(() => {
@@ -104,17 +134,29 @@ export class AnnotationService {
   constructor() {
     effect(() => {
       const debouncedPick = this.debouncedPick();
-      if (debouncedPick) return this.createNewAnnotation(debouncedPick);
+      if (!debouncedPick) return;
+      this.partialPick.set(undefined);
+      void untracked(() => this.createNewAnnotation(debouncedPick));
     });
 
     effect(() => {
-      const state = this.processing.state();
-      if (state.entity) return this.loadAnnotations();
+      const entityId = this.processing.entity()?._id.toString();
+      const compilationId = this.processing.compilation()?._id.toString();
+      const { entity, compilation } = this.#previousLoaded();
+      if (entityId === entity && compilationId === compilation) return; // Don't reload if same
+      if (!entityId) return; // Need at least an entity to load annotations
+      untracked(() => {
+        this.#previousLoaded.set({ entity: entityId, compilation: compilationId });
+        void this.loadAnnotations();
+      });
     });
 
-    effect(() => {
+    effect(onCleanup => {
       const isAnnotatingFeatured = this.processing.isAnnotatingFeatured();
-      if (isAnnotatingFeatured) return this.initializeAnnotationMode();
+      if (isAnnotatingFeatured) {
+        const subscription = this.initializeAnnotationMode();
+        onCleanup(() => subscription.unsubscribe());
+      }
     });
 
     effect(() => {
@@ -128,11 +170,13 @@ export class AnnotationService {
     });
 
     effect(() => {
-      return this.redrawMarker();
+      this.#markerSignature();
+      untracked(() => this.redrawMarker());
     });
 
     effect(() => {
-      return this.changedRankingPositions();
+      this.rankingSignature();
+      void untracked(() => this.changedRankingPositions());
     });
   }
 
@@ -174,6 +218,7 @@ export class AnnotationService {
     Tags.AddTagsTo(meshes, entity._id.toString());
     this.selectedAnnotation.set(undefined);
     this.annotations.set([]);
+    this.unsavedAnnotations.set(new Set());
 
     const loadFromServer = !isStandalone && !isDefault && !isFallback;
 
@@ -295,7 +340,7 @@ export class AnnotationService {
     marker.setParent(null);
     transformMesh.dispose();
 
-    const center = this.babylon.getScene().getMeshesByTags('center')[0];
+    const center = this.babylon.getScene().getMeshesByTags('center').at(0);
     if (result === 'apply' && center) {
       const inverseMatrix = Matrix.Invert(center.getWorldMatrix());
       const newLocalPosition = Vector3.TransformCoordinates(newWorldPosition, inverseMatrix);
@@ -507,12 +552,19 @@ export class AnnotationService {
   }
 
   unsavedAnnotations = signal(new Set<string>());
-  #addUnsavedAnnotation(id: string) {
+  #setUnsavedAnnotation(id: string, unsaved: boolean) {
     this.unsavedAnnotations.update(set => {
+      if (set.has(id) === unsaved) return set;
       const newSet = new Set(set);
-      newSet.add(id);
+      if (unsaved) newSet.add(id);
+      else newSet.delete(id);
       return newSet;
     });
+  }
+
+  public hasContent(annotation: IAnnotation) {
+    const { title, description } = annotation.body.content;
+    return (title + description).trim().length > 0;
   }
 
   private async add(_annotation: IAnnotation) {
@@ -523,24 +575,22 @@ export class AnnotationService {
     const isFallback = this.processing.isFallbackEntity();
     const updateBackend = !isStandalone && !isDefault && !isFallback;
     if (updateBackend) {
-      const hasContent =
-        (newAnnotation.body.content.title + newAnnotation.body.content.description).trim().length >
-        0;
-      if (hasContent) {
+      if (this.hasContent(newAnnotation)) {
         this.backend
           .updateAnnotation(_annotation)
           .then(resultAnnotation => {
             if (!resultAnnotation)
               throw new Error('No annotation returned from backend after creation');
             newAnnotation = resultAnnotation;
+            this.#setUnsavedAnnotation(newAnnotation._id.toString(), false);
           })
           .catch((errorMessage: any) => {
-            this.#addUnsavedAnnotation(newAnnotation._id.toString());
+            this.#setUnsavedAnnotation(newAnnotation._id.toString(), true);
             console.log(errorMessage);
           });
       } else {
         console.warn('Not saving annotation with empty content to backend');
-        this.#addUnsavedAnnotation(newAnnotation._id.toString());
+        this.#setUnsavedAnnotation(newAnnotation._id.toString(), true);
       }
     }
     this.drawMarker(newAnnotation);
@@ -549,8 +599,10 @@ export class AnnotationService {
   }
 
   public async updateAnnotation(_annotation: IAnnotation) {
-    let newAnnotation = _annotation;
-    newAnnotation.lastModificationDate = new Date().toISOString();
+    let newAnnotation: IAnnotation = {
+      ..._annotation,
+      lastModificationDate: new Date().toISOString(),
+    };
     const compilation = this.processing.compilation();
     const isCompilationLoaded = compilation !== undefined;
     const isDefault = this.processing.isDefaultEntity();
@@ -560,26 +612,28 @@ export class AnnotationService {
       const isOwner =
         this.userdata.isAnnotationOwner(_annotation) ||
         (isCompilationLoaded && userOwnsCompilation);
-      if (isOwner) {
+      if (isOwner && this.hasContent(_annotation)) {
         this.backend
           .updateAnnotation(_annotation)
           .then(resultAnnotation => {
             if (!resultAnnotation)
               throw new Error('No annotation returned from backend after update');
             newAnnotation = resultAnnotation;
+            this.#setUnsavedAnnotation(newAnnotation._id.toString(), false);
           })
           .catch((errorMessage: any) => {
+            this.#setUnsavedAnnotation(_annotation._id.toString(), true);
             console.log(errorMessage);
           });
       }
     }
-    const arr = this.annotations();
-    arr.splice(
-      arr.findIndex(ann => ann._id === _annotation._id),
-      1,
-      newAnnotation,
-    );
-    this.annotations.set(arr);
+    this.annotations.update(current => {
+      const index = current.findIndex(ann => ann._id === _annotation._id);
+      if (index === -1) return current;
+      const next = [...current];
+      next.splice(index, 1, newAnnotation);
+      return next;
+    });
     return newAnnotation;
   }
 
@@ -603,6 +657,7 @@ export class AnnotationService {
     this.setEditModeAnnotation('');
 
     this.annotations.set(this.annotations().filter(ann => ann._id !== _annotation._id));
+    this.#setUnsavedAnnotation(_annotation._id.toString(), false);
     // this.changedRankingPositions();
     this.redrawMarker();
     return true;
@@ -692,7 +747,7 @@ export class AnnotationService {
     marker.isPickable = true;
 
     // Parent markers to center to fix offset
-    const center = scene.getMeshesByTags('center')[0];
+    const center = scene.getMeshesByTags('center').at(0) || null;
     marker.parent = center;
 
     marker.actionManager = new ActionManager(scene);
