@@ -26,6 +26,7 @@ import { BottomSheetComponent } from '../bottom-sheet/bottom-sheet.component';
 import { MediaPlayerMenuComponent } from '../media-player-menu/media-player-menu.component';
 import { ActivatedRoute } from '@angular/router';
 import { skip } from 'rxjs';
+import { DialogIiifImportComponent } from '../dialogs/dialog-iiif-import/dialog-iiif-import.component';
 
 @Component({
   selector: 'app-scene',
@@ -43,6 +44,7 @@ import { skip } from 'rxjs';
     MediaPlayerMenuComponent,
     GuideComponent,
     BottomSheetComponent,
+    DialogIiifImportComponent,
   ],
 
   host: {
@@ -72,6 +74,9 @@ export class SceneComponent implements AfterViewInit {
   annotations = inject(AnnotationService);
 
   #overlay = inject(OverlayService);
+
+  showIiifImportPanel = !this.hasInitialManifestParam();
+
   // TODO: Move this decision to a BottomSheetService for centralized decisions
   #isSequenceEditorVisible = computed(
     () =>
@@ -125,5 +130,15 @@ export class SceneComponent implements AfterViewInit {
 
   ngAfterViewInit() {
     this.#afterInit.set(true);
+  }
+
+  selectIIIFCamera(event: Event) {
+    this.processing.selectIIIFCameraChoice((event.target as HTMLSelectElement).value);
+  }
+
+  private hasInitialManifestParam() {
+    const queryParams = new URLSearchParams(window.location.search);
+
+    return queryParams.has('manifest') || queryParams.has('document');
   }
 }

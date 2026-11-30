@@ -1,0 +1,3 @@
+[submodule "demos/iiif-3d"]
+	path = demos/iiif-3d
+	url = https://github.com/IIIF/3d/

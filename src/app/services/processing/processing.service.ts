@@ -32,6 +32,23 @@ import { MessageService } from '../message/message.service';
 import { OverlayService } from '../overlay/overlay.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { Params } from '@angular/router';
+import type { ExportCamera } from '../../iiif/exporter';
+import type { IIIFCanvasItem, IIIFSceneModel } from '../../iiif/model';
+import { IIIFParseError, parseManifest as parseIIIFManifest } from '../../iiif/parser';
+import {
+  IIIFSceneBuilderService,
+  type IIIFBuildResult,
+  type IIIFCameraChoice,
+  type IIIFLoadedModel,
+} from '../../iiif/scene-builder';
+
+/** What the IIIF export needs from an imported IIIF scene. */
+export interface IIIFSceneExport {
+  models: IIIFLoadedModel[];
+  canvases: IIIFCanvasItem[];
+  /** The manifest's default camera as displayed; undefined if the manifest has none. */
+  describeCamera?: () => ExportCamera;
+}
 
 export type QualitySetting = 'low' | 'medium' | 'high' | 'raw';
 const isQualitySetting = (setting: any): setting is QualitySetting => {
@@ -51,6 +68,8 @@ interface IQueryParams {
   endpoint?: string;
   settings?: string;
   annotations?: string;
+  manifest?: string;
+  document?: string;
   resource?: string;
   minimal?: string;
   transparent?: string;
@@ -87,6 +106,7 @@ export class ProcessingService {
   private userdata: UserdataService = inject(UserdataService);
   private dialog: MatDialog = inject(MatDialog);
   private http: HttpClient = inject(HttpClient);
+  private iiifSceneBuilder: IIIFSceneBuilderService = inject(IIIFSceneBuilderService);
 
   public entity = signal<IEntity | undefined>(undefined);
   public meshes = signal<AbstractMesh[]>([]);
@@ -120,6 +140,25 @@ export class ProcessingService {
   public isDefaultEntity = computed(() => this.entity()?._id === 'default');
   public isFallbackEntity = computed(() => this.entity()?._id === 'fallback');
   public isStandalone = computed(() => this.entity()?._id === 'standalone_entity');
+
+  /** Switchable cameras of an imported IIIF scene (a Choice of cameras); empty otherwise. */
+  public iiifCameraChoices = signal<IIIFCameraChoice[]>([]);
+  public activeIIIFCameraChoice = signal<string | undefined>(undefined);
+
+  /** Models of the imported IIIF scene, tied to the entity created for it. */
+  private iiifScene?: { entity: IEntity } & IIIFSceneExport;
+
+  /** Exportable content of the entity if it is an imported IIIF scene, otherwise undefined. */
+  public getIIIFScene(entity: IEntity | undefined): IIIFSceneExport | undefined {
+    return entity && this.iiifScene?.entity === entity ? this.iiifScene : undefined;
+  }
+
+  public selectIIIFCameraChoice(id: string) {
+    const choice = this.iiifCameraChoices().find(c => c.id === id);
+    if (!choice) return;
+    choice.apply();
+    this.activeIIIFCameraChoice.set(choice.id);
+  }
 
   // general features and modes
   public showMenu = signal(true);
@@ -286,6 +325,7 @@ export class ProcessingService {
 
     const entityParam = params['model'] ?? params['entity'] ?? undefined;
     const compParam = params['compilation'] ?? undefined;
+    const manifestParam = params['manifest'] ?? params['document'] ?? undefined;
     const qualityParam = params['quality'] ?? 'low';
     if (isQualitySetting(qualityParam)) this.updateEntityQuality(qualityParam);
     // values = upload, explore, edit, annotation, open
@@ -293,7 +333,7 @@ export class ProcessingService {
     if (isMode(mode)) this.mode.set(mode);
 
     // check if standalone and exit early to init standalone mode
-    const isStandalone = !!params['standalone'];
+    const isStandalone = !!params['standalone'] || !!manifestParam;
     if (isStandalone) return this.loadStandaloneEntity(params);
 
     if (params.transparent) this.babylon.isTransparent.set(true);
@@ -372,10 +412,146 @@ export class ProcessingService {
     this.bootstrapped.set(true);
   }
 
+  private async loadIIIF3DManifest(manifestUrl: string) {
+    const normalizedUrl = decodeURIUntilStable(manifestUrl.trim().replace(/^['"]|['"]$/g, ''));
+    const manifestJson = await fetch(normalizedUrl)
+      .then(res => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        }
+        return res.json() as object;
+      })
+      .catch(error => {
+        console.log('Error loading manifest:', error);
+        return undefined;
+      });
+    if (!manifestJson) {
+      console.error('Manifest could not be loaded from URL', normalizedUrl);
+      this.message.error('Manifest could not be loaded from URL.');
+      return;
+    }
+    this.setIIIFManifestUrlParam(normalizedUrl);
+    return this.processIIIF3DManifest(manifestJson);
+  }
+
+  private setIIIFManifestUrlParam(manifestUrl: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('manifest', manifestUrl);
+    url.searchParams.delete('document');
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }
+
+  private clearIIIFManifestUrlParam() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('manifest');
+    url.searchParams.delete('document');
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }
+
+  private async processIIIF3DManifest(manifestJson: unknown) {
+    this.loadingScreen.show();
+    this.iiifCameraChoices.set([]);
+    this.activeIIIFCameraChoice.set(undefined);
+
+    try {
+      this.babylon.clearScene();
+      this.babylon.cameraManager.setCameraType('ArcRotateCamera');
+    } catch (error) {
+      console.warn('[IIIF] Failed to clear scene before import', error);
+    }
+
+    let model: IIIFSceneModel;
+    try {
+      model = parseIIIFManifest(manifestJson);
+    } catch (error) {
+      console.error('[IIIF] Manifest parsing failed', error);
+      this.message.error(
+        error instanceof IIIFParseError ? error.message : 'Failed to parse IIIF manifest JSON.',
+      );
+      this.loadingScreen.hide();
+      return;
+    }
+    model.warnings.forEach(warning => console.warn('[IIIF]', warning));
+
+    let result: IIIFBuildResult;
+    try {
+      result = await this.iiifSceneBuilder.build(model);
+    } catch (error) {
+      console.error('[IIIF] Building the scene failed', error);
+      this.message.error('Failed to build the IIIF scene.');
+      this.loadingScreen.hide();
+      return;
+    }
+    this.iiifCameraChoices.set(result.cameraChoices);
+    this.activeIIIFCameraChoice.set(result.cameraChoices[0]?.id);
+
+    if (result.meshes.length) {
+      const entity = {
+        ...baseEntity(),
+        _id: 'standalone_entity',
+        name: model.label,
+        relatedDigitalEntity: { _id: 'standalone_entity' },
+        settings: result.entitySettings,
+        mediaType: 'model',
+        // A single-model scene can be exported again; multi-model scenes have no single model file
+        externalFile:
+          model.models.length === 1 && model.canvases.length === 0
+            ? model.models[0].url
+            : undefined,
+        // Don't inherit the placeholder model paths of baseEntity(): without a single model
+        // file, model URL resolution (e.g. for the IIIF export) must find nothing.
+        processed: { low: '', medium: '', high: '', raw: '' },
+        annotations: Object.fromEntries(
+          result.annotations.map(annotation => [String(annotation._id), annotation]),
+        ),
+      } as IEntity;
+
+      this.iiifScene = {
+        entity,
+        models: result.models,
+        canvases: model.canvases,
+        describeCamera: result.describeCamera,
+      };
+      // Settings must be in place before updateActiveEntity: the
+      // EntitySettingsService setup effect reads them as untracked state.
+      this.localSettings.set(entity.settings);
+      this.serverSettings.set(entity.settings);
+      this.updateActiveEntity(entity, result.meshes);
+    }
+
+    this.loadingScreen.hide();
+    this.bootstrapped.set(true);
+
+    setTimeout(() => {
+      result.applyCamera();
+      if (result.hasExplicitCamera) setTimeout(result.applyCamera, 250);
+    }, 0);
+  }
+
+  public importIIIF3DManifestJson(manifestJson: object) {
+    this.clearIIIFManifestUrlParam();
+    return this.processIIIF3DManifest(manifestJson);
+  }
+
+  public importIIIF3DManifest(manifestUrl: string) {
+    return this.loadIIIF3DManifest(manifestUrl);
+  }
+
   private async loadStandaloneEntity(entries: IQueryParams) {
     const { settings, annotations } = entries;
+    const manifestUrl = entries.manifest ?? entries.document;
 
-    console.log('loadStandaloneEntity', entries);
+    if (manifestUrl) {
+      return this.loadIIIF3DManifest(manifestUrl);
+    }
 
     const url = ((): string | undefined => {
       const { endpoint, resource } = entries;
@@ -414,6 +590,8 @@ export class ProcessingService {
       name: 'Standalone Entity',
       relatedDigitalEntity: { _id: 'standalone_entity' },
       settings: minimalSettings,
+      // Remember the loaded model URL so features like the IIIF export resolve it
+      externalFile: url,
     };
 
     const getResource = async <T extends unknown>(
@@ -630,6 +808,15 @@ export class ProcessingService {
       });
   }
 
+  private loadedBaseUrl?: string;
+
+  public resolveEntityModelUrl(entity: IEntity, overrideUrl?: string): string | undefined {
+    const baseURL = overrideUrl ?? this.loadedBaseUrl ?? environment.server_url;
+    const path: string | undefined = entity.externalFile ?? entity.processed?.[this.quality()];
+    if (!path) return undefined;
+    return path.includes('http') || path.includes('https') ? path : `${baseURL}${path}`;
+  }
+
   public async loadEntity(
     newEntity: IEntity,
     overrideUrl?: string,
@@ -654,9 +841,8 @@ export class ProcessingService {
       return this.loadFallbackEntity();
     }
     // cases: entity, image, audio, video, text
-    const quality = this.quality();
-    const path: string = newEntity.externalFile ?? newEntity.processed[quality];
-    const url = path.includes('http') || path.includes('https') ? path : `${baseURL}${path}`;
+    this.loadedBaseUrl = baseURL;
+    const url = this.resolveEntityModelUrl(newEntity, baseURL) ?? '';
     const isDefault = newEntity._id === 'default';
 
     this.loadingScreen.show();
