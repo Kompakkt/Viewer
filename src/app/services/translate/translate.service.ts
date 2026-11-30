@@ -12,11 +12,7 @@ import {
 } from '@angular/core';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { first } from 'rxjs';
-
-export type TranslateConfig = {
-  defaultLocale: string;
-  sources: Record<string, string>;
-};
+import { defaultBundle, defaultLocale, languageSources } from './translate.config';
 
 @Service()
 export class TranslateService {
@@ -24,8 +20,10 @@ export class TranslateService {
   #requestedLocale = signal<string>('en');
   locale = computed(() => this.#requestedLocale());
   defaultLocale = signal<string>('en');
-  sourceMap = signal<Record<string, string>>({});
-  bundleMap = signal<Record<string, FluentBundle>>({});
+  sourceMap = signal<Record<string, string>>(languageSources);
+  bundleMap = signal<Record<string, FluentBundle>>({
+    [defaultLocale]: defaultBundle,
+  });
 
   // Both loader methods read sourceMap/bundleMap synchronously and write to the
   // bundle/requested-locale signals, so keep those reads out of the effect graph.
@@ -50,6 +48,7 @@ export class TranslateService {
 
   async #loadLocale(locale: string) {
     const sources = this.sourceMap();
+    console.log('Loading', locale)
     if (!sources[locale]) {
       console.warn(
         '[TranslateService] Requested locale does not exist in sourceMap, returning to defaultLocale',
@@ -62,17 +61,17 @@ export class TranslateService {
     if (bundles[locale]) return;
 
     this.#http
-      .get(sources[locale], { responseType: 'text' })
-      .pipe(first())
-      .subscribe(content => {
-        if (!content) return;
-        const resource = new FluentResource(content);
-        const bundle = new FluentBundle(locale);
-        bundle.addResource(resource);
-        this.bundleMap.update(map => {
-          return { ...map, [locale]: bundle };
+        .get(sources[locale], { responseType: 'text' })
+        .pipe(first())
+        .subscribe(content => {
+          if (!content) return;
+          const resource = new FluentResource(content);
+          const bundle = new FluentBundle(locale);
+          bundle.addResource(resource);
+          this.bundleMap.update(map => {
+            return { ...map, [locale]: bundle };
+          });
         });
-      });
   }
 
   requestLanguage(locale: string) {
@@ -122,12 +121,10 @@ export class TranslateService {
   }
 }
 
-export const provideTranslateService = (config: TranslateConfig): EnvironmentProviders => {
+export const provideTranslateService = (): EnvironmentProviders => {
   return makeEnvironmentProviders([
     provideAppInitializer(() => {
-      const service = inject(TranslateService);
-      if (config.defaultLocale) service.defaultLocale.set(config.defaultLocale);
-      if (config.sources) service.sourceMap.set(config.sources);
+      inject(TranslateService);
     }),
   ]);
 };

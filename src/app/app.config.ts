@@ -15,7 +15,6 @@ import { AppComponent } from './app.component';
 import { pluginProviders } from './app.plugin';
 import { jwtInterceptor } from './interceptors/jwt-interceptor';
 import { FluentPipe } from './pipes/fluent.pipe';
-import { languageSources } from './app.fluent.sources';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -31,7 +30,7 @@ export const appConfig: ApplicationConfig = {
     ),
     TranslateService,
     FluentPipe,
-    provideTranslateService({ defaultLocale: 'en', sources: languageSources }),
+    provideTranslateService(),
     provideRouter([
       { path: '', component: AppComponent },
       { path: '**', redirectTo: '' },
