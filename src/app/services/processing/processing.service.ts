@@ -78,9 +78,9 @@ const isQueryParams = (params: unknown): params is IQueryParams => {
   return params !== undefined && typeof params === 'object' && !Array.isArray(params);
 };
 
-type Mode = '' | 'upload' | 'explore' | 'edit' | 'annotation' | 'open';
+type Mode = '' | 'upload' | 'explore' | 'edit' | 'annotation' | 'open' | 'iiif-demo';
 const isMode = (mode: any): mode is Mode => {
-  return ['', 'upload', 'explore', 'edit', 'annotation', 'open'].includes(mode);
+  return ['', 'upload', 'explore', 'edit', 'annotation', 'open', 'iiif-demo'].includes(mode);
 };
 
 const areSettingsSet = (entity: IEntity) => {
@@ -328,7 +328,7 @@ export class ProcessingService {
     const manifestParam = params['manifest'] ?? params['document'] ?? undefined;
     const qualityParam = params['quality'] ?? 'low';
     if (isQualitySetting(qualityParam)) this.updateEntityQuality(qualityParam);
-    // values = upload, explore, edit, annotation, open
+    // values = upload, explore, edit, annotation, open, iiif-demo
     const mode = params['mode'] ?? '';
     if (isMode(mode)) this.mode.set(mode);
 
@@ -337,6 +337,17 @@ export class ProcessingService {
     if (isStandalone) return this.loadStandaloneEntity(params);
 
     if (params.transparent) this.babylon.isTransparent.set(true);
+
+    // Demo mode: no entity is loaded; the IIIF import dialog is the starting point.
+    if (mode === 'iiif-demo') {
+      this.showMenu.set(false);
+      this.showSidenav.set(false);
+      this.showAnnotationEditor.set(false);
+      this.showSettingsEditor.set(false);
+      this.loadingScreen.hide();
+      this.bootstrapped.set(true);
+      return;
+    }
 
     // loading         // modes
     // default        '', explore, annotation, open

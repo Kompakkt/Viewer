@@ -25,7 +25,6 @@ import { GuideComponent } from '../guide/guide.component';
 import { BottomSheetComponent } from '../bottom-sheet/bottom-sheet.component';
 import { MediaPlayerMenuComponent } from '../media-player-menu/media-player-menu.component';
 import { ActivatedRoute } from '@angular/router';
-import { skip } from 'rxjs';
 import { DialogIiifImportComponent } from '../dialogs/dialog-iiif-import/dialog-iiif-import.component';
 
 @Component({
@@ -58,7 +57,7 @@ export class SceneComponent implements AfterViewInit {
   babylon = inject(BabylonService);
 
   #afterInit = signal(false);
-  #queryParams = toSignal(this.#route.queryParams.pipe(skip(1)));
+  #queryParams = toSignal(this.#route.queryParams);
   #bootstrapRef = effect(() => {
     const params = this.#queryParams();
     const afterInit = this.#afterInit();
@@ -75,7 +74,10 @@ export class SceneComponent implements AfterViewInit {
 
   #overlay = inject(OverlayService);
 
-  showIiifImportPanel = !this.hasInitialManifestParam();
+  #initialParams = new URLSearchParams(window.location.search);
+
+  showIiifImportPanel =
+    this.#initialParams.get('mode') === 'iiif-demo' && !this.hasInitialManifestParam();
 
   // TODO: Move this decision to a BottomSheetService for centralized decisions
   #isSequenceEditorVisible = computed(
@@ -137,8 +139,6 @@ export class SceneComponent implements AfterViewInit {
   }
 
   private hasInitialManifestParam() {
-    const queryParams = new URLSearchParams(window.location.search);
-
-    return queryParams.has('manifest') || queryParams.has('document');
+    return this.#initialParams.has('manifest') || this.#initialParams.has('document');
   }
 }
