@@ -19,12 +19,12 @@ import { AnnotationwalkthroughComponent } from '../entity-feature-annotations/an
 import { MenuComponent } from '../menu/menu.component';
 import { SidenavMenuComponent } from '../sidenav-menu/sidenav-menu.component';
 import { SidenavComponent } from '../sidenav/sidenav.component';
-import { from } from 'rxjs';
+import { defer, filter, first, from, map, of } from 'rxjs';
 import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
 import { GuideComponent } from '../guide/guide.component';
 import { BottomSheetComponent } from '../bottom-sheet/bottom-sheet.component';
 import { MediaPlayerMenuComponent } from '../media-player-menu/media-player-menu.component';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { DialogIiifImportComponent } from '../dialogs/dialog-iiif-import/dialog-iiif-import.component';
 
 @Component({
@@ -57,7 +57,20 @@ export class SceneComponent implements AfterViewInit {
   babylon = inject(BabylonService);
 
   #afterInit = signal(false);
-  #queryParams = toSignal(this.#route.queryParams);
+  #router = inject(Router);
+  // `route.queryParams` first emits `{}` before the initial navigation has finished, so a
+  // `?manifest=` (or `?entity=`) URL would bootstrap without its parameters. Wait for the
+  // first NavigationEnd and read the parameters from the snapshot (works with and without params).
+  #queryParams = toSignal(
+    defer(() =>
+      this.#router.navigated
+        ? of(null)
+        : this.#router.events.pipe(filter(event => event instanceof NavigationEnd)),
+    ).pipe(
+      first(),
+      map(() => this.#route.snapshot.queryParams),
+    ),
+  );
   #bootstrapRef = effect(() => {
     const params = this.#queryParams();
     const afterInit = this.#afterInit();
