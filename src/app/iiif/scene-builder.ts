@@ -183,6 +183,8 @@ export const IIIF_SCENE_PREVIEW = 'assets/image-not-found.png';
 @Service()
 export class IIIFSceneBuilderService {
   private babylon = inject(BabylonService);
+  /** fov/near/far of a Babylon camera before a IIIF camera was applied to it */
+  private cameraDefaults = new WeakMap<object, { fov: number; minZ: number; maxZ: number }>();
 
   public async build(model: IIIFSceneModel): Promise<IIIFBuildResult> {
     const scene = this.babylon.getScene();
@@ -535,7 +537,18 @@ export class IIIFSceneBuilderService {
       active.orthoRight = halfHeight * aspect;
     }
     active.attachControl(this.babylon.getCanvas(), false);
-    if (camera.fieldOfView !== undefined) active.fov = camera.fieldOfView * DEG_TO_RAD;
+
+    // Values not given by the manifest fall back to the camera's own defaults, so switching
+    // between the cameras of a Choice does not carry over the previous camera's values.
+    if (!this.cameraDefaults.has(active)) {
+      this.cameraDefaults.set(active, { fov: active.fov, minZ: active.minZ, maxZ: active.maxZ });
+    }
+    const defaults = this.cameraDefaults.get(active)!;
+    active.fov = camera.fieldOfView !== undefined ? camera.fieldOfView * DEG_TO_RAD : defaults.fov;
+    // Babylon's near plane must be > 0; IIIF allows 0 (the default when not given).
+    active.minZ = camera.near !== undefined && camera.near > 0 ? camera.near : defaults.minZ;
+    active.maxZ =
+      camera.far !== undefined && camera.far > active.minZ ? camera.far : defaults.maxZ;
   }
 
   private automoveCamera(transformNodes: TransformNode[]) {
