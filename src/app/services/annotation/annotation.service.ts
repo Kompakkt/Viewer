@@ -118,7 +118,13 @@ export class AnnotationService {
 
   // loadAnnotations() resets the selection and the whole annotation list, so it
   // is keyed on the identity of the entity and compilation it last ran for.
-  #previousLoaded = signal<{ entity: undefined | string; compilation: undefined | string }>({
+  // Standalone entities (IIIF imports, standalone models) all share the id
+  // 'standalone_entity', so for them the entity object itself is compared too.
+  #previousLoaded = signal<{
+    entity: undefined | string;
+    compilation: undefined | string;
+    standaloneEntity?: object;
+  }>({
     entity: undefined,
     compilation: undefined,
   });
@@ -140,13 +146,21 @@ export class AnnotationService {
     });
 
     effect(() => {
-      const entityId = this.processing.entity()?._id.toString();
+      const currentEntity = this.processing.entity();
+      const entityId = currentEntity?._id.toString();
       const compilationId = this.processing.compilation()?._id.toString();
-      const { entity, compilation } = this.#previousLoaded();
-      if (entityId === entity && compilationId === compilation) return; // Don't reload if same
+      const standaloneEntity = this.processing.isStandalone() ? currentEntity : undefined;
+      const previous = this.#previousLoaded();
+      if (
+        entityId === previous.entity &&
+        compilationId === previous.compilation &&
+        standaloneEntity === previous.standaloneEntity
+      ) {
+        return; // Don't reload if same
+      }
       if (!entityId) return; // Need at least an entity to load annotations
       untracked(() => {
-        this.#previousLoaded.set({ entity: entityId, compilation: compilationId });
+        this.#previousLoaded.set({ entity: entityId, compilation: compilationId, standaloneEntity });
         void this.loadAnnotations();
       });
     });
