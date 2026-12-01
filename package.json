@@ -13,6 +13,7 @@
     "format:check": "bun fmt --check",
     "check": "bun check",
     "test": "bun test",
+    "iiif:sample-exports": "bun run src/app/iiif/__fixtures__/write-sample-exports.ts",
     "update:kompakkt:common": "bun run update-git-dependency.ts -d @kompakkt/common -o Kompakkt -r Common -b main",
     "update:kompakkt:komponents": "bun run update-git-dependency.ts -d @kompakkt/komponents -o Kompakkt -r Komponents -b main",
     "update:kompakkt:plugins": "bun run update-git-dependency.ts -d @kompakkt/plugins -o Kompakkt -r Plugins -b main",

@@ -83,7 +83,9 @@ annotations editor).
   for version 4.0 (the IIIF 3D examples are checked with it, too). To check an export locally:
   `pip install git+https://github.com/IIIF/presentation-validator` and
   `iiif-validator validate --version 4.0 <manifest.json>`. The 4.0 schema requires an `id` on every
-  SpecificResource; the export derives them from the annotation (`…/target`, `…/body`).
+  SpecificResource; the export derives them from the annotation (`…/target`, `…/body`). In CI,
+  `.github/workflows/iiif-validate.yml` validates sample exports (`bun run iiif:sample-exports`) and
+  `src/assets/iiif-examples/` on every change to the IIIF code.
 - **IDs:** the exported manifest ID is the viewer URL of the entity (`…/viewer/?entity=<id>`); all other IDs
   live under `…/viewer/iiif/<id>/…`. These URLs are not served (yet), so exported manifests cannot be
   dereferenced by their IDs.
