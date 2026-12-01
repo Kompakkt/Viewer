@@ -1,3 +1,4 @@
+import type { Vec3 } from './coordinates';
 import { describe, expect, test } from 'bun:test';
 import {
   ARC_ROTATE_CAMERA_TYPE,
@@ -61,6 +62,51 @@ describe('perspectives', () => {
       { x: 2, y: 0, z: 0 },
     )!;
     expect(perspective.target).toEqual({ x: -2, y: 0, z: 0 });
+  });
+
+  test('perspectiveFromCamera looks along a RotateTransform without lookAt', () => {
+    // Rotated 90° about y, an IIIF camera looking along -z looks along -x.
+    const camera = {
+      annotationId: 'cam',
+      projection: 'perspective' as const,
+      position: { x: 5, y: 0, z: 0 },
+      transforms: [{ kind: 'rotate' as const, value: { x: 0, y: 90, z: 0 } }],
+      hidden: true,
+    };
+    const perspective = perspectiveFromCamera(camera, { x: 1, y: 2, z: 0 })!;
+    // Target: the point on the view ray nearest the comment, (1, 0, 0) in IIIF = (-1, 0, 0) in Babylon.
+    const target = perspective.target as Vec3;
+    expect(target.x).toBeCloseTo(-1);
+    expect(target.y).toBeCloseTo(0);
+    expect(target.z).toBeCloseTo(0);
+  });
+
+  test('perspectiveFromCamera keeps the view direction when the comment is behind the camera', () => {
+    const camera = {
+      annotationId: 'cam',
+      projection: 'perspective' as const,
+      position: { x: 0, y: 0, z: 0 },
+      transforms: [{ kind: 'rotate' as const, value: { x: 0, y: 0, z: 0 } }],
+      hidden: true,
+    };
+    // Looking along -z; the comment at +z (distance 3) is behind it.
+    const target = perspectiveFromCamera(camera, { x: 0, y: 0, z: 3 })!.target as Vec3;
+    expect(target.x).toBeCloseTo(0);
+    expect(target.y).toBeCloseTo(0);
+    expect(target.z).toBeCloseTo(-3);
+  });
+
+  test('perspectiveFromCamera takes the position from TranslateTransforms without a PointSelector', () => {
+    const perspective = perspectiveFromCamera(
+      {
+        annotationId: 'cam',
+        projection: 'perspective',
+        transforms: [{ kind: 'translate', value: { x: 0, y: 0, z: 10 } }],
+        hidden: true,
+      },
+      { x: 0, y: 0, z: 0 },
+    )!;
+    expect((perspective.position as Vec3).z).toBeCloseTo(10);
   });
 
   test('perspectiveFromCamera returns undefined without position', () => {
