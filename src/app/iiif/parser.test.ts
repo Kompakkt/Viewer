@@ -111,7 +111,10 @@ describe('parseManifest – errors', () => {
                   type: 'Annotation',
                   motivation: ['painting'],
                   behavior: ['hidden'],
-                  body: { type: 'OrthographicCamera', lookAt: { type: 'PointSelector', x: 1, y: 2, z: 3 } },
+                  body: {
+                    type: 'OrthographicCamera',
+                    lookAt: { type: 'PointSelector', x: 1, y: 2, z: 3 },
+                  },
                   target: { id: 's', type: 'Scene' },
                 },
               ],
@@ -162,7 +165,9 @@ describe('parseManifest – soft warnings for unsupported features', () => {
       ]),
     );
     expect(model.models).toHaveLength(1);
-    expect(model.warnings.some(w => w.includes('Unsupported selector type "WktSelector"'))).toBe(true);
+    expect(model.warnings.some(w => w.includes('Unsupported selector type "WktSelector"'))).toBe(
+      true,
+    );
   });
 
   test('parses a comment with a PointSelector and warns on an unknown FragmentSelector', () => {
@@ -270,7 +275,8 @@ if (demoFiles.length === 0) {
       }
       test(file, () => {
         const items: any[] = Array.isArray((json as any)?.items) ? (json as any).items : [];
-        if ((json as any)?.type !== 'Manifest' || !items.some(item => item?.type === 'Scene')) return;
+        if ((json as any)?.type !== 'Manifest' || !items.some(item => item?.type === 'Scene'))
+          return;
         expect(() => parseManifest(json)).not.toThrow();
       });
     }
@@ -284,16 +290,32 @@ describe('parseManifest – comment camera scope', () => {
     type: 'Annotation',
     motivation: ['painting'],
     behavior: ['hidden'],
-    body: { id: 'https://example.org/cameras/1', type: 'PerspectiveCamera', lookAt: { type: 'PointSelector', x: 0, y: 0, z: 0 } },
-    target: { type: 'SpecificResource', source: { id: SCENE_ID, type: 'Scene' }, selector: [{ type: 'PointSelector', x: 0, y: 1, z: 5 }] },
+    body: {
+      id: 'https://example.org/cameras/1',
+      type: 'PerspectiveCamera',
+      lookAt: { type: 'PointSelector', x: 0, y: 0, z: 0 },
+    },
+    target: {
+      type: 'SpecificResource',
+      source: { id: SCENE_ID, type: 'Scene' },
+      selector: [{ type: 'PointSelector', x: 0, y: 1, z: 5 }],
+    },
     ...extra,
   });
-  const comment = (extra: Record<string, unknown> = {}, targetExtra: Record<string, unknown> = {}) => ({
+  const comment = (
+    extra: Record<string, unknown> = {},
+    targetExtra: Record<string, unknown> = {},
+  ) => ({
     id: 'https://example.org/anno/comment',
     type: 'Annotation',
     motivation: ['commenting'],
     body: { type: 'TextualBody', value: 'Glove' },
-    target: { type: 'SpecificResource', source: { id: SCENE_ID, type: 'Scene' }, selector: [{ type: 'PointSelector', x: 1, y: 2, z: 3 }], ...targetExtra },
+    target: {
+      type: 'SpecificResource',
+      source: { id: SCENE_ID, type: 'Scene' },
+      selector: [{ type: 'PointSelector', x: 1, y: 2, z: 3 }],
+      ...targetExtra,
+    },
     ...extra,
   });
   const manifest = (paintings: unknown[], comments: unknown[]) => ({
@@ -312,7 +334,10 @@ describe('parseManifest – comment camera scope', () => {
 
   test('spec form: scope references the camera resource id', () => {
     const model = parseManifest(
-      manifest([camera()], [comment({ scope: [{ id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' }] })]),
+      manifest(
+        [camera()],
+        [comment({ scope: [{ id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' }] })],
+      ),
     );
     expect(model.cameras[0].resourceId).toBe('https://example.org/cameras/1');
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/cam');
@@ -320,14 +345,23 @@ describe('parseManifest – comment camera scope', () => {
 
   test('scope on the target referencing the camera annotation id', () => {
     const model = parseManifest(
-      manifest([camera()], [comment({}, { scope: [{ id: 'https://example.org/anno/cam', type: 'Annotation' }] })]),
+      manifest(
+        [camera()],
+        [comment({}, { scope: [{ id: 'https://example.org/anno/cam', type: 'Annotation' }] })],
+      ),
     );
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/cam');
   });
 
   test('scope resolves even when the camera comes after the comment', () => {
     const model = parseManifest(
-      manifest([], [comment({ scope: [{ id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' }] }), camera()]),
+      manifest(
+        [],
+        [
+          comment({ scope: [{ id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' }] }),
+          camera(),
+        ],
+      ),
     );
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/cam');
   });
@@ -350,7 +384,9 @@ describe('parseManifest – comment camera scope', () => {
       },
     };
     const model = parseManifest(manifest([], [comment({}, { scope: contentState })]));
-    const linked = model.cameras.find(c => c.annotationId === 'https://example.org/anno/embedded-cam');
+    const linked = model.cameras.find(
+      c => c.annotationId === 'https://example.org/anno/embedded-cam',
+    );
     expect(linked?.hidden).toBe(true);
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/embedded-cam');
   });
@@ -384,12 +420,16 @@ describe('parseManifest – comment camera scope', () => {
     expect(model.lights).toHaveLength(0);
     expect(model.canvases).toHaveLength(0);
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/embedded-cam');
-    expect(model.warnings.some(w => w.includes('scope contains a non-camera resource that was ignored'))).toBe(true);
+    expect(
+      model.warnings.some(w => w.includes('scope contains a non-camera resource that was ignored')),
+    ).toBe(true);
   });
 
   test('embedded camera equal to a later top-level camera is not duplicated', () => {
     const state = contentStateOf('https://example.org/cs1', camera({ behavior: undefined }));
-    const model = parseManifest(manifest([], [comment({}, { scope: state }), camera({ behavior: undefined })]));
+    const model = parseManifest(
+      manifest([], [comment({}, { scope: state }), camera({ behavior: undefined })]),
+    );
     const matches = model.cameras.filter(c => c.annotationId === 'https://example.org/anno/cam');
     expect(matches).toHaveLength(1);
     expect(matches[0].hidden).toBe(false);
@@ -397,14 +437,23 @@ describe('parseManifest – comment camera scope', () => {
   });
 
   test('two comments sharing the same embedded camera produce one camera', () => {
-    const state = () => contentStateOf('https://example.org/cs1', camera({ id: 'https://example.org/anno/shared', behavior: undefined }));
+    const state = () =>
+      contentStateOf(
+        'https://example.org/cs1',
+        camera({ id: 'https://example.org/anno/shared', behavior: undefined }),
+      );
     const model = parseManifest(
-      manifest([], [
-        comment({ id: 'https://example.org/anno/c1' }, { scope: state() }),
-        comment({ id: 'https://example.org/anno/c2' }, { scope: state() }),
-      ]),
+      manifest(
+        [],
+        [
+          comment({ id: 'https://example.org/anno/c1' }, { scope: state() }),
+          comment({ id: 'https://example.org/anno/c2' }, { scope: state() }),
+        ],
+      ),
     );
-    expect(model.cameras.filter(c => c.annotationId === 'https://example.org/anno/shared')).toHaveLength(1);
+    expect(
+      model.cameras.filter(c => c.annotationId === 'https://example.org/anno/shared'),
+    ).toHaveLength(1);
     expect(model.comments.map(c => c.cameraAnnotationId)).toEqual([
       'https://example.org/anno/shared',
       'https://example.org/anno/shared',
@@ -417,57 +466,77 @@ describe('parseManifest – comment camera scope', () => {
       body: { id: 'https://example.org/cameras/2', type: 'PerspectiveCamera' },
     });
     const model = parseManifest(
-      manifest([camera(), second], [
-        comment({
-          scope: [
-            { id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' },
-            { id: 'https://example.org/cameras/2', type: 'PerspectiveCamera' },
-          ],
-        }),
-      ]),
+      manifest(
+        [camera(), second],
+        [
+          comment({
+            scope: [
+              { id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' },
+              { id: 'https://example.org/cameras/2', type: 'PerspectiveCamera' },
+            ],
+          }),
+        ],
+      ),
     );
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/cam');
-    expect(model.warnings.some(w => w.includes('multiple scope references, using https://example.org/anno/cam'))).toBe(true);
+    expect(
+      model.warnings.some(w =>
+        w.includes('multiple scope references, using https://example.org/anno/cam'),
+      ),
+    ).toBe(true);
   });
 
   test('embedded cameras of unused scope references are not added', () => {
     const model = parseManifest(
-      manifest([camera()], [
-        comment({
-          scope: [
-            { id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' },
-            contentStateOf('https://example.org/cs1', camera({ id: 'https://example.org/anno/unused', behavior: undefined })),
-          ],
-        }),
-      ]),
+      manifest(
+        [camera()],
+        [
+          comment({
+            scope: [
+              { id: 'https://example.org/cameras/1', type: 'PerspectiveCamera' },
+              contentStateOf(
+                'https://example.org/cs1',
+                camera({ id: 'https://example.org/anno/unused', behavior: undefined }),
+              ),
+            ],
+          }),
+        ],
+      ),
     );
     expect(model.cameras.map(c => c.annotationId)).toEqual(['https://example.org/anno/cam']);
   });
 
   test('bare string scope is resolved as an ID reference', () => {
-    const model = parseManifest(manifest([camera()], [comment({ scope: ['https://example.org/cameras/1'] })]));
+    const model = parseManifest(
+      manifest([camera()], [comment({ scope: ['https://example.org/cameras/1'] })]),
+    );
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/cam');
   });
 
   test('unusable scope entry adds a warning', () => {
-    const model = parseManifest(manifest([camera()], [comment({ scope: [{ type: 'PerspectiveCamera' }] })]));
+    const model = parseManifest(
+      manifest([camera()], [comment({ scope: [{ type: 'PerspectiveCamera' }] })]),
+    );
     expect(model.comments[0].cameraAnnotationId).toBeUndefined();
     expect(model.warnings.some(w => w.includes('unusable scope entry ignored'))).toBe(true);
   });
 
   test('unresolved scope adds a warning and leaves the camera undefined', () => {
     const model = parseManifest(
-      manifest([], [comment({ scope: [{ id: 'https://example.org/cameras/missing', type: 'PerspectiveCamera' }] })]),
+      manifest(
+        [],
+        [
+          comment({
+            scope: [{ id: 'https://example.org/cameras/missing', type: 'PerspectiveCamera' }],
+          }),
+        ],
+      ),
     );
     expect(model.comments[0].cameraAnnotationId).toBeUndefined();
     expect(model.warnings.some(w => w.includes('does not reference a known camera'))).toBe(true);
   });
 
-  const activating = (
-    targetId: string,
-    sourceId: string,
-    extra: Record<string, unknown> = {},
-  ) => ({
+  const activating = (targetId: string, sourceId: string, extra: Record<string, unknown> = {}) => ({
     id: 'https://example.org/anno/activating',
     type: 'Annotation',
     motivation: ['activating'],
@@ -496,7 +565,11 @@ describe('parseManifest – comment camera scope', () => {
     const model = parseManifest(
       manifest(
         [],
-        [activating('https://example.org/anno/comment', 'https://example.org/anno/cam'), comment(), camera()],
+        [
+          activating('https://example.org/anno/comment', 'https://example.org/anno/cam'),
+          comment(),
+          camera(),
+        ],
       ),
     );
     expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/cam');
@@ -550,7 +623,10 @@ describe('parseManifest – comment camera scope', () => {
     const model = parseManifest(
       manifest(
         [camera()],
-        [comment(), activating('https://example.org/anno/comment', 'https://example.org/anno/model')],
+        [
+          comment(),
+          activating('https://example.org/anno/comment', 'https://example.org/anno/model'),
+        ],
       ),
     );
     expect(model.comments[0].cameraAnnotationId).toBeUndefined();
@@ -600,14 +676,20 @@ describe('parseManifest – annotations without id', () => {
     expect(new Set(ids).size).toBe(2);
     expect(ids.every(id => id.startsWith(`${SCENE_ID}#annotation-`))).toBe(true);
     expect(ids).not.toContain('undefined');
-    expect(model([], [comment('A', 1), comment('B', 2)]).comments.map(c => c.annotationId)).toEqual(ids);
+    expect(model([], [comment('A', 1), comment('B', 2)]).comments.map(c => c.annotationId)).toEqual(
+      ids,
+    );
     expect(parsed.warnings.filter(w => w.includes('no id'))).toHaveLength(2);
   });
 
   test('cameras without id get fallback ids, and comments still resolve them by resource id', () => {
     const parsed = model(
       [camera, { ...camera, body: { ...camera.body, id: 'https://example.org/cameras/2' } }],
-      [comment('A', 1, { scope: [{ id: 'https://example.org/cameras/2', type: 'PerspectiveCamera' }] })],
+      [
+        comment('A', 1, {
+          scope: [{ id: 'https://example.org/cameras/2', type: 'PerspectiveCamera' }],
+        }),
+      ],
     );
     const ids = parsed.cameras.map(c => c.annotationId);
     expect(new Set(ids).size).toBe(2);
@@ -725,7 +807,9 @@ describe('parseManifest – Choice of cameras', () => {
       }),
     );
     expect(model.models.map(m => m.url)).toEqual(['https://example.org/a.glb']);
-    expect(model.warnings.some(w => w.includes('only the first item of the Choice is used'))).toBe(true);
+    expect(model.warnings.some(w => w.includes('only the first item of the Choice is used'))).toBe(
+      true,
+    );
   });
 
   test('OrthographicCamera viewHeight is read', () => {
@@ -762,7 +846,11 @@ describe('parseManifest – languages', () => {
                 id: 'https://example.org/camera',
                 type: 'Annotation',
                 motivation: ['painting'],
-                body: { id: 'https://example.org/camera/1', type: 'PerspectiveCamera', label: { en: ['Front'], es: ['Frente'] } },
+                body: {
+                  id: 'https://example.org/camera/1',
+                  type: 'PerspectiveCamera',
+                  label: { en: ['Front'], es: ['Frente'] },
+                },
                 target: { id: SCENE_ID, type: 'Scene' },
               },
             ],
@@ -781,7 +869,12 @@ describe('parseManifest – languages', () => {
                   type: 'Choice',
                   items: [
                     { type: 'TextualBody', value: 'Glove', language: ['en'], format: 'text/plain' },
-                    { type: 'TextualBody', value: 'Guante', language: ['es'], format: 'text/plain' },
+                    {
+                      type: 'TextualBody',
+                      value: 'Guante',
+                      language: ['es'],
+                      format: 'text/plain',
+                    },
                   ],
                 },
                 target: {

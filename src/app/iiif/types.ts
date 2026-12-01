@@ -102,9 +102,9 @@ export interface Scene {
 
 export interface Manifest {
   '@context'?: string | string[];
-  id: string;
-  type: 'Manifest';
-  label: LanguageMap;
-  items: Array<Scene | Resource>;
-  annotations?: AnnotationPage[];
+  'id': string;
+  'type': 'Manifest';
+  'label': LanguageMap;
+  'items': Array<Scene | Resource>;
+  'annotations'?: AnnotationPage[];
 }

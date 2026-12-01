@@ -3,18 +3,14 @@
   "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights.json",
   "type": "Manifest",
   "label": {
-    "en": [
-      "Multiple lights with intensities and colors."
-    ]
+    "en": ["Multiple lights with intensities and colors."]
   },
   "items": [
     {
       "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1",
       "type": "Scene",
       "label": {
-        "en": [
-          "Model with Two Spotlights and an Ambient light"
-        ]
+        "en": ["Model with Two Spotlights and an Ambient light"]
       },
       "items": [
         {
@@ -24,9 +20,7 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/model",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/astronaut/astronaut.glb",
                 "type": "Model",
@@ -40,17 +34,13 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/1",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "type": "SpecificResource",
                 "source": {
                   "type": "SpotLight",
                   "label": {
-                    "en": [
-                      "Red Spot Light"
-                    ]
+                    "en": ["Red Spot Light"]
                   },
                   "color": "#FF0000",
                   "intensity": {
@@ -84,15 +74,11 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/2",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "type": "AmbientLight",
                 "label": {
-                  "en": [
-                    "Green Ambient Light"
-                  ]
+                  "en": ["Green Ambient Light"]
                 },
                 "color": "#7AFF40",
                 "intensity": {
@@ -109,17 +95,13 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/3",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "type": "SpecificResource",
                 "source": {
                   "type": "SpotLight",
                   "label": {
-                    "en": [
-                      "Blue Spot Light"
-                    ]
+                    "en": ["Blue Spot Light"]
                   },
                   "color": "#0F00FF",
                   "intensity": {

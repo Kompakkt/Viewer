@@ -1,6 +1,6 @@
 /* tslint:disable:max-line-length */
 import {
-    ElementRef,
+  ElementRef,
   EnvironmentInjector,
   Service,
   ViewContainerRef,
@@ -94,8 +94,12 @@ export class BabylonService {
     return this.canvasRefs.main;
   }
   private canvases = {
-    main: (this.canvasRefs.main.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
-    gizmo: (this.canvasRefs.gizmo.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
+    main: (this.canvasRefs.main.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(
+      0,
+    ) as HTMLCanvasElement,
+    gizmo: (
+      this.canvasRefs.gizmo.location as ElementRef<HTMLElement>
+    ).nativeElement.childNodes.item(0) as HTMLCanvasElement,
   };
   get canvas() {
     return this.canvases.main;

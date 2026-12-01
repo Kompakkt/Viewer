@@ -3,7 +3,10 @@ import type { ManifestExportInput } from '../exporter';
 
 export const makeSettings = (overrides: Partial<IEntitySettings> = {}): IEntitySettings => ({
   preview: '',
-  cameraPositionInitial: { position: { x: Math.PI / 2, y: Math.PI / 2, z: 10 }, target: { x: 0, y: 0, z: 0 } },
+  cameraPositionInitial: {
+    position: { x: Math.PI / 2, y: Math.PI / 2, z: 10 },
+    target: { x: 0, y: 0, z: 0 },
+  },
   lights: [],
   background: { color: { r: 153, g: 204, b: 255, a: 1 }, effect: false },
   rotation: { x: 0, y: 0, z: 0 },
@@ -48,7 +51,11 @@ export const makeInput = (overrides: Partial<ManifestExportInput> = {}): Manifes
   manifestId: 'https://viewer.example/viewer/?entity=e1',
   baseId: 'https://viewer.example/viewer/iiif/e1',
   settings: makeSettings(),
-  modelTransform: { scale: { x: 1, y: 1, z: 1 }, rotation: { x: 0, y: 0, z: 0 }, translation: { x: 0, y: 0, z: 0 } },
+  modelTransform: {
+    scale: { x: 1, y: 1, z: 1 },
+    rotation: { x: 0, y: 0, z: 0 },
+    translation: { x: 0, y: 0, z: 0 },
+  },
   annotations: [
     makeAnnotation('a2', 2, 'Second', 'Two', { x: 1, y: 0, z: 0 }),
     makeAnnotation('a1', 1, 'First', '', { x: -1, y: 2, z: 3 }),

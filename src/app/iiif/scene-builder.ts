@@ -148,7 +148,11 @@ const canvasFaceIndices = (corners: Vec3[], polygon: Vector3[]): [number[], numb
   const a: number[] = [0, 1, 2, 0, 2, 3];
   const b: number[] = [0, 2, 1, 0, 3, 2];
   const normals: number[] = [];
-  VertexData.ComputeNormals(polygon.flatMap(p => p.asArray()), a, normals);
+  VertexData.ComputeNormals(
+    polygon.flatMap(p => p.asArray()),
+    a,
+    normals,
+  );
   const normalA = new Vector3(normals[0], normals[1], normals[2]);
   return Vector3.Dot(normalA, front) >= 0 ? [a, b] : [b, a];
 };
@@ -167,7 +171,8 @@ const orthoHalfHeightToFit = (
   const forward = target.subtract(position);
   if (forward.lengthSquared() === 0) forward.set(0, 0, -1);
   forward.normalize();
-  const worldUp = Math.abs(Vector3.Dot(forward, Vector3.Up())) > 0.999 ? Vector3.Forward() : Vector3.Up();
+  const worldUp =
+    Math.abs(Vector3.Dot(forward, Vector3.Up())) > 0.999 ? Vector3.Forward() : Vector3.Up();
   const right = Vector3.Cross(worldUp, forward).normalize();
   const up = Vector3.Cross(forward, right).normalize();
   const { min, max } = bounds;
@@ -176,7 +181,11 @@ const orthoHalfHeightToFit = (
     for (const y of [min.y, max.y])
       for (const z of [min.z, max.z]) {
         const d = new Vector3(x, y, z).subtract(target);
-        half = Math.max(half, Math.abs(Vector3.Dot(d, up)), Math.abs(Vector3.Dot(d, right)) / aspect);
+        half = Math.max(
+          half,
+          Math.abs(Vector3.Dot(d, up)),
+          Math.abs(Vector3.Dot(d, right)) / aspect,
+        );
       }
   return Math.max(half * 1.1, 0.01);
 };
@@ -273,7 +282,8 @@ export class IIIFSceneBuilderService {
         defaultCamera?.choiceGroup
           ? model.cameras
               .filter(
-                camera => camera.choiceGroup === defaultCamera.choiceGroup && camera !== defaultCamera,
+                camera =>
+                  camera.choiceGroup === defaultCamera.choiceGroup && camera !== defaultCamera,
               )
               .map(camera => this.describeCamera(camera, annotationPositions, meshes))
           : [],
@@ -526,9 +536,10 @@ export class IIIFSceneBuilderService {
     const bounds = getMeshBounds(meshes);
     const translation = camera.transforms
       .filter(t => t.kind === 'translate')
-      .reduce<
-        Vector3 | undefined
-      >((sum, t) => (sum ?? Vector3.Zero()).add(toBabylonVector(t.value)), undefined);
+      .reduce<Vector3 | undefined>(
+        (sum, t) => (sum ?? Vector3.Zero()).add(toBabylonVector(t.value)),
+        undefined,
+      );
     const position = camera.position
       ? toBabylonVector(camera.position)
       : (translation ?? Vector3.Zero());
@@ -609,8 +620,7 @@ export class IIIFSceneBuilderService {
     active.fov = camera.fieldOfView !== undefined ? camera.fieldOfView * DEG_TO_RAD : defaults.fov;
     // Babylon's near plane must be > 0; IIIF allows 0 (the default when not given).
     active.minZ = camera.near !== undefined && camera.near > 0 ? camera.near : defaults.minZ;
-    active.maxZ =
-      camera.far !== undefined && camera.far > active.minZ ? camera.far : defaults.maxZ;
+    active.maxZ = camera.far !== undefined && camera.far > active.minZ ? camera.far : defaults.maxZ;
   }
 
   private automoveCamera(transformNodes: TransformNode[]) {

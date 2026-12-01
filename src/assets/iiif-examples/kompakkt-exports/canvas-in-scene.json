@@ -3,18 +3,14 @@
   "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene.json",
   "type": "Manifest",
   "label": {
-    "en": [
-      "Scene with a Canvas"
-    ]
+    "en": ["Scene with a Canvas"]
   },
   "items": [
     {
       "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1",
       "type": "Scene",
       "label": {
-        "en": [
-          "A Scene"
-        ]
+        "en": ["A Scene"]
       },
       "items": [
         {
@@ -24,9 +20,7 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1/anno/model",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/astronaut/astronaut.glb",
                 "type": "Model",
@@ -40,9 +34,7 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1/anno/canvas/1",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "type": "SpecificResource",
                 "source": {
@@ -85,9 +77,7 @@
       "id": "https://example.org/iiif/canvas/1",
       "type": "Canvas",
       "label": {
-        "en": [
-          "Painting"
-        ]
+        "en": ["Painting"]
       },
       "backgroundColor": "#c0c0c0",
       "width": 1,
@@ -100,9 +90,7 @@
             {
               "id": "https://example.org/iiif/3d/p2/anno1",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "id": "https://media.nga.gov/iiif/public/objects/1/0/6/3/8/2/106382-primary-0-nativeres.ptif/full/full/0/default.jpg",
                 "type": "Image",

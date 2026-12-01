@@ -53,7 +53,12 @@ export const iiifRotationToQuaternion = (iiifDegrees: Vec3): Quaternion => {
 /** Inverse of iiifRotationToQuaternion: Babylon-space quaternion → IIIF x-y-z Euler angles in degrees. */
 export const quaternionToIIIFRotation = (babylonRotation: Quaternion): Vec3 => {
   // Mirroring on X keeps the x component of the rotation axis and flips the sense of rotation.
-  const q = new Quaternion(babylonRotation.x, -babylonRotation.y, -babylonRotation.z, babylonRotation.w).normalize();
+  const q = new Quaternion(
+    babylonRotation.x,
+    -babylonRotation.y,
+    -babylonRotation.z,
+    babylonRotation.w,
+  ).normalize();
   const { x, y, z, w } = q;
   // Rotation matrix for column vectors (v' = R v), R = Rz(c) · Ry(b) · Rx(a)
   const r00 = 1 - 2 * (y * y + z * z);
@@ -83,7 +88,8 @@ export const rotateDirection = (direction: Vector3, transforms: IIIFTransform[])
   transforms
     .filter(t => t.kind === 'rotate')
     .reduce(
-      (current, t) => current.applyRotationQuaternion(iiifRotationToQuaternion(t.value)).normalize(),
+      (current, t) =>
+        current.applyRotationQuaternion(iiifRotationToQuaternion(t.value)).normalize(),
       direction.clone(),
     );
 
@@ -140,7 +146,9 @@ export const effectiveModelTransform = (
   const rotation = new Quaternion();
   const position = new Vector3();
   if (!node.decompose(scaling, rotation, position)) {
-    warnings.push('Model placement could not be decomposed (zero scale), exported without rotation');
+    warnings.push(
+      'Model placement could not be decomposed (zero scale), exported without rotation',
+    );
     rotation.copyFrom(Quaternion.Identity());
   }
 
@@ -148,7 +156,9 @@ export const effectiveModelTransform = (
   const original = node.asArray();
   const magnitude = Math.max(1, ...original.map(Math.abs));
   if (recomposed.some((value, index) => Math.abs(value - original[index]) > 1e-6 * magnitude)) {
-    warnings.push('Model placement contains shear, which IIIF transforms cannot express; exported approximately');
+    warnings.push(
+      'Model placement contains shear, which IIIF transforms cannot express; exported approximately',
+    );
   }
 
   return {
@@ -183,8 +193,10 @@ export const modelTransformToIIIFTransforms = (placement: IIIFModelTransform): I
   const rotation = roundVec(placement.rotation);
   const translation = roundVec(placement.translation);
   const transforms: IIIFTransform[] = [];
-  if (scale.x !== 1 || scale.y !== 1 || scale.z !== 1) transforms.push({ kind: 'scale', value: { ...scale } });
-  if (rotation.x || rotation.y || rotation.z) transforms.push({ kind: 'rotate', value: { ...rotation } });
+  if (scale.x !== 1 || scale.y !== 1 || scale.z !== 1)
+    transforms.push({ kind: 'scale', value: { ...scale } });
+  if (rotation.x || rotation.y || rotation.z)
+    transforms.push({ kind: 'rotate', value: { ...rotation } });
   if (translation.x || translation.y || translation.z) {
     transforms.push({ kind: 'translate', value: { ...translation } });
   }

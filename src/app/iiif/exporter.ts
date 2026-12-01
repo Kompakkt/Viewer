@@ -1,6 +1,12 @@
 import type { IAnnotation, IEntitySettings } from '@kompakkt/common';
 import { rgbToHex } from './color';
-import { arcRotateToCartesian, pointToIIIF, rotationToIIIF, toVec3, type Vec3 } from './coordinates';
+import {
+  arcRotateToCartesian,
+  pointToIIIF,
+  rotationToIIIF,
+  toVec3,
+  type Vec3,
+} from './coordinates';
 import { NO_LANGUAGE } from './language';
 import type { RGB } from './color';
 import type { CameraProjection, IIIFTextBody, IIIFTransform, LightKind } from './model';
@@ -182,7 +188,12 @@ const LIGHT_TYPES: Record<string, string> = {
 
 const RAD_TO_DEG = 180 / Math.PI;
 
-const pointSelector = (p: Vec3): PointSelector => ({ type: 'PointSelector', x: p.x, y: p.y, z: p.z });
+const pointSelector = (p: Vec3): PointSelector => ({
+  type: 'PointSelector',
+  x: p.x,
+  y: p.y,
+  z: p.z,
+});
 
 /** Like toVec3, but undefined unless all three components are present and finite. */
 const finiteVec3 = (value: unknown): Vec3 | undefined => {
@@ -221,7 +232,12 @@ const withSpecificResourceIds = (annotation: Annotation) => {
   targets.forEach((target, index) => {
     if (isSpecificResource(target) && !target.id) target.id = name('target', targets, index);
   });
-  const bodies = annotation.body === undefined ? [] : Array.isArray(annotation.body) ? annotation.body : [annotation.body];
+  const bodies =
+    annotation.body === undefined
+      ? []
+      : Array.isArray(annotation.body)
+        ? annotation.body
+        : [annotation.body];
   bodies.forEach((body, index) => {
     if (isSpecificResource(body) && !body.id) body.id = name('body', bodies, index);
   });
@@ -294,7 +310,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   /** Settings transforms, for a single model whose effective placement is unknown. */
   const settingsTransforms = (): Transform[] => {
     warnings.push(
-      'Effective model placement unavailable: exporting settings transforms, which ignore Kompakkt\'s auto-placement',
+      "Effective model placement unavailable: exporting settings transforms, which ignore Kompakkt's auto-placement",
     );
     const transforms: Transform[] = [];
     const scale = settings.scale;
@@ -327,14 +343,19 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     let transforms: Transform[] = [];
     if (model.transform) transforms = toIIIFTransforms(model.transform);
     else if (!multiModel) transforms = settingsTransforms();
-    else warnings.push(`Effective model placement unavailable for ${model.url}: exported without transforms`);
+    else
+      warnings.push(
+        `Effective model placement unavailable for ${model.url}: exported without transforms`,
+      );
 
     // A final translation becomes the target's PointSelector (applied after the transforms, so the
     // placement is the same). Like the IIIF 3D examples, a model that is only moved stays a plain
     // Model body, which viewers without SpecificResource support (e.g. Universal Viewer) can show.
     const last = transforms[transforms.length - 1];
     const position =
-      last?.type === 'TranslateTransform' ? { x: last.x ?? 0, y: last.y ?? 0, z: last.z ?? 0 } : undefined;
+      last?.type === 'TranslateTransform'
+        ? { x: last.x ?? 0, y: last.y ?? 0, z: last.z ?? 0 }
+        : undefined;
     if (position) transforms = transforms.slice(0, -1);
 
     return {
@@ -356,7 +377,8 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       warnings.push(`Canvas ${index + 1}: no Canvas with an id, skipped`);
       return;
     }
-    if (!canvasItems.some(canvas => canvas.id === canvasId)) canvasItems.push(item.canvas as Resource);
+    if (!canvasItems.some(canvas => canvas.id === canvasId))
+      canvasItems.push(item.canvas as Resource);
     const source: Resource = { id: canvasId, type: 'Canvas' };
     const transforms: Transform[] = (item.transforms ?? []).map(({ kind, value }) => ({
       type: TRANSFORM_TYPES[kind],
@@ -377,7 +399,9 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       id: `${sceneId}/anno/canvas/${index + 1}`,
       type: 'Annotation',
       motivation: ['painting'],
-      body: transforms.length ? { type: 'SpecificResource', source, transform: transforms } : source,
+      body: transforms.length
+        ? { type: 'SpecificResource', source, transform: transforms }
+        : source,
       target,
     });
   });
@@ -396,8 +420,12 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
             ? { label: { [NO_LANGUAGE]: [item.label] } }
             : {}),
         lookAt: pointSelector(round6Vec(item.target)),
-        ...(orthographic && item.viewHeight !== undefined ? { viewHeight: round6(item.viewHeight) } : {}),
-        ...(!orthographic && item.fieldOfView !== undefined ? { fieldOfView: item.fieldOfView } : {}),
+        ...(orthographic && item.viewHeight !== undefined
+          ? { viewHeight: round6(item.viewHeight) }
+          : {}),
+        ...(!orthographic && item.fieldOfView !== undefined
+          ? { fieldOfView: item.fieldOfView }
+          : {}),
         ...(item.near !== undefined ? { near: item.near } : {}),
         ...(item.far !== undefined ? { far: item.far } : {}),
       };
@@ -463,7 +491,8 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   // An imported scene's lights, as in the manifest.
   input.lights?.forEach((light, index) => {
     const type = IIIF_LIGHT_TYPES[light.kind];
-    const intensity = light.intensity === undefined ? undefined : lightIntensity(light.intensity, index);
+    const intensity =
+      light.intensity === undefined ? undefined : lightIntensity(light.intensity, index);
     const resource = {
       type,
       ...(light.label ? { label: light.label } : {}),
@@ -480,8 +509,11 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       id: `${sceneId}/anno/light/${index + 1}`,
       type: 'Annotation',
       motivation: ['painting'],
-      body: transforms.length ? { type: 'SpecificResource', source: resource, transform: transforms } : resource,
-      target: type !== 'AmbientLight' && light.position ? placedAt(round6Vec(light.position)) : sceneRef,
+      body: transforms.length
+        ? { type: 'SpecificResource', source: resource, transform: transforms }
+        : resource,
+      target:
+        type !== 'AmbientLight' && light.position ? placedAt(round6Vec(light.position)) : sceneRef,
     });
   });
 
@@ -533,7 +565,9 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
 
   // Comments
   const rankOf = (a: IAnnotation) =>
-    typeof a.ranking === 'number' && Number.isFinite(a.ranking) ? a.ranking : Number.MAX_SAFE_INTEGER;
+    typeof a.ranking === 'number' && Number.isFinite(a.ranking)
+      ? a.ranking
+      : Number.MAX_SAFE_INTEGER;
   const usedKeys = new Set<string>();
   const uniqueKey = (raw: unknown, index: number): string => {
     const missing = raw === undefined || raw === null || String(raw) === '';
@@ -555,7 +589,8 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     .sort((a, b) => rankOf(a.annotation) - rankOf(b.annotation) || a.index - b.index)
     .forEach(({ annotation, index }) => {
       const rawId = annotation._id;
-      const label0 = rawId === undefined || rawId === null || String(rawId) === '' ? `n${index}` : String(rawId);
+      const label0 =
+        rawId === undefined || rawId === null || String(rawId) === '' ? `n${index}` : String(rawId);
       const referencePoint = annotation.target?.selector?.referencePoint;
       if (referencePoint === undefined || referencePoint === null) {
         warnings.push(`Annotation ${label0}: no reference point, skipped`);
@@ -600,9 +635,12 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       } else {
         warnings.push(`Annotation ${label0}: no camera perspective, exported without a camera`);
       }
-      const source = rawId === undefined || rawId === null ? undefined : input.commentSources?.[String(rawId)];
+      const source =
+        rawId === undefined || rawId === null ? undefined : input.commentSources?.[String(rawId)];
       const unchanged =
-        !!source?.bodies.length && source.title === title && source.description === (description ?? '');
+        !!source?.bodies.length &&
+        source.title === title &&
+        source.description === (description ?? '');
       comments.push({
         id: `${sceneId}/comment/${key}`,
         type: 'Annotation',
@@ -639,10 +677,10 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   return {
     manifest: {
       '@context': PRESENTATION_4_CONTEXT,
-      id: manifestId,
-      type: 'Manifest',
-      label: manifestLabel,
-      items: [scene, ...canvasItems],
+      'id': manifestId,
+      'type': 'Manifest',
+      'label': manifestLabel,
+      'items': [scene, ...canvasItems],
     },
     warnings,
   };

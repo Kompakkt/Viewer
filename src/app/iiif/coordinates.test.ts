@@ -21,7 +21,11 @@ describe('coordinates', () => {
 
   test('rotations keep x and negate y and z', () => {
     expect(rotationToBabylon({ x: 10, y: 20, z: 30 })).toEqual({ x: 10, y: -20, z: -30 });
-    expect(rotationToIIIF(rotationToBabylon({ x: 10, y: 20, z: 30 }))).toEqual({ x: 10, y: 20, z: 30 });
+    expect(rotationToIIIF(rotationToBabylon({ x: 10, y: 20, z: 30 }))).toEqual({
+      x: 10,
+      y: 20,
+      z: 30,
+    });
   });
 
   test('toVec3 accepts plain and underscore vectors', () => {
@@ -31,7 +35,10 @@ describe('coordinates', () => {
   });
 
   test('arcRotateToCartesian matches Babylon ArcRotateCamera', () => {
-    const p = arcRotateToCartesian({ alpha: Math.PI / 2, beta: Math.PI / 2, radius: 10 }, { x: 0, y: 0, z: 0 });
+    const p = arcRotateToCartesian(
+      { alpha: Math.PI / 2, beta: Math.PI / 2, radius: 10 },
+      { x: 0, y: 0, z: 0 },
+    );
     expect(p.x).toBeCloseTo(0);
     expect(p.y).toBeCloseTo(0);
     expect(p.z).toBeCloseTo(10);
@@ -47,6 +54,10 @@ describe('coordinates', () => {
   });
 
   test('cartesianToArcRotate handles zero distance', () => {
-    expect(cartesianToArcRotate({ x: 1, y: 1, z: 1 }, { x: 1, y: 1, z: 1 })).toEqual({ alpha: 0, beta: 0, radius: 0 });
+    expect(cartesianToArcRotate({ x: 1, y: 1, z: 1 }, { x: 1, y: 1, z: 1 })).toEqual({
+      alpha: 0,
+      beta: 0,
+      radius: 0,
+    });
   });
 });

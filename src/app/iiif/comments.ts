@@ -51,10 +51,12 @@ export const perspectiveFromCamera = (
       : undefined);
   if (!iiifPosition) return undefined;
   const position = pointToBabylon(iiifPosition);
-  if (camera.lookAtPoint) return perspectiveFromPoints(position, pointToBabylon(camera.lookAtPoint));
+  if (camera.lookAtPoint)
+    return perspectiveFromPoints(position, pointToBabylon(camera.lookAtPoint));
 
   const fallback = pointToBabylon(fallbackTarget);
-  if (!camera.transforms.some(t => t.kind === 'rotate')) return perspectiveFromPoints(position, fallback);
+  if (!camera.transforms.some(t => t.kind === 'rotate'))
+    return perspectiveFromPoints(position, fallback);
 
   const origin = new Vector3(position.x, position.y, position.z);
   const direction = rotateDirection(new Vector3(0, 0, -1), camera.transforms);
@@ -68,7 +70,11 @@ export const perspectiveFromCamera = (
 };
 
 /** Camera at `distance` along `normal` in front of `target` (both in Babylon space). */
-export const perspectiveAlongNormal = (target: Vec3, normal: Vec3, distance: number): ICameraPerspective => {
+export const perspectiveAlongNormal = (
+  target: Vec3,
+  normal: Vec3,
+  distance: number,
+): ICameraPerspective => {
   const length = Math.hypot(normal.x, normal.y, normal.z) || 1;
   const position = {
     x: target.x + (normal.x / length) * distance,

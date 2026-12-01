@@ -58,7 +58,13 @@ describe('perspectives', () => {
 
   test('perspectiveFromCamera falls back to comment point as target', () => {
     const perspective = perspectiveFromCamera(
-      { annotationId: 'cam', projection: 'perspective', position: { x: 1, y: 0, z: 0 }, transforms: [], hidden: true },
+      {
+        annotationId: 'cam',
+        projection: 'perspective',
+        position: { x: 1, y: 0, z: 0 },
+        transforms: [],
+        hidden: true,
+      },
       { x: 2, y: 0, z: 0 },
     )!;
     expect(perspective.target).toEqual({ x: -2, y: 0, z: 0 });
@@ -111,7 +117,10 @@ describe('perspectives', () => {
 
   test('perspectiveFromCamera returns undefined without position', () => {
     expect(
-      perspectiveFromCamera({ annotationId: 'cam', projection: 'perspective', transforms: [], hidden: true }, { x: 0, y: 0, z: 0 }),
+      perspectiveFromCamera(
+        { annotationId: 'cam', projection: 'perspective', transforms: [], hidden: true },
+        { x: 0, y: 0, z: 0 },
+      ),
     ).toBeUndefined();
   });
 

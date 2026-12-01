@@ -109,7 +109,8 @@ const SHAPE_SELECTOR_TYPES = ['WktSelector', 'PolygonZSelector'];
 const targetShapeAnchor = (annotation: Json): { type: string; point: Vec3 } | undefined => {
   for (const selector of targetSelectors(annotation)) {
     if (!SHAPE_SELECTOR_TYPES.includes(selector?.['type'])) continue;
-    const point = typeof selector['value'] === 'string' ? wktAnchorPoint(selector['value']) : undefined;
+    const point =
+      typeof selector['value'] === 'string' ? wktAnchorPoint(selector['value']) : undefined;
     if (point) return { type: selector['type'], point };
   }
   return undefined;
@@ -165,7 +166,9 @@ const parseComment = (
 /** Scope references of a comment: on the annotation itself and on each SpecificResource target. */
 const scopeRefs = (annotation: Json): Array<Json | string> => [
   ...asArray<Json | string>(annotation['scope']),
-  ...asArray<Json>(annotation['target']).flatMap(target => asArray<Json | string>(target?.['scope'])),
+  ...asArray<Json>(annotation['target']).flatMap(target =>
+    asArray<Json | string>(target?.['scope']),
+  ),
 ];
 
 /**
@@ -185,11 +188,14 @@ const embeddedPaintingAnnotations = (ref: Json): Json[] => {
 
 type ScopeRef = { id?: string; embedded?: IIIFCameraItem };
 
-const isActivating = (annotation: Json) =>
-  asArray(annotation['motivation']).includes('activating');
+const isActivating = (annotation: Json) => asArray(annotation['motivation']).includes('activating');
 
 const refId = (ref: unknown): string | undefined =>
-  typeof ref === 'string' ? ref : typeof (ref as Json)?.['id'] === 'string' ? (ref as Json)['id'] : undefined;
+  typeof ref === 'string'
+    ? ref
+    : typeof (ref as Json)?.['id'] === 'string'
+      ? (ref as Json)['id']
+      : undefined;
 
 /**
  * Ids of the resources an activating annotation acts on: the source of each SpecificResource
@@ -500,7 +506,11 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
   for (const { comment, refs } of pendingScopes) {
     const resolved: IIIFCameraItem[] = [];
     for (const ref of refs) {
-      const camera = findCamera(model.cameras, ref.id ?? ref.embedded?.annotationId, ref.embedded?.resourceId);
+      const camera = findCamera(
+        model.cameras,
+        ref.id ?? ref.embedded?.annotationId,
+        ref.embedded?.resourceId,
+      );
       const found = camera ?? ref.embedded;
       if (found) resolved.push(found);
     }
@@ -517,7 +527,9 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
         );
       }
     } else if (refs.length) {
-      model.warnings.push(`Comment ${comment.annotationId}: scope does not reference a known camera`);
+      model.warnings.push(
+        `Comment ${comment.annotationId}: scope does not reference a known camera`,
+      );
     }
   }
 

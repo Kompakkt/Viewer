@@ -84,9 +84,7 @@ export const loadPointCloud = async (
   onProgress?: (progress: ISceneLoaderProgressEvent) => void,
 ) => {
   const filename = Tools.GetFilename(rootUrl);
-  const pluginExtension = filename.includes('.')
-    ? `.${filename.split('.').at(-1)!}`
-    : undefined;
+  const pluginExtension = filename.includes('.') ? `.${filename.split('.').at(-1)!}` : undefined;
 
   // TODO: Currently, point clouds do not have a mesh for mesh settings. Using the root node somehow breaks the scene.
   return ImportMeshAsync(rootUrl, scene, { onProgress, pluginExtension });

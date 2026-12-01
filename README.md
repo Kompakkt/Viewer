@@ -48,17 +48,17 @@ Adjust `server_url` to the URL of the Kompakkt server you want the viewer to tal
 The viewer is configured through query parameters, e.g. `http://localhost:4200/viewer/?entity=<id>&mode=explore`.
 They are read once, after the router's initial navigation has finished.
 
-| Parameter | Values | Description |
-|---|---|---|
-| `entity` (alias `model`) | entity ID | Loads an entity from the backend. |
-| `compilation` | compilation ID | Loads a compilation from the backend (together with `entity`: opens that entity of the compilation). |
-| `mode` | `explore`, `annotation`, `open`, `upload`, `edit`, `iiif-demo` | UI mode. Without it, only the scene is shown. `upload`, `edit` and `annotation` (with `entity` or `compilation`) require a login. `iiif-demo` loads no entity and opens the IIIF import panel. |
-| `quality` | `low` (default), `medium`, `high`, `raw` | Model resolution to load. |
-| `transparent` | any non-empty value | Transparent background (e.g. for embedding). |
-| `manifest` (alias `document`) | URL of a IIIF Presentation 4.0 manifest | Imports the manifest's Scene (standalone mode). Takes precedence over all loading parameters above. The viewer keeps this parameter in sync with the manifest picked in the import panel. |
-| `standalone` | any non-empty value | Standalone mode without a backend: loads a model from `endpoint` and/or `resource`. |
-| `endpoint`, `resource` | URL, path or Base64 | Standalone model: with both set, the model URL is `<endpoint>/<resource>`; otherwise the one that is set (Base64 is decoded). |
-| `settings`, `annotations` | URL, JSON file name relative to the endpoint, or Base64 JSON | Standalone mode: entity settings and annotations for the model. |
+| Parameter                     | Values                                                         | Description                                                                                                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity` (alias `model`)      | entity ID                                                      | Loads an entity from the backend.                                                                                                                                                              |
+| `compilation`                 | compilation ID                                                 | Loads a compilation from the backend (together with `entity`: opens that entity of the compilation).                                                                                           |
+| `mode`                        | `explore`, `annotation`, `open`, `upload`, `edit`, `iiif-demo` | UI mode. Without it, only the scene is shown. `upload`, `edit` and `annotation` (with `entity` or `compilation`) require a login. `iiif-demo` loads no entity and opens the IIIF import panel. |
+| `quality`                     | `low` (default), `medium`, `high`, `raw`                       | Model resolution to load.                                                                                                                                                                      |
+| `transparent`                 | any non-empty value                                            | Transparent background (e.g. for embedding).                                                                                                                                                   |
+| `manifest` (alias `document`) | URL of a IIIF Presentation 4.0 manifest                        | Imports the manifest's Scene (standalone mode). Takes precedence over all loading parameters above. The viewer keeps this parameter in sync with the manifest picked in the import panel.      |
+| `standalone`                  | any non-empty value                                            | Standalone mode without a backend: loads a model from `endpoint` and/or `resource`.                                                                                                            |
+| `endpoint`, `resource`        | URL, path or Base64                                            | Standalone model: with both set, the model URL is `<endpoint>/<resource>`; otherwise the one that is set (Base64 is decoded).                                                                  |
+| `settings`, `annotations`     | URL, JSON file name relative to the endpoint, or Base64 JSON   | Standalone mode: entity settings and annotations for the model.                                                                                                                                |
 
 Examples:
 

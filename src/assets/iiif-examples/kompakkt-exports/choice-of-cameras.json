@@ -3,18 +3,14 @@
   "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/choice-of-cameras.json",
   "type": "Manifest",
   "label": {
-    "en": [
-      "Choice of cameras WARNING use of Choice"
-    ]
+    "en": ["Choice of cameras WARNING use of Choice"]
   },
   "items": [
     {
       "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/choice-of-cameras/scene/1",
       "type": "Scene",
       "label": {
-        "en": [
-          "Choice of cameras WARNING use of Choice"
-        ]
+        "en": ["Choice of cameras WARNING use of Choice"]
       },
       "items": [
         {
@@ -24,9 +20,7 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/choice-of-cameras/scene/1/anno/model",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/astronaut/astronaut.glb",
                 "type": "Model",
@@ -40,9 +34,7 @@
             {
               "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/choice-of-cameras/scene/1/anno/camera",
               "type": "Annotation",
-              "motivation": [
-                "painting"
-              ],
+              "motivation": ["painting"],
               "body": {
                 "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/choice-of-cameras/camera/choice",
                 "type": "Choice",
@@ -51,9 +43,7 @@
                     "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/choice-of-cameras/camera/initial",
                     "type": "OrthographicCamera",
                     "label": {
-                      "en": [
-                        "Orthographic Camera 1"
-                      ]
+                      "en": ["Orthographic Camera 1"]
                     },
                     "lookAt": {
                       "type": "PointSelector",
@@ -67,9 +57,7 @@
                     "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/choice-of-cameras/camera/choice/2",
                     "type": "PerspectiveCamera",
                     "label": {
-                      "en": [
-                        "Perspective Camera 1"
-                      ]
+                      "en": ["Perspective Camera 1"]
                     },
                     "lookAt": {
                       "type": "PointSelector",

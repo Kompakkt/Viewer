@@ -17,10 +17,26 @@ const samples: Record<string, ManifestExportInput> = {
   'kompakkt-object': makeInput({
     settings: makeSettings({
       lights: [
-        { type: 'Ambient', position: { x: 0, y: 0, z: 0 }, intensity: 0.6, color: { r: 255, g: 255, b: 255, a: 1 } },
+        {
+          type: 'Ambient',
+          position: { x: 0, y: 0, z: 0 },
+          intensity: 0.6,
+          color: { r: 255, g: 255, b: 255, a: 1 },
+        },
         { type: 'Point', position: { x: 1, y: 2, z: 3 }, intensity: 0.8 },
-        { type: 'Spot', position: { x: 0, y: 3, z: 0 }, rotation: { x: 90, y: 0, z: 0 }, intensity: 1, angle: Math.PI / 3 },
-        { type: 'Directional', position: { x: 0, y: 5, z: 0 }, rotation: { x: 30, y: 45, z: 0 }, intensity: 0.7 },
+        {
+          type: 'Spot',
+          position: { x: 0, y: 3, z: 0 },
+          rotation: { x: 90, y: 0, z: 0 },
+          intensity: 1,
+          angle: Math.PI / 3,
+        },
+        {
+          type: 'Directional',
+          position: { x: 0, y: 5, z: 0 },
+          rotation: { x: 30, y: 45, z: 0 },
+          intensity: 0.7,
+        },
       ] as any,
     }),
   }),
@@ -33,13 +49,23 @@ const samples: Record<string, ManifestExportInput> = {
     models: [
       {
         url: 'https://example.org/whale_mandible.glb',
-        transform: { scale: { x: 1, y: 1, z: 1 }, rotation: { x: 0, y: 90, z: 0 }, translation: { x: 0, y: 0.18, z: 0 } },
+        transform: {
+          scale: { x: 1, y: 1, z: 1 },
+          rotation: { x: 0, y: 90, z: 0 },
+          translation: { x: 0, y: 0.18, z: 0 },
+        },
       },
       { url: 'https://example.org/whale_cranium.glb' },
     ],
     canvases: [
       {
-        canvas: { id: 'https://example.org/canvas/1', type: 'Canvas', width: 400, height: 300, items: [] },
+        canvas: {
+          id: 'https://example.org/canvas/1',
+          type: 'Canvas',
+          width: 400,
+          height: 300,
+          items: [],
+        },
         transforms: [{ kind: 'scale', value: { x: 0.01, y: 0.01, z: 1 } }],
         position: { x: -2, y: 3, z: 0 },
       },
@@ -63,7 +89,13 @@ const samples: Record<string, ManifestExportInput> = {
     ],
     lights: [
       { kind: 'ambient', label: { en: ['Green'] }, color: { r: 0, g: 255, b: 0 }, intensity: 0.5 },
-      { kind: 'spot', position: { x: 0, y: 3, z: 1 }, lookAt: { x: 0, y: 0, z: 0 }, angle: 20, intensity: 0.8 },
+      {
+        kind: 'spot',
+        position: { x: 0, y: 3, z: 1 },
+        lookAt: { x: 0, y: 0, z: 0 },
+        angle: 20,
+        intensity: 0.8,
+      },
       { kind: 'directional', transforms: [{ kind: 'rotate', value: { x: -45, y: 0, z: 0 } }] },
     ],
     labels: { manifest: { en: ['Whale'], es: ['Ballena'] } },

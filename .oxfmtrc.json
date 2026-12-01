@@ -12,5 +12,5 @@
   "trailingComma": "all",
   "useTabs": false,
   "sortPackageJson": false,
-  "ignorePatterns": ["dist", "e2e", "node_modules", ".git", "src/common", "src/@kompakkt"]
+  "ignorePatterns": ["dist", "e2e", "node_modules", ".git", "src/common", "src/@kompakkt", "demos"]
 }

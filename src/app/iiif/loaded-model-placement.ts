@@ -44,7 +44,9 @@ export const getEffectiveModelTransform = (
       (['x', 'y', 'z'] as const).every(axis => Math.abs(a[key][axis] - b[key][axis]) < 1e-6),
     );
   if (results.some(result => !same(result.transform, first.transform))) {
-    warnings.push('Model root nodes are placed differently, exporting the placement of the first one');
+    warnings.push(
+      'Model root nodes are placed differently, exporting the placement of the first one',
+    );
   }
   return { transform: first.transform, warnings };
 };

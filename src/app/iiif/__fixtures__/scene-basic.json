@@ -44,7 +44,10 @@
               "body": {
                 "type": "PerspectiveCamera",
                 "fieldOfView": 50,
-                "lookAt": { "id": "https://example.org/iiif/scene/1/anno/model", "type": "Annotation" }
+                "lookAt": {
+                  "id": "https://example.org/iiif/scene/1/anno/model",
+                  "type": "Annotation"
+                }
               },
               "target": {
                 "type": "SpecificResource",
@@ -93,7 +96,9 @@
                 "source": { "id": "https://example.org/iiif/scene/1", "type": "Scene" },
                 "selector": [{ "type": "PointSelector", "x": 0.5, "y": 0.25, "z": 0 }]
               },
-              "scope": [{ "id": "https://example.org/iiif/scene/1/anno/camera", "type": "Annotation" }]
+              "scope": [
+                { "id": "https://example.org/iiif/scene/1/anno/camera", "type": "Annotation" }
+              ]
             },
             {
               "id": "https://example.org/iiif/scene/1/comment/legacy",

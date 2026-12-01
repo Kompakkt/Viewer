@@ -37,7 +37,8 @@ const rotZ = (a: number, p: Vec3): Vec3 => ({
   z: p.z,
 });
 /** IIIF RotateTransform reference: x first, then y, then z, about fixed axes. */
-const iiifRotate = (deg: Vec3, p: Vec3) => rotZ(deg.z * DEG, rotY(deg.y * DEG, rotX(deg.x * DEG, p)));
+const iiifRotate = (deg: Vec3, p: Vec3) =>
+  rotZ(deg.z * DEG, rotY(deg.y * DEG, rotX(deg.x * DEG, p)));
 
 /** Applies a Babylon-space quaternion to an IIIF-space point and converts the result back. */
 const rotateIIIFPointWithBabylon = (q: Quaternion, p: Vec3): Vec3 => {
@@ -47,7 +48,8 @@ const rotateIIIFPointWithBabylon = (q: Quaternion, p: Vec3): Vec3 => {
 };
 
 const toVec = (v: Vector3): Vec3 => ({ x: v.x, y: v.y, z: v.z });
-const transformPoint = (m: Matrix, p: Vec3) => toVec(Vector3.TransformCoordinates(new Vector3(p.x, p.y, p.z), m));
+const transformPoint = (m: Matrix, p: Vec3) =>
+  toVec(Vector3.TransformCoordinates(new Vector3(p.x, p.y, p.z), m));
 
 const TEST_VECTORS: Vec3[] = [
   { x: 1, y: 0, z: 0 },
@@ -75,25 +77,50 @@ describe('IIIF RotateTransform order (x → y → z, fixed axes)', () => {
       closeTo(toVec(b), toVec(a));
     }
     // reviewer's numbers: (1,0,0) → (0.612, -0.354, -0.707) in Kompakkt
-    closeTo(toVec(new Vector3(1, 0, 0).applyRotationQuaternion(q)), { x: 0.612, y: -0.354, z: -0.707 }, 3);
+    closeTo(
+      toVec(new Vector3(1, 0, 0).applyRotationQuaternion(q)),
+      { x: 0.612, y: -0.354, z: -0.707 },
+      3,
+    );
   });
 
   test('single-axis rotations behave as before (counter-clockwise in IIIF space)', () => {
-    closeTo(rotateIIIFPointWithBabylon(iiifRotationToQuaternion({ x: 0, y: 90, z: 0 }), { x: 1, y: 0, z: 0 }), {
-      x: 0,
-      y: 0,
-      z: -1,
-    });
-    closeTo(rotateIIIFPointWithBabylon(iiifRotationToQuaternion({ x: 0, y: 0, z: 90 }), { x: 1, y: 0, z: 0 }), {
-      x: 0,
-      y: 1,
-      z: 0,
-    });
-    closeTo(rotateIIIFPointWithBabylon(iiifRotationToQuaternion({ x: 90, y: 0, z: 0 }), { x: 0, y: 1, z: 0 }), {
-      x: 0,
-      y: 0,
-      z: 1,
-    });
+    closeTo(
+      rotateIIIFPointWithBabylon(iiifRotationToQuaternion({ x: 0, y: 90, z: 0 }), {
+        x: 1,
+        y: 0,
+        z: 0,
+      }),
+      {
+        x: 0,
+        y: 0,
+        z: -1,
+      },
+    );
+    closeTo(
+      rotateIIIFPointWithBabylon(iiifRotationToQuaternion({ x: 0, y: 0, z: 90 }), {
+        x: 1,
+        y: 0,
+        z: 0,
+      }),
+      {
+        x: 0,
+        y: 1,
+        z: 0,
+      },
+    );
+    closeTo(
+      rotateIIIFPointWithBabylon(iiifRotationToQuaternion({ x: 90, y: 0, z: 0 }), {
+        x: 0,
+        y: 1,
+        z: 0,
+      }),
+      {
+        x: 0,
+        y: 0,
+        z: 1,
+      },
+    );
   });
 
   test('rotateDirection uses the same convention', () => {
@@ -104,7 +131,11 @@ describe('IIIF RotateTransform order (x → y → z, fixed axes)', () => {
       const rotated = rotateDirection(new Vector3(b.x, b.y, b.z), transforms);
       const expected = iiifRotate(deg, v);
       const length = Math.hypot(expected.x, expected.y, expected.z);
-      closeTo(pointToIIIF(toVec(rotated)), { x: expected.x / length, y: expected.y / length, z: expected.z / length });
+      closeTo(pointToIIIF(toVec(rotated)), {
+        x: expected.x / length,
+        y: expected.y / length,
+        z: expected.z / length,
+      });
     }
   });
 });
@@ -125,7 +156,11 @@ describe('quaternionToIIIFRotation', () => {
   }
 
   test('keeps simple angles readable', () => {
-    closeTo(quaternionToIIIFRotation(iiifRotationToQuaternion({ x: 10, y: 45, z: -30 })), { x: 10, y: 45, z: -30 });
+    closeTo(quaternionToIIIFRotation(iiifRotationToQuaternion({ x: 10, y: 45, z: -30 })), {
+      x: 10,
+      y: 45,
+      z: -30,
+    });
   });
 });
 
@@ -151,16 +186,30 @@ describe('composeIIIFTransforms', () => {
       { kind: 'rotate', value: { x: 0, y: 0, z: 90 } },
     ];
     const m = nodeMatrix(composeIIIFTransforms(transforms));
-    closeTo(pointToIIIF(transformPoint(m, pointToBabylon({ x: 0, y: 0, z: 0 }))), { x: 0, y: 1, z: 0 });
+    closeTo(pointToIIIF(transformPoint(m, pointToBabylon({ x: 0, y: 0, z: 0 }))), {
+      x: 0,
+      y: 1,
+      z: 0,
+    });
   });
 });
 
 describe('effectiveModelTransform (Kompakkt placement → IIIF)', () => {
   /** The glTF loader's default __root__ matrix in a left-handed scene. */
-  const gltfRoot = Matrix.Compose(new Vector3(1, 1, -1), new Quaternion(0, 1, 0, 0), Vector3.Zero());
+  const gltfRoot = Matrix.Compose(
+    new Vector3(1, 1, -1),
+    new Quaternion(0, 1, 0, 0),
+    Vector3.Zero(),
+  );
 
   /** Mimics Kompakkt's center node: rotation/scale around the bounding-box center, min moved to the origin, then translate. */
-  const kompakktCenter = (opts: { min: Vector3; max: Vector3; rotation: Vec3; scale: Vector3; translate: Vector3 }) => {
+  const kompakktCenter = (opts: {
+    min: Vector3;
+    max: Vector3;
+    rotation: Vec3;
+    scale: Vector3;
+    translate: Vector3;
+  }) => {
     const pivot = opts.min.add(opts.max).scale(0.5);
     const q = Quaternion.RotationAxis(new Vector3(0, 0, 1), opts.rotation.z * DEG)
       .multiply(Quaternion.RotationAxis(new Vector3(0, 1, 0), opts.rotation.y * DEG))
@@ -191,7 +240,12 @@ describe('effectiveModelTransform (Kompakkt placement → IIIF)', () => {
     },
   ];
 
-  const LOCAL_POINTS = [new Vector3(0, 0, 0), new Vector3(1, 2, 3), new Vector3(-4, 0.5, 7), new Vector3(2, -3, -1)];
+  const LOCAL_POINTS = [
+    new Vector3(0, 0, 0),
+    new Vector3(1, 2, 3),
+    new Vector3(-4, 0.5, 7),
+    new Vector3(2, -3, -1),
+  ];
 
   for (const placement of placements) {
     test(`re-import reproduces the world placement (${placement.name})`, () => {
@@ -200,7 +254,9 @@ describe('effectiveModelTransform (Kompakkt placement → IIIF)', () => {
       expect(warnings).toEqual([]);
 
       // The importer: parse the IIIF transforms, compose them on a node, root world = L · N.
-      const reimported = gltfRoot.multiply(nodeMatrix(composeIIIFTransforms(modelTransformToIIIFTransforms(transform))));
+      const reimported = gltfRoot.multiply(
+        nodeMatrix(composeIIIFTransforms(modelTransformToIIIFTransforms(transform))),
+      );
       for (const p of LOCAL_POINTS) {
         closeTo(transformPoint(reimported, toVec(p)), transformPoint(world, toVec(p)), 5);
       }
@@ -225,7 +281,9 @@ describe('effectiveModelTransform (Kompakkt placement → IIIF)', () => {
   test('a plain translation becomes a single TranslateTransform in IIIF space', () => {
     const world = gltfRoot.multiply(Matrix.Translation(-1, 2, 3));
     const { transform } = effectiveModelTransform(world, gltfRoot);
-    expect(modelTransformToIIIFTransforms(transform)).toEqual([{ kind: 'translate', value: { x: 1, y: 2, z: 3 } }]);
+    expect(modelTransformToIIIFTransforms(transform)).toEqual([
+      { kind: 'translate', value: { x: 1, y: 2, z: 3 } },
+    ]);
   });
 
   test('warns about shear', () => {

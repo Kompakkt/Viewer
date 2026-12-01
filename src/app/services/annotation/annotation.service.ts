@@ -160,7 +160,11 @@ export class AnnotationService {
       }
       if (!entityId) return; // Need at least an entity to load annotations
       untracked(() => {
-        this.#previousLoaded.set({ entity: entityId, compilation: compilationId, standaloneEntity });
+        this.#previousLoaded.set({
+          entity: entityId,
+          compilation: compilationId,
+          standaloneEntity,
+        });
         void this.loadAnnotations();
       });
     });

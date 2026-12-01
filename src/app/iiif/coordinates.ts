@@ -21,8 +21,16 @@ export const pointToBabylon = (p: Vec3): Vec3 => ({ x: negate(p.x), y: p.y, z: p
 export const pointToIIIF = (p: Vec3): Vec3 => ({ x: negate(p.x), y: p.y, z: p.z });
 
 /** Rotations in degrees. Mirroring on X keeps X; Y and Z change sign. */
-export const rotationToBabylon = (deg: Vec3): Vec3 => ({ x: deg.x, y: negate(deg.y), z: negate(deg.z) });
-export const rotationToIIIF = (deg: Vec3): Vec3 => ({ x: deg.x, y: negate(deg.y), z: negate(deg.z) });
+export const rotationToBabylon = (deg: Vec3): Vec3 => ({
+  x: deg.x,
+  y: negate(deg.y),
+  z: negate(deg.z),
+});
+export const rotationToIIIF = (deg: Vec3): Vec3 => ({
+  x: deg.x,
+  y: negate(deg.y),
+  z: negate(deg.z),
+});
 
 /** Accepts IVector3, Babylon vectors ({_x,_y,_z}) and undefined. */
 export const toVec3 = (value: unknown): Vec3 => {

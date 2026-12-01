@@ -6,26 +6,49 @@ import { makeInput, makeSettings } from './__fixtures__/export-input';
 import { exportManifest } from './exporter';
 import { parseManifest } from './parser';
 
-const closeTo = (actual: { x: number; y: number; z: number }, expected: { x: number; y: number; z: number }) => {
+const closeTo = (
+  actual: { x: number; y: number; z: number },
+  expected: { x: number; y: number; z: number },
+) => {
   expect(actual.x).toBeCloseTo(expected.x);
   expect(actual.y).toBeCloseTo(expected.y);
   expect(actual.z).toBeCloseTo(expected.z);
 };
 
 /** Placement as the scene builder applies it: the transforms, then the target's PointSelector. */
-const placementOf = (m: { transforms: IIIFTransform[]; position?: { x: number; y: number; z: number } }) =>
-  composeIIIFTransforms([...m.transforms, ...(m.position ? [{ kind: 'translate' as const, value: m.position }] : [])]);
+const placementOf = (m: {
+  transforms: IIIFTransform[];
+  position?: { x: number; y: number; z: number };
+}) =>
+  composeIIIFTransforms([
+    ...m.transforms,
+    ...(m.position ? [{ kind: 'translate' as const, value: m.position }] : []),
+  ]);
 
 describe('round trip: exportManifest → parseManifest', () => {
   // A model displayed by Kompakkt: glTF __root__ (loader matrix L) below an auto-placed center node.
-  const loaderLocal = Matrix.Compose(new Vector3(1, 1, -1), new Quaternion(0, 1, 0, 0), Vector3.Zero());
+  const loaderLocal = Matrix.Compose(
+    new Vector3(1, 1, -1),
+    new Quaternion(0, 1, 0, 0),
+    Vector3.Zero(),
+  );
   const center = Matrix.Translation(-1, -2, -3)
-    .multiply(Matrix.Compose(new Vector3(2, 2, 2), Quaternion.FromEulerAngles(0.3, -1.1, 0.7), Vector3.Zero()))
+    .multiply(
+      Matrix.Compose(
+        new Vector3(2, 2, 2),
+        Quaternion.FromEulerAngles(0.3, -1.1, 0.7),
+        Vector3.Zero(),
+      ),
+    )
     .multiply(Matrix.Translation(4, 0.5, -2));
   const world = loaderLocal.multiply(center);
   const { transform: modelTransform } = effectiveModelTransform(world, loaderLocal);
 
-  const settings = makeSettings({ scale: { x: 2, y: 2, z: 2 }, rotation: { x: 10, y: 45, z: -30 }, translate: { x: 1, y: 2, z: 3 } });
+  const settings = makeSettings({
+    scale: { x: 2, y: 2, z: 2 },
+    rotation: { x: 10, y: 45, z: -30 },
+    translate: { x: 1, y: 2, z: 3 },
+  });
   const input = makeInput({ settings, modelTransform });
   const model = parseManifest(JSON.parse(JSON.stringify(exportManifest(input).manifest)));
 
@@ -60,8 +83,14 @@ describe('round trip: exportManifest → parseManifest', () => {
       expect(annotation.ranking).toBe(original.ranking);
       expect(annotation.body.content.title).toBe(original.body.content.title);
       expect(annotation.body.content.description).toBe(original.body.content.description);
-      closeTo(annotation.target.selector.referencePoint as any, original.target.selector.referencePoint as any);
-      closeTo(perspective.position as any, original.body.content.relatedPerspective.position as any);
+      closeTo(
+        annotation.target.selector.referencePoint as any,
+        original.target.selector.referencePoint as any,
+      );
+      closeTo(
+        perspective.position as any,
+        original.body.content.relatedPerspective.position as any,
+      );
       closeTo(perspective.target as any, original.body.content.relatedPerspective.target as any);
     });
   });
@@ -70,8 +99,16 @@ describe('round trip: exportManifest → parseManifest', () => {
 describe('round trip: several models', () => {
   test('every model keeps its url and placement', () => {
     const transforms = [
-      { scale: { x: 1, y: 1, z: 1 }, rotation: { x: 0, y: 0, z: 0 }, translation: { x: 0, y: 0.03, z: 0.05 } },
-      { scale: { x: 2, y: 2, z: 2 }, rotation: { x: 10, y: 20, z: 30 }, translation: { x: 0, y: 0.18, z: 0 } },
+      {
+        scale: { x: 1, y: 1, z: 1 },
+        rotation: { x: 0, y: 0, z: 0 },
+        translation: { x: 0, y: 0.03, z: 0.05 },
+      },
+      {
+        scale: { x: 2, y: 2, z: 2 },
+        rotation: { x: 10, y: 20, z: 30 },
+        translation: { x: 0, y: 0.18, z: 0 },
+      },
     ];
     const input = makeInput({
       modelUrl: undefined,
@@ -82,7 +119,10 @@ describe('round trip: several models', () => {
       ],
     });
     const model = parseManifest(JSON.parse(JSON.stringify(exportManifest(input).manifest)));
-    expect(model.models.map(m => m.url)).toEqual(['https://example.org/a.glb', 'https://example.org/b.glb']);
+    expect(model.models.map(m => m.url)).toEqual([
+      'https://example.org/a.glb',
+      'https://example.org/b.glb',
+    ]);
     model.models.forEach((m, i) => {
       const composed = placementOf(m);
       const expected = composeIIIFTransforms([
@@ -101,7 +141,13 @@ describe('round trip: several models', () => {
 });
 
 describe('round trip: Canvases and an OrthographicCamera', () => {
-  const canvas = { id: 'https://example.org/canvas/1', type: 'Canvas', width: 400, height: 300, items: [] };
+  const canvas = {
+    id: 'https://example.org/canvas/1',
+    type: 'Canvas',
+    width: 400,
+    height: 300,
+    items: [],
+  };
   const transforms = [
     { kind: 'scale' as const, value: { x: 0.01, y: 0.01, z: 1 } },
     { kind: 'rotate' as const, value: { x: 0, y: 45, z: 0 } },
@@ -167,7 +213,9 @@ describe('round trip: Canvases and an OrthographicCamera', () => {
   test('the Canvas keeps its corners', () => {
     expect(model.canvases).toHaveLength(1);
     expect(model.canvases[0].canvas).toEqual(canvas);
-    model.canvases[0].corners!.forEach((corner, i) => closeTo(corner, original.canvases[0].corners![i]));
+    model.canvases[0].corners!.forEach((corner, i) =>
+      closeTo(corner, original.canvases[0].corners![i]),
+    );
   });
 
   test('the OrthographicCamera keeps projection, view height and placement', () => {
@@ -220,13 +268,24 @@ describe('round trip: languages', () => {
     };
     const imported = parseManifest(original, { languages: ['es'] });
     const comment = imported.comments[0];
-    const annotation = commentToAnnotation(comment, 1, { position: { x: 0, y: 0, z: 5 }, target: comment.point } as any, { x: 0, y: 1, z: 0 });
+    const annotation = commentToAnnotation(
+      comment,
+      1,
+      { position: { x: 0, y: 0, z: 5 }, target: comment.point } as any,
+      { x: 0, y: 1, z: 0 },
+    );
     const exported = exportManifest(
       makeInput({
         entityName: imported.label,
         annotations: [annotation],
         labels: { manifest: imported.labelMap, scene: imported.sceneLabelMap },
-        commentSources: { [comment.annotationId]: { title: comment.title, description: comment.description, bodies: comment.bodies! } },
+        commentSources: {
+          [comment.annotationId]: {
+            title: comment.title,
+            description: comment.description,
+            bodies: comment.bodies!,
+          },
+        },
       }),
     ).manifest;
     const reimported = parseManifest(JSON.parse(JSON.stringify(exported)), { languages: ['en'] });
@@ -243,10 +302,18 @@ describe('round trip: light directions', () => {
     const settings = makeSettings({
       lights: [
         { type: 'Directional', position: { x: 1, y: 4, z: -2 }, rotation, intensity: 0.8 },
-        { type: 'Spot', position: { x: 0, y: 3, z: 1 }, rotation, intensity: 0.5, angle: Math.PI / 3 },
+        {
+          type: 'Spot',
+          position: { x: 0, y: 3, z: 1 },
+          rotation,
+          intensity: 0.5,
+          angle: Math.PI / 3,
+        },
       ] as any,
     });
-    const model = parseManifest(JSON.parse(JSON.stringify(exportManifest(makeInput({ settings })).manifest)));
+    const model = parseManifest(
+      JSON.parse(JSON.stringify(exportManifest(makeInput({ settings })).manifest)),
+    );
     // What Kompakkt displays: the proxy's +z axis rotated by the Euler angles (Babylon space).
     const expected = new Vector3(0, 0, 1).applyRotationQuaternion(
       Quaternion.FromEulerAngles((30 * Math.PI) / 180, (-50 * Math.PI) / 180, (10 * Math.PI) / 180),
@@ -265,11 +332,27 @@ describe('round trip: light directions', () => {
 describe('round trip: lights of an imported scene', () => {
   test('kind, colour, intensity, angle, lookAt and transforms survive', () => {
     const lights = [
-      { kind: 'ambient' as const, label: { en: ['Green'] }, color: { r: 0, g: 255, b: 0 }, intensity: 0.5 },
-      { kind: 'spot' as const, position: { x: 0, y: 3, z: 1 }, lookAt: { x: 0, y: 0, z: 0 }, angle: 20, intensity: 0.8 },
-      { kind: 'directional' as const, transforms: [{ kind: 'rotate' as const, value: { x: -45, y: 0, z: 0 } }] },
+      {
+        kind: 'ambient' as const,
+        label: { en: ['Green'] },
+        color: { r: 0, g: 255, b: 0 },
+        intensity: 0.5,
+      },
+      {
+        kind: 'spot' as const,
+        position: { x: 0, y: 3, z: 1 },
+        lookAt: { x: 0, y: 0, z: 0 },
+        angle: 20,
+        intensity: 0.8,
+      },
+      {
+        kind: 'directional' as const,
+        transforms: [{ kind: 'rotate' as const, value: { x: -45, y: 0, z: 0 } }],
+      },
     ];
-    const model = parseManifest(JSON.parse(JSON.stringify(exportManifest(makeInput({ lights })).manifest)));
+    const model = parseManifest(
+      JSON.parse(JSON.stringify(exportManifest(makeInput({ lights })).manifest)),
+    );
     expect(model.lights.map(l => l.kind)).toEqual(['ambient', 'spot', 'directional']);
     expect(model.lights[0].labelMap).toEqual({ en: ['Green'] });
     expect(model.lights[0].color).toEqual({ r: 0, g: 255, b: 0 });
@@ -290,9 +373,19 @@ describe('round trip: Choice of cameras', () => {
       viewHeight: 6.5,
       label: 'Ortho',
     };
-    const alternative = { ...camera, projection: 'perspective' as const, viewHeight: undefined, fieldOfView: 50, label: 'Persp' };
+    const alternative = {
+      ...camera,
+      projection: 'perspective' as const,
+      viewHeight: undefined,
+      fieldOfView: 50,
+      label: 'Persp',
+    };
     const model = parseManifest(
-      JSON.parse(JSON.stringify(exportManifest(makeInput({ camera, cameraAlternatives: [alternative] })).manifest)),
+      JSON.parse(
+        JSON.stringify(
+          exportManifest(makeInput({ camera, cameraAlternatives: [alternative] })).manifest,
+        ),
+      ),
     );
     const group = model.cameras.filter(c => c.choiceGroup);
     expect(group.map(c => [c.projection, c.label, c.hidden])).toEqual([
