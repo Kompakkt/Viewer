@@ -82,8 +82,9 @@ describe('exportManifest', () => {
     expect(scene.items[0].items[0].body.transform).toEqual([
       { type: 'ScaleTransform', x: 2, y: 3, z: 4 },
       { type: 'RotateTransform', x: 10, y: -20, z: 30 },
-      { type: 'TranslateTransform', x: -1, y: 2, z: 3 },
     ]);
+    // The final translation is the target's PointSelector.
+    expect(scene.items[0].items[0].target.selector).toEqual([{ type: 'PointSelector', x: -1, y: 2, z: 3 }]);
     expect(warnings).toEqual([]);
   });
 
@@ -94,8 +95,8 @@ describe('exportManifest', () => {
     expect(scene.items[0].items[0].body.transform).toEqual([
       { type: 'ScaleTransform', x: 2, y: 2, z: 2 },
       { type: 'RotateTransform', x: 10, y: -90, z: 0 },
-      { type: 'TranslateTransform', x: -1, y: 2, z: 3 },
     ]);
+    expect(scene.items[0].items[0].target.selector).toEqual([{ type: 'PointSelector', x: -1, y: 2, z: 3 }]);
     expect(warnings.some(w => w.includes('placement'))).toBe(true);
   });
 
@@ -303,16 +304,11 @@ describe('exportManifest – several models', () => {
     const paintings = scene.items[0].items.filter((a: any) => a.body?.source?.type === 'Model' || a.body?.type === 'Model');
     expect(paintings).toHaveLength(2);
     expect(paintings.map((a: any) => a.id)).toEqual([`${SCENE}/anno/model/1`, `${SCENE}/anno/model/2`]);
-    expect(paintings[0].body).toEqual({
-      id: `${SCENE}/anno/model/1/body`,
-      type: 'SpecificResource',
-      source: { id: models[0].url, type: 'Model', format: 'model/gltf-binary' },
-      transform: [{ type: 'TranslateTransform', x: 0, y: 0.03, z: 0.05 }],
-    });
-    expect(paintings[1].body.transform).toEqual([
-      { type: 'RotateTransform', x: 0, y: 90, z: 0 },
-      { type: 'TranslateTransform', x: 0, y: 0.18, z: 0 },
-    ]);
+    // A model that is only moved stays a plain Model body, positioned by a PointSelector.
+    expect(paintings[0].body).toEqual({ id: models[0].url, type: 'Model', format: 'model/gltf-binary' });
+    expect(paintings[0].target.selector).toEqual([{ type: 'PointSelector', x: 0, y: 0.03, z: 0.05 }]);
+    expect(paintings[1].body.transform).toEqual([{ type: 'RotateTransform', x: 0, y: 90, z: 0 }]);
+    expect(paintings[1].target.selector).toEqual([{ type: 'PointSelector', x: 0, y: 0.18, z: 0 }]);
     expect(warnings).toEqual([]);
   });
 

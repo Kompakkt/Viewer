@@ -28,25 +28,25 @@
                 "painting"
               ],
               "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_mandible.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_mandible.glb",
-                  "type": "Model",
-                  "format": "model/gltf-binary"
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
                 },
-                "transform": [
+                "selector": [
                   {
-                    "type": "TranslateTransform",
+                    "type": "PointSelector",
                     "x": 0,
                     "y": 0.03,
                     "z": 0.05
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1/body"
-              },
-              "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
-                "type": "Scene"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1/target"
               }
             },
             {
@@ -56,25 +56,25 @@
                 "painting"
               ],
               "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_cranium.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_cranium.glb",
-                  "type": "Model",
-                  "format": "model/gltf-binary"
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
                 },
-                "transform": [
+                "selector": [
                   {
-                    "type": "TranslateTransform",
+                    "type": "PointSelector",
                     "x": 0,
                     "y": 0.18,
                     "z": 0
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2/body"
-              },
-              "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
-                "type": "Scene"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2/target"
               }
             },
             {

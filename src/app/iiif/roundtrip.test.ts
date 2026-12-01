@@ -12,6 +12,10 @@ const closeTo = (actual: { x: number; y: number; z: number }, expected: { x: num
   expect(actual.z).toBeCloseTo(expected.z);
 };
 
+/** Placement as the scene builder applies it: the transforms, then the target's PointSelector. */
+const placementOf = (m: { transforms: IIIFTransform[]; position?: { x: number; y: number; z: number } }) =>
+  composeIIIFTransforms([...m.transforms, ...(m.position ? [{ kind: 'translate' as const, value: m.position }] : [])]);
+
 describe('round trip: exportManifest → parseManifest', () => {
   // A model displayed by Kompakkt: glTF __root__ (loader matrix L) below an auto-placed center node.
   const loaderLocal = Matrix.Compose(new Vector3(1, 1, -1), new Quaternion(0, 1, 0, 0), Vector3.Zero());
@@ -29,7 +33,7 @@ describe('round trip: exportManifest → parseManifest', () => {
     expect(model.label).toBe('Pawn');
     expect(model.models[0].url).toBe(input.modelUrl!);
     expect(model.backgroundColor).toEqual({ r: 153, g: 204, b: 255 });
-    const reimported = loaderLocal.multiply(nodeMatrix(composeIIIFTransforms(model.models[0].transforms)));
+    const reimported = loaderLocal.multiply(nodeMatrix(placementOf(model.models[0])));
     for (const p of [new Vector3(0, 0, 0), new Vector3(1, 2, 3), new Vector3(-5, 0.5, 2)]) {
       closeTo(Vector3.TransformCoordinates(p, reimported), Vector3.TransformCoordinates(p, world));
     }
@@ -80,7 +84,7 @@ describe('round trip: several models', () => {
     const model = parseManifest(JSON.parse(JSON.stringify(exportManifest(input).manifest)));
     expect(model.models.map(m => m.url)).toEqual(['https://example.org/a.glb', 'https://example.org/b.glb']);
     model.models.forEach((m, i) => {
-      const composed = composeIIIFTransforms(m.transforms);
+      const composed = placementOf(m);
       const expected = composeIIIFTransforms([
         ...(i === 1 ? [{ kind: 'scale' as const, value: transforms[1].scale }] : []),
         ...(i === 1 ? [{ kind: 'rotate' as const, value: transforms[1].rotation }] : []),

@@ -329,6 +329,14 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     else if (!multiModel) transforms = settingsTransforms();
     else warnings.push(`Effective model placement unavailable for ${model.url}: exported without transforms`);
 
+    // A final translation becomes the target's PointSelector (applied after the transforms, so the
+    // placement is the same). Like the IIIF 3D examples, a model that is only moved stays a plain
+    // Model body, which viewers without SpecificResource support (e.g. Universal Viewer) can show.
+    const last = transforms[transforms.length - 1];
+    const position =
+      last?.type === 'TranslateTransform' ? { x: last.x ?? 0, y: last.y ?? 0, z: last.z ?? 0 } : undefined;
+    if (position) transforms = transforms.slice(0, -1);
+
     return {
       id: models.length > 1 ? `${sceneId}/anno/model/${index + 1}` : `${sceneId}/anno/model`,
       type: 'Annotation',
@@ -336,7 +344,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       body: transforms.length
         ? { type: 'SpecificResource', source: modelResource, transform: transforms }
         : modelResource,
-      target: sceneRef,
+      target: position ? placedAt(position) : sceneRef,
     };
   });
 
