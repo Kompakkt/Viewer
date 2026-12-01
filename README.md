@@ -85,7 +85,8 @@ annotations editor).
 - **Comments and cameras:** a comment points to its camera in two ways, both exported and both understood on
   import: a `scope` reference to the camera resource, and an `activating` annotation (target: the comment, body:
   the hidden camera annotation, `action: ["show", "enable", "select"]`) in the comments' AnnotationPage. The
-  `action` list itself is not evaluated on import.
+  `action` list itself is not evaluated on import. On import, the `lookAt` of cameras and lights may reference a
+  model or a comment annotation as well as a point.
 - **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
   not the raw entity settings.
 - **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest),

@@ -224,6 +224,10 @@ export class IIIFSceneBuilderService {
       const node = this.buildCanvas(item, meshes);
       if (node) transformNodes.push(node);
     }
+    // Comments can be looked at, too (lookAt referencing a commenting annotation).
+    for (const comment of model.comments) {
+      annotationPositions.set(comment.annotationId, toBabylonVector(comment.point));
+    }
 
     const builtLights = model.lights.map(light => this.buildLight(light, annotationPositions));
     const hasExplicitLights = builtLights.some(Boolean);
@@ -239,7 +243,7 @@ export class IIIFSceneBuilderService {
       ? () => this.applyExplicitCamera(defaultCamera, annotationPositions, meshes)
       : () => this.automoveCamera(transformNodes);
 
-    const annotations = this.buildAnnotations(model, meshes);
+    const annotations = this.buildAnnotations(model, meshes, annotationPositions);
 
     const cameraChoices: IIIFCameraChoice[] = defaultCamera?.choiceGroup
       ? model.cameras
@@ -280,19 +284,45 @@ export class IIIFSceneBuilderService {
     };
   }
 
-  protected buildAnnotations(model: IIIFSceneModel, meshes: AbstractMesh[]): IAnnotation[] {
+  protected buildAnnotations(
+    model: IIIFSceneModel,
+    meshes: AbstractMesh[],
+    positions: Map<string, Vector3> = new Map(),
+  ): IAnnotation[] {
     const bounds = getMeshBounds(meshes);
     const viewDistance = bounds ? Math.max(bounds.size.length() * 0.75, 1) : 3;
 
     return model.comments.map((comment, index) => {
       const target = pointToBabylon(comment.point);
       const normal = this.surfaceNormal(target, meshes, bounds);
-      const camera = model.cameras.find(c => c.annotationId === comment.cameraAnnotationId);
+      const camera = this.withResolvedLookAt(
+        model.cameras.find(c => c.annotationId === comment.cameraAnnotationId),
+        positions,
+      );
       const perspective =
         (camera && perspectiveFromCamera(camera, comment.point)) ??
         perspectiveAlongNormal(target, normal, viewDistance);
       return commentToAnnotation(comment, index + 1, perspective, normal);
     });
+  }
+
+  /**
+   * A camera whose `lookAt` references an annotation (a model or a comment), with that reference
+   * resolved to the annotation's position. An unknown reference falls back to the comment point.
+   */
+  private withResolvedLookAt(
+    camera: IIIFCameraItem | undefined,
+    positions: Map<string, Vector3>,
+  ): IIIFCameraItem | undefined {
+    if (!camera?.lookAtAnnotationId || camera.lookAtPoint) return camera;
+    const target = positions.get(camera.lookAtAnnotationId);
+    if (!target) {
+      console.warn(
+        `[IIIF] Camera ${camera.annotationId}: lookAt annotation ${camera.lookAtAnnotationId} not found, looking at the comment instead`,
+      );
+      return camera;
+    }
+    return { ...camera, lookAtPoint: pointToIIIF({ x: target.x, y: target.y, z: target.z }) };
   }
 
   /** Normal at the comment point via a raycast from outside; fallback: direction from the center. */
