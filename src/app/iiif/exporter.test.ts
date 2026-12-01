@@ -476,3 +476,71 @@ describe('exportManifest – Canvases and cameras of an imported scene', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe('exportManifest – languages of an imported manifest', () => {
+  const bodies = [
+    { value: 'Glove', language: ['en'], format: 'text/plain' },
+    { value: 'Guante', language: ['es'], format: 'text/plain' },
+  ];
+  const annotation = makeAnnotation('glove', 1, 'Glove', '', { x: 1, y: 2, z: 3 });
+  const commentSources = { glove: { title: 'Glove', description: '', bodies } };
+
+  test('uses the imported labels of the Manifest and the Scene', () => {
+    const labels = { manifest: { en: ['Astronaut'], es: ['Astronauta'] }, scene: { en: ['Scene'] } };
+    const { manifest, scene } = sceneOf(makeInput({ labels }));
+    expect(manifest.label).toEqual(labels.manifest);
+    expect(scene.label).toEqual(labels.scene);
+  });
+
+  test('the Scene falls back to the Manifest label, without labels to none', () => {
+    const { scene } = sceneOf(makeInput({ labels: { manifest: { en: ['Astronaut'] } } }));
+    expect(scene.label).toEqual({ en: ['Astronaut'] });
+    expect(sceneOf(makeInput()).manifest.label).toEqual({ none: ['Pawn'] });
+  });
+
+  test('an unchanged comment keeps its Choice of languages', () => {
+    const { scene } = sceneOf(makeInput({ annotations: [annotation], commentSources }));
+    expect(commentsOf(scene)[0].body).toEqual({
+      type: 'Choice',
+      items: bodies.map(body => ({ type: 'TextualBody', ...body })),
+    });
+  });
+
+  test('a single imported body keeps its language and label', () => {
+    const single = [{ value: 'Base of the pawn.', format: 'text/plain', label: { en: ['Base'] } }];
+    const { scene } = sceneOf(
+      makeInput({
+        annotations: [makeAnnotation('base', 1, 'Base', 'Base of the pawn.', { x: 0, y: 0, z: 0 })],
+        commentSources: { base: { title: 'Base', description: 'Base of the pawn.', bodies: single } },
+      }),
+    );
+    expect(commentsOf(scene)[0].body).toEqual({ type: 'TextualBody', ...single[0] });
+  });
+
+  test('an edited comment is exported as Kompakkt text without language', () => {
+    const edited = makeAnnotation('glove', 1, 'Left glove', '', { x: 1, y: 2, z: 3 });
+    const { scene } = sceneOf(makeInput({ annotations: [edited], commentSources }));
+    expect(commentsOf(scene)[0].body).toEqual({
+      type: 'TextualBody',
+      value: 'Left glove',
+      format: 'text/markdown',
+      label: { none: ['Left glove'] },
+    });
+  });
+
+  test('the camera keeps its label in all languages', () => {
+    const { scene } = sceneOf(
+      makeInput({
+        camera: {
+          projection: 'perspective',
+          position: { x: 0, y: 0, z: 5 },
+          target: { x: 0, y: 0, z: 0 },
+          label: 'Front',
+          labelMap: { en: ['Front'], es: ['Frente'] },
+        },
+      }),
+    );
+    const camera = scene.items[0].items.find((a: any) => a.id === `${SCENE}/anno/camera`);
+    expect(camera.body.label).toEqual({ en: ['Front'], es: ['Frente'] });
+  });
+});

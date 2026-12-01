@@ -1,11 +1,14 @@
 import type { IAnnotation, IEntitySettings } from '@kompakkt/common';
 import { rgbToHex } from './color';
 import { arcRotateToCartesian, pointToIIIF, rotationToIIIF, toVec3, type Vec3 } from './coordinates';
-import type { CameraProjection, IIIFTransform } from './model';
+import { NO_LANGUAGE } from './language';
+import type { CameraProjection, IIIFTextBody, IIIFTransform } from './model';
 import { modelTransformToIIIFTransforms, type IIIFModelTransform } from './placement';
 import {
   PRESENTATION_4_CONTEXT,
   type Annotation,
+  type AnnotationBody,
+  type LanguageMap,
   type Manifest,
   type PointSelector,
   type Quantity,
@@ -46,6 +49,17 @@ export interface ExportCamera {
   near?: number;
   far?: number;
   label?: string;
+  /** label in all languages (from the manifest); preferred over `label` */
+  labelMap?: LanguageMap;
+}
+
+/** A comment as imported from a manifest, to export it again with its languages. */
+export interface CommentSource {
+  /** title and description shown in Kompakkt for this comment */
+  title: string;
+  description: string;
+  /** TextualBodies as in the imported manifest */
+  bodies: IIIFTextBody[];
 }
 
 export interface ManifestExportInput {
@@ -72,6 +86,15 @@ export interface ManifestExportInput {
    */
   camera?: ExportCamera | null;
   annotations: IAnnotation[];
+  /**
+   * Labels of an imported manifest in all languages; replace `{ none: [entityName] }`.
+   */
+  labels?: { manifest?: LanguageMap; scene?: LanguageMap };
+  /**
+   * Imported comments by annotation id: a comment whose title and description are unchanged is
+   * exported with its original TextualBodies (languages, formats, a Choice of languages).
+   */
+  commentSources?: Record<string, CommentSource>;
   /** HTTP(S) viewer URL of the entity, used as manifest id */
   manifestId: string;
   /** HTTP(S) prefix for all other ids */
@@ -150,6 +173,18 @@ const cameraPoints = (arcPosition: unknown, rawTarget: unknown) => {
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
 const round6Vec = (v: Vec3): Vec3 => ({ x: round6(v.x), y: round6(v.y), z: round6(v.z) });
 
+/** The TextualBodies of an imported comment: one body, or a Choice (e.g. of languages). */
+const sourceBody = (bodies: IIIFTextBody[]): AnnotationBody => {
+  const items = bodies.map(({ value, language, format, label }) => ({
+    type: 'TextualBody' as const,
+    value,
+    ...(language ? { language } : {}),
+    ...(format ? { format } : {}),
+    ...(label ? { label } : {}),
+  }));
+  return items.length === 1 ? items[0] : { type: 'Choice', items };
+};
+
 const TRANSFORM_TYPES = {
   scale: 'ScaleTransform',
   rotate: 'RotateTransform',
@@ -161,7 +196,9 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   const { settings, baseId, manifestId } = input;
   const sceneId = `${baseId}/scene/1`;
   const sceneRef: Reference = { id: sceneId, type: 'Scene' };
-  const label = { none: [input.entityName] };
+  const label = { [NO_LANGUAGE]: [input.entityName] };
+  const manifestLabel = input.labels?.manifest ?? label;
+  const sceneLabel = input.labels?.scene ?? input.labels?.manifest ?? label;
 
   for (const id of [manifestId, baseId]) {
     if (!isHttpUrl(id)) warnings.push(`IDs must be HTTP(S) URIs: ${id}`);
@@ -294,7 +331,11 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       body: {
         id: `${baseId}/camera/initial`,
         type: orthographic ? 'OrthographicCamera' : 'PerspectiveCamera',
-        ...(camera.label !== undefined ? { label: { none: [camera.label] } } : {}),
+        ...(camera.labelMap
+          ? { label: camera.labelMap }
+          : camera.label !== undefined
+            ? { label: { [NO_LANGUAGE]: [camera.label] } }
+            : {}),
         lookAt: pointSelector(round6Vec(camera.target)),
         ...(orthographic && camera.viewHeight !== undefined ? { viewHeight: round6(camera.viewHeight) } : {}),
         ...(!orthographic && camera.fieldOfView !== undefined ? { fieldOfView: camera.fieldOfView } : {}),
@@ -393,16 +434,21 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       } else {
         warnings.push(`Annotation ${label0}: no camera perspective, exported without a camera`);
       }
+      const source = rawId === undefined || rawId === null ? undefined : input.commentSources?.[String(rawId)];
+      const unchanged =
+        !!source?.bodies.length && source.title === title && source.description === (description ?? '');
       comments.push({
         id: `${sceneId}/comment/${key}`,
         type: 'Annotation',
         motivation: ['commenting'],
-        body: {
-          type: 'TextualBody',
-          value: description || title,
-          format: 'text/markdown',
-          label: { none: [title] },
-        },
+        body: unchanged
+          ? sourceBody(source!.bodies)
+          : {
+              type: 'TextualBody',
+              value: description || title,
+              format: 'text/markdown',
+              label: { [NO_LANGUAGE]: [title] },
+            },
         target: placedAt(pointToIIIF(toVec3(referencePoint))),
         ...(scope ? { scope } : {}),
       });
@@ -411,7 +457,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   const scene: Scene = {
     id: sceneId,
     type: 'Scene',
-    label,
+    label: sceneLabel,
     items: [{ id: `${sceneId}/page/1`, type: 'AnnotationPage', items: painting }],
   };
   if (settings.background?.color) scene.backgroundColor = rgbToHex(settings.background.color);
@@ -424,7 +470,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       '@context': PRESENTATION_4_CONTEXT,
       id: manifestId,
       type: 'Manifest',
-      label,
+      label: manifestLabel,
       items: [scene, ...canvasItems],
     },
     warnings,

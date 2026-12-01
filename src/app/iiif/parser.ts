@@ -1,10 +1,12 @@
 import { hexToRgb } from './color';
 import { canvasCorners } from './canvas-placement';
+import { labelInLanguage, pickByLanguage, toLanguageMap } from './language';
 import { wktAnchorPoint } from './wkt';
 import type { Vec3 } from './coordinates';
 import type {
   IIIFCameraItem,
   IIIFComment,
+  IIIFTextBody,
   IIIFSceneModel,
   IIIFTransform,
   LightKind,
@@ -21,15 +23,6 @@ type Json = Record<string, any>;
 
 const asArray = <T>(value: T | T[] | undefined | null): T[] =>
   value === undefined || value === null ? [] : Array.isArray(value) ? value : [value];
-
-const firstLabel = (label: unknown): string | undefined => {
-  if (!label || typeof label !== 'object') return undefined;
-  for (const values of Object.values(label as Record<string, unknown>)) {
-    const first = asArray(values as string | string[])[0];
-    if (typeof first === 'string') return first;
-  }
-  return undefined;
-};
 
 /** Number or IIIF Value ({ type: "Value", value }). */
 const toNumber = (value: unknown): number | undefined => {
@@ -122,7 +115,26 @@ const targetShapeAnchor = (annotation: Json): { type: string; point: Vec3 } | un
   return undefined;
 };
 
-const parseComment = (annotation: Json, id: string, warnings: string[]): IIIFComment | undefined => {
+/** TextualBodies of a comment, including the alternatives of a Choice (e.g. one per language). */
+const textualBodies = (annotation: Json): IIIFTextBody[] =>
+  asArray<Json>(annotation['body'])
+    .flatMap(body => (body?.['type'] === 'Choice' ? asArray<Json>(body['items']) : [body]))
+    .filter(body => body?.['type'] === 'TextualBody' && body['value'] !== undefined)
+    .map(body => ({
+      value: String(body['value']),
+      ...(asArray<string>(body['language']).length
+        ? { language: asArray<string>(body['language']).map(String) }
+        : {}),
+      ...(typeof body['format'] === 'string' ? { format: body['format'] } : {}),
+      ...(toLanguageMap(body['label']) ? { label: toLanguageMap(body['label']) } : {}),
+    }));
+
+const parseComment = (
+  annotation: Json,
+  id: string,
+  warnings: string[],
+  languages: string[] = [],
+): IIIFComment | undefined => {
   let point = targetPoint(annotation);
   if (!point) {
     // Kompakkt anchors annotations at a point: fall back to the centre of a shape selector.
@@ -134,15 +146,19 @@ const parseComment = (annotation: Json, id: string, warnings: string[]): IIIFCom
     warnings.push(`Comment ${id}: the ${anchor.type} shape is shown as a point at its centre`);
     point = anchor.point;
   }
-  const textual = asArray<Json>(annotation['body']).find(body => body?.['type'] === 'TextualBody');
-  const value = String(textual?.['value'] ?? annotation['bodyValue'] ?? '');
-  const title = firstLabel(textual?.['label']) ?? value;
+  // Kompakkt comments have one language: the body in the best fitting language is shown.
+  const bodies = textualBodies(annotation);
+  const textual = pickByLanguage(bodies, body => body.language ?? [], languages);
+  const value = textual?.value ?? String(annotation['bodyValue'] ?? '');
+  const titleLabel = textual?.label ?? bodies.find(body => body.label)?.label;
+  const title = labelInLanguage(titleLabel, languages) ?? value;
   return {
     annotationId: id,
     title,
     description: value === title ? '' : value,
     point,
     cameraAnnotationId: undefined,
+    ...(bodies.length ? { bodies } : {}),
   };
 };
 
@@ -221,6 +237,7 @@ const parsePainting = (
   manifest: Json,
   model: IIIFSceneModel,
   id: string = ownId(annotation) ?? 'unknown',
+  languages: string[] = [],
 ) => {
   const position = targetPoint(annotation);
   const annotationHidden = asArray(annotation['behavior']).includes('hidden');
@@ -274,7 +291,8 @@ const parsePainting = (
         annotationId: cameraOptions.annotationId,
         ...(cameraOptions.choiceGroup ? { choiceGroup: cameraOptions.choiceGroup } : {}),
         projection: type === 'perspectivecamera' ? 'perspective' : 'orthographic',
-        label: firstLabel(source['label']),
+        label: labelInLanguage(source['label'], languages),
+        ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
         position,
         transforms,
         resourceId: typeof source['id'] === 'string' ? source['id'] : undefined,
@@ -332,7 +350,13 @@ const parsePainting = (
   asArray<Json>(annotation['body']).forEach(rawBody => addBody(rawBody));
 };
 
-export const parseManifest = (input: unknown): IIIFSceneModel => {
+export interface ParseOptions {
+  /** Preferred languages (BCP 47 tags, best first) for labels and multilingual comments */
+  languages?: string[];
+}
+
+export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFSceneModel => {
+  const languages = options.languages ?? [];
   let json: unknown = input;
   if (typeof input === 'string') {
     try {
@@ -353,7 +377,12 @@ export const parseManifest = (input: unknown): IIIFSceneModel => {
 
   const model: IIIFSceneModel = {
     manifestId: String(manifest['id'] ?? ''),
-    label: firstLabel(manifest['label']) ?? firstLabel(scene['label']) ?? 'IIIF Manifest',
+    label:
+      labelInLanguage(manifest['label'], languages) ??
+      labelInLanguage(scene['label'], languages) ??
+      'IIIF Manifest',
+    ...(toLanguageMap(manifest['label']) ? { labelMap: toLanguageMap(manifest['label']) } : {}),
+    ...(toLanguageMap(scene['label']) ? { sceneLabelMap: toLanguageMap(scene['label']) } : {}),
     sceneId: String(scene['id'] ?? ''),
     backgroundColor:
       typeof scene['backgroundColor'] === 'string' ? hexToRgb(scene['backgroundColor']) : undefined,
@@ -417,7 +446,7 @@ export const parseManifest = (input: unknown): IIIFSceneModel => {
           refs: activatedIds(annotation).map(ref => ({ id: ref })),
         });
       } else if (isComment(annotation)) {
-        const comment = parseComment(annotation, id, model.warnings);
+        const comment = parseComment(annotation, id, model.warnings, languages);
         if (comment) {
           model.comments.push(comment);
           const refs: ScopeRef[] = [];
@@ -432,6 +461,7 @@ export const parseManifest = (input: unknown): IIIFSceneModel => {
                   manifest,
                   scratch,
                   ownId(painting) ?? `${comment.annotationId}#scope-${index + 1}`,
+                  languages,
                 ),
               );
               if (scratch.models.length || scratch.lights.length || scratch.canvases.length) {
@@ -449,7 +479,7 @@ export const parseManifest = (input: unknown): IIIFSceneModel => {
           pendingScopes.push({ comment, refs });
         }
       } else {
-        parsePainting(annotation, manifest, model, id);
+        parsePainting(annotation, manifest, model, id, languages);
       }
     }
   }

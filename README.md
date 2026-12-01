@@ -88,6 +88,10 @@ annotations editor).
   not the raw entity settings.
 - **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest)
   and the manifest's default camera as displayed, including an OrthographicCamera with its `viewHeight`.
+- **Languages:** labels and multilingual comments (a `Choice` of TextualBodies with `language`) are shown in the
+  viewer's language. An imported manifest keeps its labels and comment languages on export as long as the
+  entity name and the comment texts are unchanged; texts written in Kompakkt are exported with the language
+  `none`.
 - **Not exported:** the normal at the annotation point, the preview image, `validated`, light directions, the
   alternatives of a Choice of cameras; Canvases and orthographic cameras only exist for imported scenes.
 - **External AnnotationPages** (referenced by `id` only) are loaded before parsing, for the Scene, the Manifest's

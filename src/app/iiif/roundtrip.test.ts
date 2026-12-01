@@ -174,3 +174,61 @@ describe('round trip: Canvases and an OrthographicCamera', () => {
     expect(camera.lookAtPoint).toEqual({ x: 0, y: 1, z: 0 });
   });
 });
+
+describe('round trip: languages', () => {
+  test('a multilingual comment and the labels survive import → export → import', () => {
+    const SCENE_ID = 'https://example.org/scene';
+    const original = {
+      id: 'https://example.org/manifest',
+      type: 'Manifest',
+      label: { en: ['Astronaut'], es: ['Astronauta'] },
+      items: [
+        {
+          id: SCENE_ID,
+          type: 'Scene',
+          annotations: [
+            {
+              id: 'https://example.org/comments',
+              type: 'AnnotationPage',
+              items: [
+                {
+                  id: 'https://example.org/comment/glove',
+                  type: 'Annotation',
+                  motivation: ['commenting'],
+                  body: {
+                    type: 'Choice',
+                    items: [
+                      { type: 'TextualBody', value: 'Glove', language: ['en'] },
+                      { type: 'TextualBody', value: 'Guante', language: ['es'] },
+                    ],
+                  },
+                  target: {
+                    type: 'SpecificResource',
+                    source: { id: SCENE_ID, type: 'Scene' },
+                    selector: [{ type: 'PointSelector', x: 1, y: 2, z: 3 }],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const imported = parseManifest(original, { languages: ['es'] });
+    const comment = imported.comments[0];
+    const annotation = commentToAnnotation(comment, 1, { position: { x: 0, y: 0, z: 5 }, target: comment.point } as any, { x: 0, y: 1, z: 0 });
+    const exported = exportManifest(
+      makeInput({
+        entityName: imported.label,
+        annotations: [annotation],
+        labels: { manifest: imported.labelMap, scene: imported.sceneLabelMap },
+        commentSources: { [comment.annotationId]: { title: comment.title, description: comment.description, bodies: comment.bodies! } },
+      }),
+    ).manifest;
+    const reimported = parseManifest(JSON.parse(JSON.stringify(exported)), { languages: ['en'] });
+    expect(reimported.labelMap).toEqual(original.label);
+    expect(reimported.label).toBe('Astronaut');
+    expect(reimported.comments[0].title).toBe('Glove');
+    expect(reimported.comments[0].bodies).toEqual(comment.bodies);
+  });
+});

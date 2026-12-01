@@ -33,7 +33,9 @@ import { OverlayService } from '../overlay/overlay.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { Params } from '@angular/router';
 import type { ExportCamera } from '../../iiif/exporter';
-import type { IIIFCanvasItem, IIIFSceneModel } from '../../iiif/model';
+import type { IIIFCanvasItem, IIIFComment, IIIFSceneModel } from '../../iiif/model';
+import type { LanguageMap } from '../../iiif/types';
+import { TranslateService } from '../translate/translate.service';
 import { resolveExternalAnnotationPages } from '../../iiif/external-pages';
 import { IIIFParseError, parseManifest as parseIIIFManifest } from '../../iiif/parser';
 import {
@@ -47,6 +49,12 @@ import {
 export interface IIIFSceneExport {
   models: IIIFLoadedModel[];
   canvases: IIIFCanvasItem[];
+  /** Imported comments (with their TextualBodies in all languages) */
+  comments: IIIFComment[];
+  /** Labels of the Manifest and the Scene in all languages, if the manifest has them */
+  labels: { manifest?: LanguageMap; scene?: LanguageMap };
+  /** Entity name created from the manifest label (labels only apply while it is unchanged) */
+  name: string;
   /** The manifest's default camera as displayed; undefined if the manifest has none. */
   describeCamera?: () => ExportCamera;
 }
@@ -108,6 +116,7 @@ export class ProcessingService {
   private dialog: MatDialog = inject(MatDialog);
   private http: HttpClient = inject(HttpClient);
   private iiifSceneBuilder: IIIFSceneBuilderService = inject(IIIFSceneBuilderService);
+  private translate = inject(TranslateService);
 
   public entity = signal<IEntity | undefined>(undefined);
   public meshes = signal<AbstractMesh[]>([]);
@@ -489,7 +498,8 @@ export class ProcessingService {
 
     let model: IIIFSceneModel;
     try {
-      model = parseIIIFManifest(external.manifest);
+      // Labels and multilingual comments are shown in the viewer's language.
+      model = parseIIIFManifest(external.manifest, { languages: [this.translate.locale()] });
       model.warnings.unshift(...external.warnings);
     } catch (error) {
       console.error('[IIIF] Manifest parsing failed', error);
@@ -538,6 +548,9 @@ export class ProcessingService {
         entity,
         models: result.models,
         canvases: model.canvases,
+        comments: model.comments,
+        labels: { manifest: model.labelMap, scene: model.sceneLabelMap },
+        name: model.label,
         describeCamera: result.describeCamera,
       };
       // Settings must be in place before updateActiveEntity: the

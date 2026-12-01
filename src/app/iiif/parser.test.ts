@@ -53,7 +53,7 @@ describe('parseManifest – scene-basic', () => {
   });
 
   test('reads TextualBody and legacy bodyValue comments in order', () => {
-    expect(model.comments).toEqual([
+    expect(model.comments.map(({ bodies, ...comment }) => comment)).toEqual([
       {
         annotationId: `${SCENE}/comment/1`,
         title: 'Base',
@@ -739,5 +739,83 @@ describe('parseManifest – Choice of cameras', () => {
     const model = parseManifest(manifest({ type: 'Choice', items: [] }));
     expect(model.cameras).toHaveLength(0);
     expect(model.warnings.some(w => w.includes('empty Choice'))).toBe(true);
+  });
+});
+
+describe('parseManifest – languages', () => {
+  const SCENE_ID = 'https://example.org/scene';
+  const multilingual = {
+    id: 'https://example.org/manifest',
+    type: 'Manifest',
+    label: { en: ['Astronaut'], es: ['Astronauta'] },
+    items: [
+      {
+        id: SCENE_ID,
+        type: 'Scene',
+        label: { en: ['Scene'], es: ['Escena'] },
+        items: [
+          {
+            id: 'https://example.org/page',
+            type: 'AnnotationPage',
+            items: [
+              {
+                id: 'https://example.org/camera',
+                type: 'Annotation',
+                motivation: ['painting'],
+                body: { id: 'https://example.org/camera/1', type: 'PerspectiveCamera', label: { en: ['Front'], es: ['Frente'] } },
+                target: { id: SCENE_ID, type: 'Scene' },
+              },
+            ],
+          },
+        ],
+        annotations: [
+          {
+            id: 'https://example.org/comments',
+            type: 'AnnotationPage',
+            items: [
+              {
+                id: 'https://example.org/comment/glove',
+                type: 'Annotation',
+                motivation: ['commenting'],
+                body: {
+                  type: 'Choice',
+                  items: [
+                    { type: 'TextualBody', value: 'Glove', language: ['en'], format: 'text/plain' },
+                    { type: 'TextualBody', value: 'Guante', language: ['es'], format: 'text/plain' },
+                  ],
+                },
+                target: {
+                  type: 'SpecificResource',
+                  source: { id: SCENE_ID, type: 'Scene' },
+                  selector: [{ type: 'PointSelector', x: 1, y: 2, z: 3 }],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  test('shows a Choice of TextualBodies in the preferred language', () => {
+    expect(parseManifest(multilingual, { languages: ['es'] }).comments[0].title).toBe('Guante');
+    expect(parseManifest(multilingual, { languages: ['en'] }).comments[0].title).toBe('Glove');
+    expect(parseManifest(multilingual).comments[0].title).toBe('Glove');
+  });
+
+  test('keeps all bodies of the Choice', () => {
+    expect(parseManifest(multilingual).comments[0].bodies).toEqual([
+      { value: 'Glove', language: ['en'], format: 'text/plain' },
+      { value: 'Guante', language: ['es'], format: 'text/plain' },
+    ]);
+  });
+
+  test('picks labels in the preferred language and keeps the language maps', () => {
+    const model = parseManifest(multilingual, { languages: ['es'] });
+    expect(model.label).toBe('Astronauta');
+    expect(model.labelMap).toEqual(multilingual.label);
+    expect(model.sceneLabelMap).toEqual(multilingual.items[0].label);
+    expect(model.cameras[0].label).toBe('Frente');
+    expect(model.cameras[0].labelMap).toEqual({ en: ['Front'], es: ['Frente'] });
   });
 });

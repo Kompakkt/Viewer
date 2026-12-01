@@ -1,5 +1,6 @@
 import type { RGB } from './color';
 import type { Vec3 } from './coordinates';
+import type { LanguageMap } from './types';
 
 /** All vectors in this model are in IIIF space (right-handed). */
 export interface IIIFTransform {
@@ -39,7 +40,10 @@ export interface IIIFCameraItem {
   /** ID of the camera resource (painting body/source id), used by spec-style `scope` references */
   resourceId?: string;
   projection: CameraProjection;
+  /** label in the preferred language */
   label?: string;
+  /** label as in the manifest (all languages) */
+  labelMap?: LanguageMap;
   position?: Vec3;
   lookAtAnnotationId?: string;
   lookAtPoint?: Vec3;
@@ -71,10 +75,21 @@ export interface IIIFLightItem {
   transforms: IIIFTransform[];
 }
 
+/** A TextualBody of a comment */
+export interface IIIFTextBody {
+  value: string;
+  language?: string[];
+  format?: string;
+  label?: LanguageMap;
+}
+
 export interface IIIFComment {
   annotationId: string;
+  /** title and description in the preferred language */
   title: string;
   description: string;
+  /** All TextualBodies as in the manifest (e.g. the languages of a Choice), for the export */
+  bodies?: IIIFTextBody[];
   point: Vec3;
   /** ID of the camera annotation in `cameras` referenced by `scope`, resolved after parsing */
   cameraAnnotationId?: string;
@@ -82,7 +97,11 @@ export interface IIIFComment {
 
 export interface IIIFSceneModel {
   manifestId: string;
+  /** label in the preferred language */
   label: string;
+  /** labels of the Manifest and the Scene as in the manifest (all languages) */
+  labelMap?: LanguageMap;
+  sceneLabelMap?: LanguageMap;
   sceneId: string;
   backgroundColor?: RGB;
   models: IIIFModelItem[];

@@ -86,7 +86,10 @@ export class AnnotationsEditorComponent {
 
     const toAbsolute = (url: string) => new URL(url, window.location.href).toString();
     const placementWarnings: string[] = [];
-    let modelInput: Pick<ExportInput, 'modelUrl' | 'modelTransform' | 'models' | 'canvases' | 'camera'>;
+    let modelInput: Pick<
+      ExportInput,
+      'modelUrl' | 'modelTransform' | 'models' | 'canvases' | 'camera' | 'labels' | 'commentSources'
+    >;
 
     const iiifScene = this.processing.getIIIFScene(entity);
     if (iiifScene && (iiifScene.models.length || iiifScene.canvases.length)) {
@@ -105,6 +108,14 @@ export class AnnotationsEditorComponent {
           polygonZ,
         })),
         camera: iiifScene.describeCamera?.() ?? null,
+        // Languages of the imported manifest are kept while the texts are unchanged.
+        labels: entity.name === iiifScene.name ? iiifScene.labels : undefined,
+        commentSources: Object.fromEntries(
+          iiifScene.comments.map(({ annotationId, title, description, bodies }) => [
+            annotationId,
+            { title, description, bodies: bodies ?? [] },
+          ]),
+        ),
       };
     } else {
       const resolvedUrl = this.processing.resolveEntityModelUrl(entity);

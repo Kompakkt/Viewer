@@ -510,6 +510,7 @@ export class IIIFSceneBuilderService {
       ...(camera.near !== undefined ? { near: camera.near } : {}),
       ...(camera.far !== undefined ? { far: camera.far } : {}),
       ...(camera.label !== undefined ? { label: camera.label } : {}),
+      ...(camera.labelMap ? { labelMap: camera.labelMap } : {}),
     };
   }
 
