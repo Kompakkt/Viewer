@@ -82,8 +82,10 @@ annotations editor).
 - **IDs:** the exported manifest ID is the viewer URL of the entity (`…/viewer/?entity=<id>`); all other IDs
   live under `…/viewer/iiif/<id>/…`. These URLs are not served (yet), so exported manifests cannot be
   dereferenced by their IDs.
-- **Comments and cameras:** a comment points to its camera with a `scope` reference to the camera resource.
-  On import, `activating` annotations (target: the comment, body: the camera) are understood as well.
+- **Comments and cameras:** a comment points to its camera in two ways, both exported and both understood on
+  import: a `scope` reference to the camera resource, and an `activating` annotation (target: the comment, body:
+  the hidden camera annotation, `action: ["show", "enable", "select"]`) in the comments' AnnotationPage. The
+  `action` list itself is not evaluated on import.
 - **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
   not the raw entity settings.
 - **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest),

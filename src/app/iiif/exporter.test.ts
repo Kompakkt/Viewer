@@ -24,7 +24,10 @@ const sceneOf = (input: ReturnType<typeof makeInput>) => {
   const result = exportManifest(input);
   return { ...result, scene: result.manifest.items[0] as any };
 };
-const commentsOf = (scene: any): any[] => scene.annotations?.[0]?.items ?? [];
+const commentsOf = (scene: any): any[] =>
+  (scene.annotations?.[0]?.items ?? []).filter((a: any) => a.motivation?.includes('commenting'));
+const activationsOf = (scene: any): any[] =>
+  (scene.annotations?.[0]?.items ?? []).filter((a: any) => a.motivation?.includes('activating'));
 
 describe('helpers', () => {
   test('modelFormatFromUrl', () => {
@@ -111,7 +114,7 @@ describe('exportManifest', () => {
 
   test('exports comments sorted by ranking with point and hidden camera', () => {
     const scene = exportManifest(makeInput()).manifest.items[0] as any;
-    const comments = scene.annotations[0].items;
+    const comments = commentsOf(scene);
     expect(comments.map((c: any) => c.id)).toEqual([`${SCENE}/comment/a1`, `${SCENE}/comment/a2`]);
     expect(comments[0].motivation).toEqual(['commenting']);
     expect(comments[0].body).toEqual({
@@ -710,5 +713,34 @@ describe('exportManifest – Choice of cameras', () => {
     const { manifest } = exportManifest(makeInput({ camera: ortho, cameraAlternatives: [perspective] }));
     const ids = collectIds(manifest);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('exportManifest – activating annotations', () => {
+  test('each comment with a camera gets an activating annotation after the comments', () => {
+    const scene = exportManifest(makeInput()).manifest.items[0] as any;
+    const items = scene.annotations[0].items;
+    expect(items.map((a: any) => a.motivation[0])).toEqual(['commenting', 'commenting', 'activating', 'activating']);
+    expect(activationsOf(scene)[0]).toEqual({
+      id: `${SCENE}/activating/a1`,
+      type: 'Annotation',
+      motivation: ['activating'],
+      target: { id: `${SCENE}/comment/a1`, type: 'Annotation' },
+      body: {
+        type: 'SpecificResource',
+        source: { id: `${SCENE}/comment-camera/a1`, type: 'Annotation' },
+        action: ['show', 'enable', 'select'],
+      },
+    });
+    // The activated annotation is the comment's hidden camera.
+    const cameras = scene.items[0].items.map((a: any) => a.id);
+    expect(cameras).toContain(`${SCENE}/comment-camera/a1`);
+  });
+
+  test('a comment without a camera gets no activating annotation', () => {
+    const annotation = makeAnnotation('plain', 1, 'Plain', '', { x: 0, y: 0, z: 0 });
+    delete (annotation.body.content as any).relatedPerspective;
+    const scene = exportManifest(makeInput({ annotations: [annotation] })).manifest.items[0] as any;
+    expect(activationsOf(scene)).toEqual([]);
   });
 });

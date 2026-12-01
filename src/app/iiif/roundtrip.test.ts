@@ -300,3 +300,19 @@ describe('round trip: Choice of cameras', () => {
     expect(group.every(c => c.position?.z === -10 && c.lookAtPoint?.x === 2)).toBe(true);
   });
 });
+
+describe('round trip: activating annotations', () => {
+  test('without scope, the activating annotations alone link each comment to its camera', () => {
+    const input = makeInput();
+    const manifest = JSON.parse(JSON.stringify(exportManifest(input).manifest));
+    for (const comment of manifest.items[0].annotations[0].items) delete comment.scope;
+    const model = parseManifest(manifest);
+    expect(model.comments).toHaveLength(2);
+    model.comments.forEach(comment => {
+      const camera = model.cameras.find(c => c.annotationId === comment.cameraAnnotationId);
+      expect(camera?.hidden).toBe(true);
+      expect(comment.cameraAnnotationId).toContain('/comment-camera/');
+    });
+    expect(model.warnings.filter(w => w.includes('ctivating'))).toEqual([]);
+  });
+});

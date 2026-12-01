@@ -522,6 +522,9 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   };
 
   const comments: Annotation[] = [];
+  // One activating annotation per comment with a camera (form of the IIIF 3D examples): viewers
+  // that do not follow `scope` show the comment's camera when the comment is activated.
+  const activations: Annotation[] = [];
   [...input.annotations]
     .map((annotation, index) => ({ annotation, index }))
     .sort((a, b) => rankOf(a.annotation) - rankOf(b.annotation) || a.index - b.index)
@@ -551,6 +554,17 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         if (camera) {
           painting.push(camera);
           scope = [{ id: cameraBodyId, type: 'PerspectiveCamera' }];
+          activations.push({
+            id: `${sceneId}/activating/${key}`,
+            type: 'Annotation',
+            motivation: ['activating'],
+            target: { id: `${sceneId}/comment/${key}`, type: 'Annotation' },
+            body: {
+              type: 'SpecificResource',
+              source: { id: camera.id, type: 'Annotation' },
+              action: ['show', 'enable', 'select'],
+            },
+          });
         } else {
           warnings.push(
             `Annotation ${label0}: camera position or target missing or not finite, exported without a camera`,
@@ -587,7 +601,9 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   };
   if (settings.background?.color) scene.backgroundColor = rgbToHex(settings.background.color);
   if (comments.length) {
-    scene.annotations = [{ id: `${sceneId}/comments`, type: 'AnnotationPage', items: comments }];
+    scene.annotations = [
+      { id: `${sceneId}/comments`, type: 'AnnotationPage', items: [...comments, ...activations] },
+    ];
   }
 
   return {

@@ -56,6 +56,8 @@ export interface SpecificResource {
   source: Resource | Reference | Array<Resource | Reference>;
   selector?: Selector | Selector[];
   transform?: Transform[];
+  /** activating annotations: what happens to the source, e.g. ["show", "enable", "select"] */
+  action?: string[];
 }
 
 export interface TextualBody {
