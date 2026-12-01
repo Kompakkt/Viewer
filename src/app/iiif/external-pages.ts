@@ -19,31 +19,23 @@ export interface ExternalPagesResult {
 }
 
 const isHttpUrl = (value: unknown): value is string =>
-  typeof value === "string" && /^https?:\/\//i.test(value);
+  typeof value === 'string' && /^https?:\/\//i.test(value);
 
 const isExternalPage = (value: unknown): value is Json =>
   !!value &&
-  typeof value === "object" &&
-  (value as Json)["type"] === "AnnotationPage" &&
-  !Array.isArray((value as Json)["items"]) &&
-  isHttpUrl((value as Json)["id"]);
+  typeof value === 'object' &&
+  (value as Json)['type'] === 'AnnotationPage' &&
+  !Array.isArray((value as Json)['items']) &&
+  isHttpUrl((value as Json)['id']);
 
 /** The containers (object + key) holding AnnotationPage lists that the importer reads. */
 const pageLists = (manifest: Json): Array<{ owner: Json; key: string }> => {
-  const lists: Array<{ owner: Json; key: string }> = [
-    { owner: manifest, key: "annotations" },
-  ];
-  const items = Array.isArray(manifest["items"])
-    ? (manifest["items"] as Json[])
-    : [];
-  const scene = items.find((item) => item?.["type"] === "Scene");
-  if (scene)
-    lists.push(
-      { owner: scene, key: "items" },
-      { owner: scene, key: "annotations" },
-    );
-  for (const canvas of items.filter((item) => item?.["type"] === "Canvas")) {
-    lists.push({ owner: canvas, key: "items" });
+  const lists: Array<{ owner: Json; key: string }> = [{ owner: manifest, key: 'annotations' }];
+  const items = Array.isArray(manifest['items']) ? (manifest['items'] as Json[]) : [];
+  const scene = items.find(item => item?.['type'] === 'Scene');
+  if (scene) lists.push({ owner: scene, key: 'items' }, { owner: scene, key: 'annotations' });
+  for (const canvas of items.filter(item => item?.['type'] === 'Canvas')) {
+    lists.push({ owner: canvas, key: 'items' });
   }
   return lists;
 };
@@ -53,11 +45,7 @@ export const resolveExternalAnnotationPages = async (
   fetchJson: FetchJson,
 ): Promise<ExternalPagesResult> => {
   const warnings: string[] = [];
-  if (
-    !input ||
-    typeof input !== "object" ||
-    (input as Json)["type"] !== "Manifest"
-  ) {
+  if (!input || typeof input !== 'object' || (input as Json)['type'] !== 'Manifest') {
     return { manifest: input, warnings };
   }
   const manifest = structuredClone(input) as Json;
@@ -82,34 +70,24 @@ export const resolveExternalAnnotationPages = async (
       loads.set(
         id,
         fetchJson(id).then(
-          (loaded) => {
+          loaded => {
             const page = loaded as Json;
-            if (
-              !page ||
-              page["type"] !== "AnnotationPage" ||
-              !Array.isArray(page["items"])
-            ) {
-              warnings.push(
-                `External AnnotationPage ${id} is not an AnnotationPage with items`,
-              );
+            if (!page || page['type'] !== 'AnnotationPage' || !Array.isArray(page['items'])) {
+              warnings.push(`External AnnotationPage ${id} is not an AnnotationPage with items`);
               return undefined;
             }
-            if (page["id"] !== id) {
+            if (page['id'] !== id) {
               warnings.push(
-                `External AnnotationPage ${id} has the id ${page["id"]}, loaded anyway`,
+                `External AnnotationPage ${id} has the id ${page['id']}, loaded anyway`,
               );
             }
-            if (page["next"]) {
-              warnings.push(
-                `External AnnotationPage ${id}: further pages ("next") are not loaded`,
-              );
+            if (page['next']) {
+              warnings.push(`External AnnotationPage ${id}: further pages ("next") are not loaded`);
             }
             return page;
           },
-          (error) => {
-            warnings.push(
-              `External AnnotationPage ${id} could not be loaded: ${error}`,
-            );
+          error => {
+            warnings.push(`External AnnotationPage ${id} could not be loaded: ${error}`);
             return undefined;
           },
         ),
@@ -120,9 +98,9 @@ export const resolveExternalAnnotationPages = async (
 
   await Promise.all(
     slots.map(async ({ list, index, page }) => {
-      const loaded = await load(page["id"]);
+      const loaded = await load(page['id']);
       // Keep the reference's id (it is what other resources point to).
-      if (loaded) list[index] = { ...loaded, id: page["id"] };
+      if (loaded) list[index] = { ...loaded, id: page['id'] };
     }),
   );
 
