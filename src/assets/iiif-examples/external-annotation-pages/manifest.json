@@ -1,0 +1,20 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/manifest.json",
+  "type": "Manifest",
+  "label": { "en": ["Single Model with External Annotation Pages"] },
+  "summary": {
+    "en": [
+      "The painting and the commenting annotations are not embedded: both AnnotationPages are referenced by their id only and loaded by the viewer."
+    ]
+  },
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
+      "type": "Scene",
+      "label": { "en": ["Astronaut"] },
+      "items": [{ "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/painting-page.json", "type": "AnnotationPage" }],
+      "annotations": [{ "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/comment-page.json", "type": "AnnotationPage" }]
+    }
+  ]
+}

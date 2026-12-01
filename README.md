@@ -90,10 +90,15 @@ annotations editor).
   and the manifest's default camera as displayed, including an OrthographicCamera with its `viewHeight`.
 - **Not exported:** the normal at the annotation point, the preview image, `validated`, light directions, the
   alternatives of a Choice of cameras; Canvases and orthographic cameras only exist for imported scenes.
-- **Not supported on import:** nested Scenes, `exclude`, several Scenes per manifest (only the first is loaded)
-  and external AnnotationPages are skipped with a warning in the console; timelines, audio and the `action` list
-  of `activating` annotations are ignored. WKT and PolygonZ shapes of comments are shown as a point at their
-  centre.
+- **External AnnotationPages** (referenced by `id` only) are loaded before parsing, for the Scene, the Manifest's
+  `annotations` and Canvases; pages that fail to load are skipped with a warning, further pages (`next`) are not
+  followed.
+- **Own examples:** `src/assets/iiif-examples/` holds example manifests for features without an upstream example
+  (listed under "Kompakkt Examples" in the import panel). Their IDs are raw GitHub URLs of the branch
+  `feature-iiif-support-angular-22`; update them when the branch is merged.
+- **Not supported on import:** nested Scenes, `exclude` and several Scenes per manifest (only the first is
+  loaded) are skipped with a warning in the console; timelines, audio and the `action` list of `activating`
+  annotations are ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
 
 ## Build
 

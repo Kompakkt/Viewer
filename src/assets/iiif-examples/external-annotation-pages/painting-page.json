@@ -1,0 +1,18 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/painting-page.json",
+  "type": "AnnotationPage",
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/model",
+      "type": "Annotation",
+      "motivation": ["painting"],
+      "body": {
+        "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/astronaut/astronaut.glb",
+        "type": "Model",
+        "format": "model/gltf-binary"
+      },
+      "target": { "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene", "type": "Scene" }
+    }
+  ]
+}

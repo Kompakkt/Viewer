@@ -247,6 +247,17 @@ export class DialogIiifImportComponent {
         },
       ],
     },
+    {
+      // Examples of this repository (src/assets/iiif-examples/), for features without an upstream example
+      label: 'Kompakkt Examples',
+      manifests: [
+        {
+          label: 'Single Model with External Annotation Pages',
+          value: 'kompakkt_external_annotation_pages',
+          url: 'https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/manifest.json',
+        },
+      ],
+    },
   ];
 
   async importExampleManifest(url: string) {

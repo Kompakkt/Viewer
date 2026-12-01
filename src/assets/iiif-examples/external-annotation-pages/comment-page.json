@@ -1,0 +1,18 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/comment-page.json",
+  "type": "AnnotationPage",
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet",
+      "type": "Annotation",
+      "motivation": ["commenting"],
+      "body": { "type": "TextualBody", "value": "The helmet, loaded from an external AnnotationPage.", "format": "text/plain", "label": { "en": ["Helmet"] } },
+      "target": {
+        "type": "SpecificResource",
+        "source": { "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene", "type": "Scene" },
+        "selector": [{ "type": "PointSelector", "x": 0, "y": 1.7, "z": 0.1 }]
+      }
+    }
+  ]
+}
