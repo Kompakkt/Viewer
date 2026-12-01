@@ -34,6 +34,7 @@ import { UserdataService } from '../userdata/userdata.service';
 import { Params } from '@angular/router';
 import type { ExportCamera } from '../../iiif/exporter';
 import type { IIIFCanvasItem, IIIFSceneModel } from '../../iiif/model';
+import { resolveExternalAnnotationPages } from '../../iiif/external-pages';
 import { IIIFParseError, parseManifest as parseIIIFManifest } from '../../iiif/parser';
 import {
   IIIFSceneBuilderService,
@@ -479,9 +480,17 @@ export class ProcessingService {
       console.warn('[IIIF] Failed to clear scene before import', error);
     }
 
+    // Referenced AnnotationPages are loaded first, so the parser sees them embedded.
+    const external = await resolveExternalAnnotationPages(manifestJson, async url => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
+      return response.json();
+    });
+
     let model: IIIFSceneModel;
     try {
-      model = parseIIIFManifest(manifestJson);
+      model = parseIIIFManifest(external.manifest);
+      model.warnings.unshift(...external.warnings);
     } catch (error) {
       console.error('[IIIF] Manifest parsing failed', error);
       this.message.error(
