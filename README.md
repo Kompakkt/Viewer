@@ -79,6 +79,11 @@ annotations editor).
   `coordinates.ts`, `placement.ts` and `canvas-placement.ts`.
 - **Tests:** `bun run test`. The upstream example manifests are only tested when the submodule is initialized
   (`git submodule update --init demos/iiif-3d`); otherwise these tests are skipped.
+- **Validation:** exported manifests pass the official [IIIF Presentation Validator](https://github.com/IIIF/presentation-validator)
+  for version 4.0 (the IIIF 3D examples are checked with it, too). To check an export locally:
+  `pip install git+https://github.com/IIIF/presentation-validator` and
+  `iiif-validator validate --version 4.0 <manifest.json>`. The 4.0 schema requires an `id` on every
+  SpecificResource; the export derives them from the annotation (`…/target`, `…/body`).
 - **IDs:** the exported manifest ID is the viewer URL of the entity (`…/viewer/?entity=<id>`); all other IDs
   live under `…/viewer/iiif/<id>/…`. These URLs are not served (yet), so exported manifests cannot be
   dereferenced by their IDs.
@@ -105,7 +110,8 @@ annotations editor).
   cameras and a Choice of cameras only exist for imported scenes.
 - **External AnnotationPages** (referenced by `id` only) are loaded before parsing, for the Scene, the Manifest's
   `annotations` and Canvases; pages that fail to load are skipped with a warning, further pages (`next`) are not
-  followed.
+  followed. The 4.0 schema only allows referenced pages in `annotations`; referenced `items` pages are loaded
+  anyway, for robustness.
 - **Own examples:** `src/assets/iiif-examples/` holds example manifests for features without an upstream example
   (listed under "Kompakkt Examples" in the import panel). Their IDs are raw GitHub URLs of the branch
   `feature-iiif-support-angular-22`; update them when the branch is merged.

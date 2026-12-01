@@ -252,7 +252,7 @@ export class DialogIiifImportComponent {
       label: 'Kompakkt Examples',
       manifests: [
         {
-          label: 'Single Model with External Annotation Pages',
+          label: 'Single Model with an External Comment Page',
           value: 'kompakkt_external_annotation_pages',
           url: 'https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/manifest.json',
         },

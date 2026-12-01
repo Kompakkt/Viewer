@@ -210,6 +210,23 @@ const cameraPoints = (arcPosition: unknown, rawTarget: unknown) => {
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
 const round6Vec = (v: Vec3): Vec3 => ({ x: round6(v.x), y: round6(v.y), z: round6(v.z) });
 
+const isSpecificResource = (value: unknown): value is { id?: string; type: string } =>
+  !!value && typeof value === 'object' && (value as { type?: unknown }).type === 'SpecificResource';
+
+/** Gives the annotation's SpecificResource target and body ids (`<annotation>/target`, `/body`). */
+const withSpecificResourceIds = (annotation: Annotation) => {
+  const name = (base: string, list: unknown[], index: number) =>
+    list.length > 1 ? `${annotation.id}/${base}/${index + 1}` : `${annotation.id}/${base}`;
+  const targets = Array.isArray(annotation.target) ? annotation.target : [annotation.target];
+  targets.forEach((target, index) => {
+    if (isSpecificResource(target) && !target.id) target.id = name('target', targets, index);
+  });
+  const bodies = annotation.body === undefined ? [] : Array.isArray(annotation.body) ? annotation.body : [annotation.body];
+  bodies.forEach((body, index) => {
+    if (isSpecificResource(body) && !body.id) body.id = name('body', bodies, index);
+  });
+};
+
 /** The TextualBodies of an imported comment: one body, or a Choice (e.g. of languages). */
 const sourceBody = (bodies: IIIFTextBody[]): AnnotationBody => {
   const items = bodies.map(({ value, language, format, label }) => ({
@@ -592,6 +609,9 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         ...(scope ? { scope } : {}),
       });
     });
+
+  // The 4.0 schema requires an id on every SpecificResource (as in the IIIF 3D examples).
+  [...painting, ...comments, ...activations].forEach(withSpecificResourceIds);
 
   const scene: Scene = {
     id: sceneId,

@@ -304,6 +304,7 @@ describe('exportManifest – several models', () => {
     expect(paintings).toHaveLength(2);
     expect(paintings.map((a: any) => a.id)).toEqual([`${SCENE}/anno/model/1`, `${SCENE}/anno/model/2`]);
     expect(paintings[0].body).toEqual({
+      id: `${SCENE}/anno/model/1/body`,
       type: 'SpecificResource',
       source: { id: models[0].url, type: 'Model', format: 'model/gltf-binary' },
       transform: [{ type: 'TranslateTransform', x: 0, y: 0.03, z: 0.05 }],
@@ -381,6 +382,7 @@ describe('exportManifest – Canvases and cameras of an imported scene', () => {
       type: 'Annotation',
       motivation: ['painting'],
       body: {
+        id: `${SCENE}/anno/canvas/1/body`,
         type: 'SpecificResource',
         source: { id: canvas.id, type: 'Canvas' },
         transform: [
@@ -389,6 +391,7 @@ describe('exportManifest – Canvases and cameras of an imported scene', () => {
         ],
       },
       target: {
+        id: `${SCENE}/anno/canvas/1/target`,
         type: 'SpecificResource',
         source: { id: SCENE, type: 'Scene' },
         selector: [{ type: 'PointSelector', x: -1, y: 1.5, z: 0 }],
@@ -631,6 +634,7 @@ describe('exportManifest – lights of an imported scene', () => {
     });
     expect(spot.target.selector).toEqual([{ type: 'PointSelector', x: 0, y: 3, z: 1 }]);
     expect(directional.body).toEqual({
+      id: `${SCENE}/anno/light/3/body`,
       type: 'SpecificResource',
       source: { type: 'DirectionalLight' },
       transform: [{ type: 'RotateTransform', x: -45, y: 0, z: 0 }],
@@ -727,6 +731,7 @@ describe('exportManifest – activating annotations', () => {
       motivation: ['activating'],
       target: { id: `${SCENE}/comment/a1`, type: 'Annotation' },
       body: {
+        id: `${SCENE}/activating/a1/body`,
         type: 'SpecificResource',
         source: { id: `${SCENE}/comment-camera/a1`, type: 'Annotation' },
         action: ['show', 'enable', 'select'],
@@ -742,5 +747,28 @@ describe('exportManifest – activating annotations', () => {
     delete (annotation.body.content as any).relatedPerspective;
     const scene = exportManifest(makeInput({ annotations: [annotation] })).manifest.items[0] as any;
     expect(activationsOf(scene)).toEqual([]);
+  });
+});
+
+describe('exportManifest – SpecificResource ids', () => {
+  test('every SpecificResource has an id (required by the 4.0 schema)', () => {
+    const { manifest } = exportManifest(
+      makeInput({
+        settings: makeSettings({
+          lights: [{ type: 'Spot', position: { x: 0, y: 1, z: 0 }, intensity: 1, angle: 1 }] as any,
+        }),
+      }),
+    );
+    const missing: string[] = [];
+    const walk = (value: unknown, path: string) => {
+      if (Array.isArray(value)) value.forEach((v, i) => walk(v, `${path}[${i}]`));
+      else if (value && typeof value === 'object') {
+        const record = value as Record<string, unknown>;
+        if (record['type'] === 'SpecificResource' && typeof record['id'] !== 'string') missing.push(path);
+        for (const [key, v] of Object.entries(record)) walk(v, `${path}.${key}`);
+      }
+    };
+    walk(manifest, 'manifest');
+    expect(missing).toEqual([]);
   });
 });

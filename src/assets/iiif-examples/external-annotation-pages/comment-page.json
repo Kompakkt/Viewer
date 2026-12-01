@@ -16,6 +16,7 @@
         }
       },
       "target": {
+        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet/target",
         "type": "SpecificResource",
         "source": {
           "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
@@ -44,6 +45,7 @@
         }
       },
       "target": {
+        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/comment/glove/target",
         "type": "SpecificResource",
         "source": {
           "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
