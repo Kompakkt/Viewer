@@ -12,7 +12,10 @@
         "type": "Model",
         "format": "model/gltf-binary"
       },
-      "target": { "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene", "type": "Scene" }
+      "target": {
+        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
+        "type": "Scene"
+      }
     }
   ]
 }
