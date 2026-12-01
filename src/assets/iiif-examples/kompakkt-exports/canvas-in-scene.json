@@ -1,0 +1,130 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Scene with a Canvas"
+    ]
+  },
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1",
+      "type": "Scene",
+      "label": {
+        "en": [
+          "A Scene"
+        ]
+      },
+      "items": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1/anno/model",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/astronaut/astronaut.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1",
+                "type": "Scene"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1/anno/canvas/1",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://example.org/iiif/canvas/1",
+                  "type": "Canvas"
+                },
+                "transform": [
+                  {
+                    "type": "ScaleTransform",
+                    "x": 2.1687,
+                    "y": 2.8273,
+                    "z": 1
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1/anno/canvas/1/body"
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": -1.08435,
+                    "y": 2.8273,
+                    "z": -2
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/canvas-in-scene/scene/1/anno/canvas/1/target"
+              }
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#7F7F7F"
+    },
+    {
+      "id": "https://example.org/iiif/canvas/1",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "Painting"
+        ]
+      },
+      "backgroundColor": "#c0c0c0",
+      "width": 1,
+      "height": 1,
+      "items": [
+        {
+          "id": "https://example.org/iiif/scene1/page/p2/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/3d/p2/anno1",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "id": "https://media.nga.gov/iiif/public/objects/1/0/6/3/8/2/106382-primary-0-nativeres.ptif/full/full/0/default.jpg",
+                "type": "Image",
+                "height": 28273,
+                "width": 21687,
+                "format": "image/jpeg",
+                "service": [
+                  {
+                    "@id": "https://media.nga.gov/iiif/public/objects/1/0/6/3/8/2/106382-primary-0-nativeres.ptif",
+                    "@type": "ImageService2",
+                    "profile": "http://iiif.io/api/image/2/level1.json"
+                  }
+                ]
+              },
+              "target": {
+                "id": "https://example.org/iiif/canvas/1",
+                "type": "Canvas"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

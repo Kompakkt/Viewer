@@ -1,0 +1,159 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Multiple lights with intensities and colors."
+    ]
+  },
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1",
+      "type": "Scene",
+      "label": {
+        "en": [
+          "Model with Two Spotlights and an Ambient light"
+        ]
+      },
+      "items": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/model",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/astronaut/astronaut.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1",
+                "type": "Scene"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/1",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "SpecificResource",
+                "source": {
+                  "type": "SpotLight",
+                  "label": {
+                    "en": [
+                      "Red Spot Light"
+                    ]
+                  },
+                  "color": "#FF0000",
+                  "intensity": {
+                    "type": "Quantity",
+                    "quantityValue": 1,
+                    "unit": "relative"
+                  },
+                  "angle": 5
+                },
+                "transform": [
+                  {
+                    "type": "RotateTransform",
+                    "x": 90,
+                    "y": 0,
+                    "z": 0
+                  },
+                  {
+                    "type": "TranslateTransform",
+                    "x": 0,
+                    "y": 3.5,
+                    "z": 3.5
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/1/body"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1",
+                "type": "Scene"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/2",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "AmbientLight",
+                "label": {
+                  "en": [
+                    "Green Ambient Light"
+                  ]
+                },
+                "color": "#7AFF40",
+                "intensity": {
+                  "type": "Quantity",
+                  "quantityValue": 0.5,
+                  "unit": "relative"
+                }
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1",
+                "type": "Scene"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/3",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "SpecificResource",
+                "source": {
+                  "type": "SpotLight",
+                  "label": {
+                    "en": [
+                      "Blue Spot Light"
+                    ]
+                  },
+                  "color": "#0F00FF",
+                  "intensity": {
+                    "type": "Quantity",
+                    "quantityValue": 1,
+                    "unit": "relative"
+                  },
+                  "angle": 5
+                },
+                "transform": [
+                  {
+                    "type": "RotateTransform",
+                    "x": 90,
+                    "y": 0,
+                    "z": 0
+                  },
+                  {
+                    "type": "TranslateTransform",
+                    "x": 0,
+                    "y": 2.5,
+                    "z": 3.5
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1/anno/light/3/body"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/multiple-lights/scene/1",
+                "type": "Scene"
+              }
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#33404D"
+    }
+  ]
+}
