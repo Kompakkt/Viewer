@@ -186,8 +186,8 @@
               },
               "scope": [
                 {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/https%3A%2F%2Fexample.org%2Fiiif%2F3d%2Fanno7",
-                  "type": "PerspectiveCamera"
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/https%3A%2F%2Fexample.org%2Fiiif%2F3d%2Fanno7",
+                  "type": "Annotation"
                 }
               ]
             },
@@ -219,8 +219,8 @@
               },
               "scope": [
                 {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/https%3A%2F%2Fexample.org%2Fiiif%2F3d%2Fanno5",
-                  "type": "PerspectiveCamera"
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/https%3A%2F%2Fexample.org%2Fiiif%2F3d%2Fanno5",
+                  "type": "Annotation"
                 }
               ]
             },

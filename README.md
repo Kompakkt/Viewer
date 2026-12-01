@@ -90,7 +90,8 @@ annotations editor).
   live under `…/viewer/iiif/<id>/…`. These URLs are not served (yet), so exported manifests cannot be
   dereferenced by their IDs.
 - **Comments and cameras:** a comment points to its camera in two ways, both exported and both understood on
-  import: a `scope` reference to the camera resource, and an `activating` annotation (target: the comment, body:
+  import: a `scope` reference to the camera's painting annotation (as in the IIIF 3D examples; references to the
+  camera resource are understood on import, too), and an `activating` annotation (target: the comment, body:
   the hidden camera annotation, `action: ["show", "enable", "select"]`) in the comments' AnnotationPage. The
   `action` list itself is not evaluated on import. On import, the `lookAt` of cameras and lights may reference a
   model or a comment annotation as well as a point; a comment camera without `lookAt` looks along its

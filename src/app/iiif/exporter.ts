@@ -570,7 +570,9 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         );
         if (camera) {
           painting.push(camera);
-          scope = [{ id: cameraBodyId, type: 'PerspectiveCamera' }];
+          // As in the IIIF 3D examples (and as Voyager expects): scope references the camera's
+          // painting annotation, not the camera resource.
+          scope = [{ id: camera.id, type: 'Annotation' }];
           activations.push({
             id: `${sceneId}/activating/${key}`,
             type: 'Annotation',

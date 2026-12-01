@@ -124,9 +124,9 @@ describe('exportManifest', () => {
       label: { none: ['First'] },
     });
     expect(comments[0].target.selector).toEqual([{ type: 'PointSelector', x: 1, y: 2, z: 3 }]);
-    expect(comments[0].scope).toEqual([{ id: `${BASE}/camera/comment/a1`, type: 'PerspectiveCamera' }]);
-    const camera = scene.items[0].items.find((a: any) => a.body?.id === comments[0].scope[0].id);
-    expect(camera.id).toBe(`${SCENE}/comment-camera/a1`);
+    expect(comments[0].scope).toEqual([{ id: `${SCENE}/comment-camera/a1`, type: 'Annotation' }]);
+    const camera = scene.items[0].items.find((a: any) => a.id === comments[0].scope[0].id);
+    expect(camera.body.id).toBe(`${BASE}/camera/comment/a1`);
     expect(camera.behavior).toEqual(['hidden']);
     expect(camera.body.type).toBe('PerspectiveCamera');
   });
