@@ -68,6 +68,33 @@ Examples:
 /viewer/?standalone=true&endpoint=https://example.org/models&resource=model.glb&settings=settings.json
 ```
 
+## IIIF Presentation API 4.0
+
+The viewer imports 3D Scenes from IIIF 4.0 manifests (`?manifest=<URL>`, or the import panel in `?mode=iiif-demo`)
+and exports 3D objects with their annotations as IIIF 4.0 manifests ("Export as IIIF 4.0 manifest" in the
+annotations editor).
+
+- **Code:** `src/app/iiif/`. The parser, the exporter and the placement math are Babylon-free; only
+  `scene-builder.ts` builds the Babylon scene. Coordinate and placement conventions are documented in
+  `coordinates.ts`, `placement.ts` and `canvas-placement.ts`.
+- **Tests:** `bun run test`. The upstream example manifests are only tested when the submodule is initialized
+  (`git submodule update --init demos/iiif-3d`); otherwise these tests are skipped.
+- **IDs:** the exported manifest ID is the viewer URL of the entity (`…/viewer/?entity=<id>`); all other IDs
+  live under `…/viewer/iiif/<id>/…`. These URLs are not served (yet), so exported manifests cannot be
+  dereferenced by their IDs.
+- **Comments and cameras:** a comment points to its camera with a `scope` reference to the camera resource.
+  On import, `activating` annotations (target: the comment, body: the camera) are understood as well.
+- **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
+  not the raw entity settings.
+- **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest)
+  and the manifest's default camera as displayed, including an OrthographicCamera with its `viewHeight`.
+- **Not exported:** the normal at the annotation point, the preview image, `validated`, light directions, the
+  alternatives of a Choice of cameras; Canvases and orthographic cameras only exist for imported scenes.
+- **Not supported on import:** nested Scenes, `exclude`, several Scenes per manifest (only the first is loaded)
+  and external AnnotationPages are skipped with a warning in the console; timelines, audio and the `action` list
+  of `activating` annotations are ignored. WKT and PolygonZ shapes of comments are shown as a point at their
+  centre.
+
 ## Build
 
 Run `bun run build` to build the project. The build artifacts will be stored in the `dist/viewer/` directory.
