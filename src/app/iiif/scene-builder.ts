@@ -48,6 +48,8 @@ export interface IIIFBuildResult {
   models: IIIFLoadedModel[];
   /** The manifest's default camera as displayed (for the IIIF export); undefined without one. */
   describeCamera?: () => ExportCamera;
+  /** The other cameras of the default camera's Choice, as displayed (for the IIIF export) */
+  describeCameraAlternatives: () => ExportCamera[];
   /** The manifest's lights (for the IIIF export), with lookAt annotations resolved to points */
   describeLights: () => ExportLight[];
 }
@@ -263,6 +265,14 @@ export class IIIFSceneBuilderService {
       describeCamera: defaultCamera
         ? () => this.describeCamera(defaultCamera, annotationPositions, meshes)
         : undefined,
+      describeCameraAlternatives: () =>
+        defaultCamera?.choiceGroup
+          ? model.cameras
+              .filter(
+                camera => camera.choiceGroup === defaultCamera.choiceGroup && camera !== defaultCamera,
+              )
+              .map(camera => this.describeCamera(camera, annotationPositions, meshes))
+          : [],
       describeLights: () =>
         model.lights
           .filter((_, index) => builtLights[index])

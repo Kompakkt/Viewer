@@ -106,6 +106,12 @@ export interface ManifestExportInput {
    * camera (e.g. an imported scene without one, where the importer positions the camera itself).
    */
   camera?: ExportCamera | null;
+  /**
+   * Further cameras of a Choice with `camera` (e.g. an imported Choice of cameras): exported as
+   * a Choice body with `camera` first (the default). The cameras of a Choice share the
+   * annotation's target, i.e. the position of `camera`.
+   */
+  cameraAlternatives?: ExportCamera[];
   /** Lights of an imported scene, exported before `settings.lights` (lights added in Kompakkt) */
   lights?: ExportLight[];
   annotations: IAnnotation[];
@@ -354,26 +360,51 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   // Default camera
   if (input.camera) {
     const { camera } = input;
-    const orthographic = camera.projection === 'orthographic';
+    const cameraBody = (item: ExportCamera, id: string) => {
+      const orthographic = item.projection === 'orthographic';
+      return {
+        id,
+        type: orthographic ? 'OrthographicCamera' : 'PerspectiveCamera',
+        ...(item.labelMap
+          ? { label: item.labelMap }
+          : item.label !== undefined
+            ? { label: { [NO_LANGUAGE]: [item.label] } }
+            : {}),
+        lookAt: pointSelector(round6Vec(item.target)),
+        ...(orthographic && item.viewHeight !== undefined ? { viewHeight: round6(item.viewHeight) } : {}),
+        ...(!orthographic && item.fieldOfView !== undefined ? { fieldOfView: item.fieldOfView } : {}),
+        ...(item.near !== undefined ? { near: item.near } : {}),
+        ...(item.far !== undefined ? { far: item.far } : {}),
+      };
+    };
+    const alternatives = input.cameraAlternatives ?? [];
+    const position = round6Vec(camera.position);
+    alternatives.forEach((alternative, index) => {
+      const p = round6Vec(alternative.position);
+      if (p.x !== position.x || p.y !== position.y || p.z !== position.z) {
+        warnings.push(
+          `Camera ${index + 2} of the Choice is exported at the position of the default camera`,
+        );
+      }
+    });
+    const defaultBody = cameraBody(camera, `${baseId}/camera/initial`);
     painting.push({
       id: `${sceneId}/anno/camera`,
       type: 'Annotation',
       motivation: ['painting'],
-      body: {
-        id: `${baseId}/camera/initial`,
-        type: orthographic ? 'OrthographicCamera' : 'PerspectiveCamera',
-        ...(camera.labelMap
-          ? { label: camera.labelMap }
-          : camera.label !== undefined
-            ? { label: { [NO_LANGUAGE]: [camera.label] } }
-            : {}),
-        lookAt: pointSelector(round6Vec(camera.target)),
-        ...(orthographic && camera.viewHeight !== undefined ? { viewHeight: round6(camera.viewHeight) } : {}),
-        ...(!orthographic && camera.fieldOfView !== undefined ? { fieldOfView: camera.fieldOfView } : {}),
-        ...(camera.near !== undefined ? { near: camera.near } : {}),
-        ...(camera.far !== undefined ? { far: camera.far } : {}),
-      },
-      target: placedAt(round6Vec(camera.position)),
+      body: alternatives.length
+        ? {
+            id: `${baseId}/camera/choice`,
+            type: 'Choice',
+            items: [
+              defaultBody,
+              ...alternatives.map((alternative, index) =>
+                cameraBody(alternative, `${baseId}/camera/choice/${index + 2}`),
+              ),
+            ],
+          }
+        : defaultBody,
+      target: placedAt(position),
     });
   } else if (input.camera === undefined && settings.cameraPositionInitial) {
     const camera = cameraAnnotation(

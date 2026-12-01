@@ -93,6 +93,7 @@ export class AnnotationsEditorComponent {
       | 'models'
       | 'canvases'
       | 'camera'
+      | 'cameraAlternatives'
       | 'lights'
       | 'labels'
       | 'commentSources'
@@ -115,6 +116,7 @@ export class AnnotationsEditorComponent {
           polygonZ,
         })),
         camera: iiifScene.describeCamera?.() ?? null,
+        cameraAlternatives: iiifScene.describeCameraAlternatives(),
         lights: iiifScene.describeLights(),
         // Languages of the imported manifest are kept while the texts are unchanged.
         labels: entity.name === iiifScene.name ? iiifScene.labels : undefined,

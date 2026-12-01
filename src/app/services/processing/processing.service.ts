@@ -57,6 +57,8 @@ export interface IIIFSceneExport {
   name: string;
   /** The manifest's default camera as displayed; undefined if the manifest has none. */
   describeCamera?: () => ExportCamera;
+  /** The other cameras of the default camera's Choice */
+  describeCameraAlternatives: () => ExportCamera[];
   /** The manifest's lights */
   describeLights: () => ExportLight[];
 }
@@ -554,6 +556,7 @@ export class ProcessingService {
         labels: { manifest: model.labelMap, scene: model.sceneLabelMap },
         name: model.label,
         describeCamera: result.describeCamera,
+        describeCameraAlternatives: result.describeCameraAlternatives,
         describeLights: result.describeLights,
       };
       // Settings must be in place before updateActiveEntity: the

@@ -648,3 +648,67 @@ describe('exportManifest – lights of an imported scene', () => {
     ]);
   });
 });
+
+describe('exportManifest – Choice of cameras', () => {
+  const ortho = {
+    projection: 'orthographic' as const,
+    position: { x: 0, y: 3, z: -10 },
+    target: { x: 2, y: 1, z: 0 },
+    viewHeight: 6.5,
+    labelMap: { en: ['Orthographic Camera 1'] },
+  };
+  const perspective = {
+    projection: 'perspective' as const,
+    position: { x: 0, y: 3, z: -10 },
+    target: { x: 2, y: 1, z: 0 },
+    fieldOfView: 50,
+    labelMap: { en: ['Perspective Camera 1'] },
+  };
+  const cameraOf = (input: ReturnType<typeof makeInput>) => {
+    const result = sceneOf(input);
+    return { ...result, camera: result.scene.items[0].items.find((a: any) => a.id === `${SCENE}/anno/camera`) };
+  };
+
+  test('exports the cameras as a Choice with the default first', () => {
+    const { camera, warnings } = cameraOf(makeInput({ camera: ortho, cameraAlternatives: [perspective] }));
+    expect(camera.body).toEqual({
+      id: `${BASE}/camera/choice`,
+      type: 'Choice',
+      items: [
+        {
+          id: `${BASE}/camera/initial`,
+          type: 'OrthographicCamera',
+          label: { en: ['Orthographic Camera 1'] },
+          lookAt: { type: 'PointSelector', x: 2, y: 1, z: 0 },
+          viewHeight: 6.5,
+        },
+        {
+          id: `${BASE}/camera/choice/2`,
+          type: 'PerspectiveCamera',
+          label: { en: ['Perspective Camera 1'] },
+          lookAt: { type: 'PointSelector', x: 2, y: 1, z: 0 },
+          fieldOfView: 50,
+        },
+      ],
+    });
+    expect(camera.target.selector).toEqual([{ type: 'PointSelector', x: 0, y: 3, z: -10 }]);
+    expect(warnings).toEqual([]);
+  });
+
+  test('without alternatives the camera stays a plain body', () => {
+    expect(cameraOf(makeInput({ camera: ortho, cameraAlternatives: [] })).camera.body.type).toBe('OrthographicCamera');
+  });
+
+  test('warns when an alternative stands elsewhere', () => {
+    const { warnings } = cameraOf(
+      makeInput({ camera: ortho, cameraAlternatives: [{ ...perspective, position: { x: 1, y: 3, z: -10 } }] }),
+    );
+    expect(warnings).toEqual(['Camera 2 of the Choice is exported at the position of the default camera']);
+  });
+
+  test('all ids stay unique', () => {
+    const { manifest } = exportManifest(makeInput({ camera: ortho, cameraAlternatives: [perspective] }));
+    const ids = collectIds(manifest);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

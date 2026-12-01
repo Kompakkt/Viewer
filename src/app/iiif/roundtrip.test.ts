@@ -276,3 +276,27 @@ describe('round trip: lights of an imported scene', () => {
     expect(model.lights[2].transforms).toEqual(lights[2].transforms);
   });
 });
+
+describe('round trip: Choice of cameras', () => {
+  test('both cameras come back as one switchable choice group', () => {
+    const camera = {
+      projection: 'orthographic' as const,
+      position: { x: 0, y: 3, z: -10 },
+      target: { x: 2, y: 1, z: 0 },
+      viewHeight: 6.5,
+      label: 'Ortho',
+    };
+    const alternative = { ...camera, projection: 'perspective' as const, viewHeight: undefined, fieldOfView: 50, label: 'Persp' };
+    const model = parseManifest(
+      JSON.parse(JSON.stringify(exportManifest(makeInput({ camera, cameraAlternatives: [alternative] })).manifest)),
+    );
+    const group = model.cameras.filter(c => c.choiceGroup);
+    expect(group.map(c => [c.projection, c.label, c.hidden])).toEqual([
+      ['orthographic', 'Ortho', false],
+      ['perspective', 'Persp', true],
+    ]);
+    expect(group[0].viewHeight).toBe(6.5);
+    expect(group[1].fieldOfView).toBe(50);
+    expect(group.every(c => c.position?.z === -10 && c.lookAtPoint?.x === 2)).toBe(true);
+  });
+});
