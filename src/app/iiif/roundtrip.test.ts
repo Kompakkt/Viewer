@@ -232,3 +232,47 @@ describe('round trip: languages', () => {
     expect(reimported.comments[0].bodies).toEqual(comment.bodies);
   });
 });
+
+describe('round trip: light directions', () => {
+  test('Directional and Spot lights keep their direction and cone', () => {
+    const rotation = { x: 30, y: -50, z: 10 };
+    const settings = makeSettings({
+      lights: [
+        { type: 'Directional', position: { x: 1, y: 4, z: -2 }, rotation, intensity: 0.8 },
+        { type: 'Spot', position: { x: 0, y: 3, z: 1 }, rotation, intensity: 0.5, angle: Math.PI / 3 },
+      ] as any,
+    });
+    const model = parseManifest(JSON.parse(JSON.stringify(exportManifest(makeInput({ settings })).manifest)));
+    // What Kompakkt displays: the proxy's +z axis rotated by the Euler angles (Babylon space).
+    const expected = new Vector3(0, 0, 1).applyRotationQuaternion(
+      Quaternion.FromEulerAngles((30 * Math.PI) / 180, (-50 * Math.PI) / 180, (10 * Math.PI) / 180),
+    );
+    for (const light of model.lights) {
+      const position = new Vector3(-light.position!.x, light.position!.y, light.position!.z);
+      const lookAt = new Vector3(-light.lookAtPoint!.x, light.lookAtPoint!.y, light.lookAtPoint!.z);
+      closeTo(lookAt.subtract(position).normalize(), expected);
+    }
+    expect(model.lights.map(l => l.kind)).toEqual(['directional', 'spot']);
+    // Babylon's full cone angle of 60° is a half angle of 30° in IIIF.
+    expect(model.lights[1].angle).toBeCloseTo(30);
+  });
+});
+
+describe('round trip: lights of an imported scene', () => {
+  test('kind, colour, intensity, angle, lookAt and transforms survive', () => {
+    const lights = [
+      { kind: 'ambient' as const, label: { en: ['Green'] }, color: { r: 0, g: 255, b: 0 }, intensity: 0.5 },
+      { kind: 'spot' as const, position: { x: 0, y: 3, z: 1 }, lookAt: { x: 0, y: 0, z: 0 }, angle: 20, intensity: 0.8 },
+      { kind: 'directional' as const, transforms: [{ kind: 'rotate' as const, value: { x: -45, y: 0, z: 0 } }] },
+    ];
+    const model = parseManifest(JSON.parse(JSON.stringify(exportManifest(makeInput({ lights })).manifest)));
+    expect(model.lights.map(l => l.kind)).toEqual(['ambient', 'spot', 'directional']);
+    expect(model.lights[0].labelMap).toEqual({ en: ['Green'] });
+    expect(model.lights[0].color).toEqual({ r: 0, g: 255, b: 0 });
+    expect(model.lights[0].intensity).toBe(0.5);
+    expect(model.lights[1].position).toEqual({ x: 0, y: 3, z: 1 });
+    expect(model.lights[1].lookAtPoint).toEqual({ x: 0, y: 0, z: 0 });
+    expect(model.lights[1].angle).toBe(20);
+    expect(model.lights[2].transforms).toEqual(lights[2].transforms);
+  });
+});

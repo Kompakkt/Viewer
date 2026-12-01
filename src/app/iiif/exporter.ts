@@ -2,8 +2,13 @@ import type { IAnnotation, IEntitySettings } from '@kompakkt/common';
 import { rgbToHex } from './color';
 import { arcRotateToCartesian, pointToIIIF, rotationToIIIF, toVec3, type Vec3 } from './coordinates';
 import { NO_LANGUAGE } from './language';
-import type { CameraProjection, IIIFTextBody, IIIFTransform } from './model';
-import { modelTransformToIIIFTransforms, type IIIFModelTransform } from './placement';
+import type { RGB } from './color';
+import type { CameraProjection, IIIFTextBody, IIIFTransform, LightKind } from './model';
+import {
+  kompakktLightDirection,
+  modelTransformToIIIFTransforms,
+  type IIIFModelTransform,
+} from './placement';
 import {
   PRESENTATION_4_CONTEXT,
   type Annotation,
@@ -53,6 +58,22 @@ export interface ExportCamera {
   labelMap?: LanguageMap;
 }
 
+/** A light of an imported IIIF scene, IIIF space. */
+export interface ExportLight {
+  kind: LightKind;
+  label?: LanguageMap;
+  /** PointSelector of the target */
+  position?: Vec3;
+  /** Point the light looks at (a lookAt annotation is resolved to its position) */
+  lookAt?: Vec3;
+  /** Body transforms as imported (e.g. a RotateTransform giving the direction) */
+  transforms?: IIIFTransform[];
+  color?: RGB;
+  intensity?: number;
+  /** SpotLight: half angle in degrees */
+  angle?: number;
+}
+
 /** A comment as imported from a manifest, to export it again with its languages. */
 export interface CommentSource {
   /** title and description shown in Kompakkt for this comment */
@@ -85,6 +106,8 @@ export interface ManifestExportInput {
    * camera (e.g. an imported scene without one, where the importer positions the camera itself).
    */
   camera?: ExportCamera | null;
+  /** Lights of an imported scene, exported before `settings.lights` (lights added in Kompakkt) */
+  lights?: ExportLight[];
   annotations: IAnnotation[];
   /**
    * Labels of an imported manifest in all languages; replace `{ none: [entityName] }`.
@@ -139,11 +162,19 @@ export const isPublicUrl = (url: string): boolean => {
 };
 
 /** Kompakkt light type → IIIF light type */
+/** Kompakkt light type (current names, and the Babylon class names of older settings) → IIIF */
 const LIGHT_TYPES: Record<string, string> = {
+  Ambient: 'AmbientLight',
+  Point: 'PointLight',
+  Spot: 'SpotLight',
+  Directional: 'DirectionalLight',
   HemisphericLight: 'AmbientLight',
   PointLight: 'PointLight',
+  SpotLight: 'SpotLight',
   DirectionalLight: 'DirectionalLight',
 };
+
+const RAD_TO_DEG = 180 / Math.PI;
 
 const pointSelector = (p: Vec3): PointSelector => ({ type: 'PointSelector', x: p.x, y: p.y, z: p.z });
 
@@ -356,28 +387,91 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   }
 
   // Lights
-  (settings.lights ?? []).forEach((light, index) => {
+  const lightIntensity = (value: unknown, index: number): Quantity | undefined => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      warnings.push(`Light ${index + 1}: invalid intensity ignored`);
+      return undefined;
+    }
+    const quantityValue = Math.min(1, Math.max(0, value));
+    if (quantityValue !== value) warnings.push(`Light intensity ${value} clamped to 0..1`);
+    return { type: 'Quantity', quantityValue, unit: 'relative' };
+  };
+
+  const IIIF_LIGHT_TYPES: Record<LightKind, string> = {
+    ambient: 'AmbientLight',
+    point: 'PointLight',
+    spot: 'SpotLight',
+    directional: 'DirectionalLight',
+  };
+
+  // An imported scene's lights, as in the manifest.
+  input.lights?.forEach((light, index) => {
+    const type = IIIF_LIGHT_TYPES[light.kind];
+    const intensity = light.intensity === undefined ? undefined : lightIntensity(light.intensity, index);
+    const resource = {
+      type,
+      ...(light.label ? { label: light.label } : {}),
+      ...(light.color ? { color: rgbToHex(light.color) } : {}),
+      ...(intensity ? { intensity } : {}),
+      ...(light.lookAt ? { lookAt: pointSelector(round6Vec(light.lookAt)) } : {}),
+      ...(light.angle !== undefined ? { angle: light.angle } : {}),
+    };
+    const transforms: Transform[] = (light.transforms ?? []).map(({ kind, value }) => ({
+      type: TRANSFORM_TYPES[kind],
+      ...value,
+    }));
+    painting.push({
+      id: `${sceneId}/anno/light/${index + 1}`,
+      type: 'Annotation',
+      motivation: ['painting'],
+      body: transforms.length ? { type: 'SpecificResource', source: resource, transform: transforms } : resource,
+      target: type !== 'AmbientLight' && light.position ? placedAt(round6Vec(light.position)) : sceneRef,
+    });
+  });
+
+  // Kompakkt's lights (settings), numbered after the imported ones
+  const importedLightCount = input.lights?.length ?? 0;
+  (settings.lights ?? []).forEach((light, settingsIndex) => {
+    const index = importedLightCount + settingsIndex;
     const type = LIGHT_TYPES[light.type];
     if (!type) {
       warnings.push(`Light type ${light.type} is not exported`);
       return;
     }
-    let intensity: Quantity | undefined;
-    if (typeof light.intensity === 'number' && Number.isFinite(light.intensity)) {
-      const quantityValue = Math.min(1, Math.max(0, light.intensity));
-      if (quantityValue !== light.intensity) {
-        warnings.push(`Light intensity ${light.intensity} clamped to 0..1`);
-      }
-      intensity = { type: 'Quantity', quantityValue, unit: 'relative' };
-    } else {
-      warnings.push(`Light ${index + 1}: invalid intensity ignored`);
-    }
+    const intensity = lightIntensity(light.intensity, index);
+    const position = round6Vec(pointToIIIF(toVec3(light.position)));
+    // Directional and Spot lights shine along their rotation; IIIF expresses that with `lookAt`
+    // (a point one unit ahead of the light). Kompakkt's Ambient light is a hemispheric light,
+    // which IIIF cannot express: it is exported as AmbientLight without direction.
+    const directed = type === 'DirectionalLight' || type === 'SpotLight';
+    const direction = directed ? kompakktLightDirection(light.rotation) : undefined;
+    // Kompakkt stores Babylon's full cone angle in radians; IIIF's angle is the half angle in degrees.
+    const angle =
+      type === 'SpotLight' && typeof light.angle === 'number' && Number.isFinite(light.angle)
+        ? round6((light.angle / 2) * RAD_TO_DEG)
+        : undefined;
     painting.push({
       id: `${sceneId}/anno/light/${index + 1}`,
       type: 'Annotation',
       motivation: ['painting'],
-      body: { type, ...(intensity ? { intensity } : {}) },
-      target: type === 'AmbientLight' ? sceneRef : placedAt(pointToIIIF(toVec3(light.position))),
+      body: {
+        type,
+        ...(light.color ? { color: rgbToHex(light.color) } : {}),
+        ...(intensity ? { intensity } : {}),
+        ...(direction
+          ? {
+              lookAt: pointSelector(
+                round6Vec({
+                  x: position.x + direction.x,
+                  y: position.y + direction.y,
+                  z: position.z + direction.z,
+                }),
+              ),
+            }
+          : {}),
+        ...(angle !== undefined ? { angle } : {}),
+      },
+      target: type === 'AmbientLight' ? sceneRef : placedAt(position),
     });
   });
 

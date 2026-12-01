@@ -88,7 +88,14 @@ export class AnnotationsEditorComponent {
     const placementWarnings: string[] = [];
     let modelInput: Pick<
       ExportInput,
-      'modelUrl' | 'modelTransform' | 'models' | 'canvases' | 'camera' | 'labels' | 'commentSources'
+      | 'modelUrl'
+      | 'modelTransform'
+      | 'models'
+      | 'canvases'
+      | 'camera'
+      | 'lights'
+      | 'labels'
+      | 'commentSources'
     >;
 
     const iiifScene = this.processing.getIIIFScene(entity);
@@ -108,6 +115,7 @@ export class AnnotationsEditorComponent {
           polygonZ,
         })),
         camera: iiifScene.describeCamera?.() ?? null,
+        lights: iiifScene.describeLights(),
         // Languages of the imported manifest are kept while the texts are unchanged.
         labels: entity.name === iiifScene.name ? iiifScene.labels : undefined,
         commentSources: Object.fromEntries(

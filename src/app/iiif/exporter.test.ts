@@ -544,3 +544,107 @@ describe('exportManifest – languages of an imported manifest', () => {
     expect(camera.body.label).toEqual({ en: ['Front'], es: ['Frente'] });
   });
 });
+
+describe('exportManifest – Kompakkt lights', () => {
+  const lightsOf = (lights: any[]) =>
+    sceneOf(makeInput({ settings: makeSettings({ lights }) })).scene.items[0].items.filter((a: any) =>
+      a.id.includes('/anno/light/'),
+    );
+
+  test('maps the current Kompakkt light types', () => {
+    const exported = lightsOf([
+      { type: 'Ambient', position: { x: 0, y: 0, z: 0 }, intensity: 1 },
+      { type: 'Point', position: { x: 1, y: 2, z: 3 }, intensity: 1 },
+      { type: 'Spot', position: { x: 0, y: 2, z: 0 }, intensity: 1, angle: Math.PI / 2 },
+      { type: 'Directional', position: { x: 0, y: 5, z: 0 }, intensity: 1 },
+    ]);
+    expect(exported.map((l: any) => l.body.type)).toEqual([
+      'AmbientLight',
+      'PointLight',
+      'SpotLight',
+      'DirectionalLight',
+    ]);
+  });
+
+  test('a Directional light looks along its rotation (+z of Babylon without rotation)', () => {
+    const [light] = lightsOf([{ type: 'Directional', position: { x: 1, y: 5, z: 0 }, intensity: 1 }]);
+    // Babylon (1, 5, 0) is IIIF (-1, 5, 0); Babylon +z stays +z in IIIF.
+    expect(light.target.selector[0]).toEqual({ type: 'PointSelector', x: -1, y: 5, z: 0 });
+    expect(light.body.lookAt).toEqual({ type: 'PointSelector', x: -1, y: 5, z: 1 });
+  });
+
+  test('a rotated Spot light looks down and exports its half angle in degrees', () => {
+    const [light] = lightsOf([
+      { type: 'Spot', position: { x: 0, y: 2, z: 0 }, rotation: { x: 90, y: 0, z: 0 }, intensity: 1, angle: Math.PI / 2 },
+    ]);
+    // Pitch 90° turns +z into -y.
+    expect(light.body.lookAt).toEqual({ type: 'PointSelector', x: 0, y: 1, z: 0 });
+    expect(light.body.angle).toBe(45);
+  });
+
+  test('exports the light colour and no direction for Ambient and Point lights', () => {
+    const [ambient, point] = lightsOf([
+      { type: 'Ambient', position: { x: 0, y: 0, z: 0 }, intensity: 1, color: { r: 255, g: 128, b: 0, a: 1 } },
+      { type: 'Point', position: { x: 0, y: 1, z: 0 }, intensity: 1, rotation: { x: 45, y: 0, z: 0 } },
+    ]);
+    expect(ambient.body.color).toBe('#FF8000');
+    expect(ambient.target).toEqual({ id: SCENE, type: 'Scene' });
+    expect(ambient.body.lookAt).toBeUndefined();
+    expect(point.body.lookAt).toBeUndefined();
+  });
+
+  test('still understands the light type names of older settings', () => {
+    expect(lightsOf([{ type: 'HemisphericLight', position: { x: 0, y: 0, z: 0 }, intensity: 1 }])[0].body.type).toBe(
+      'AmbientLight',
+    );
+  });
+});
+
+describe('exportManifest – lights of an imported scene', () => {
+  const lightAnnotations = (input: ReturnType<typeof makeInput>) =>
+    sceneOf(input).scene.items[0].items.filter((a: any) => a.id.includes('/anno/light/'));
+
+  test('exports the imported lights with colour, intensity, lookAt, angle and transforms', () => {
+    const [ambient, spot, directional] = lightAnnotations(
+      makeInput({
+        lights: [
+          { kind: 'ambient', color: { r: 0, g: 255, b: 0 }, intensity: 0.5 },
+          { kind: 'spot', position: { x: 0, y: 3, z: 1 }, lookAt: { x: 0, y: 0, z: 0 }, angle: 20, intensity: 0.8 },
+          { kind: 'directional', transforms: [{ kind: 'rotate', value: { x: -45, y: 0, z: 0 } }] },
+        ],
+      }),
+    );
+    expect(ambient.body).toEqual({
+      type: 'AmbientLight',
+      color: '#00FF00',
+      intensity: { type: 'Quantity', quantityValue: 0.5, unit: 'relative' },
+    });
+    expect(ambient.target).toEqual({ id: SCENE, type: 'Scene' });
+    expect(spot.body).toEqual({
+      type: 'SpotLight',
+      intensity: { type: 'Quantity', quantityValue: 0.8, unit: 'relative' },
+      lookAt: { type: 'PointSelector', x: 0, y: 0, z: 0 },
+      angle: 20,
+    });
+    expect(spot.target.selector).toEqual([{ type: 'PointSelector', x: 0, y: 3, z: 1 }]);
+    expect(directional.body).toEqual({
+      type: 'SpecificResource',
+      source: { type: 'DirectionalLight' },
+      transform: [{ type: 'RotateTransform', x: -45, y: 0, z: 0 }],
+    });
+    expect(directional.target).toEqual({ id: SCENE, type: 'Scene' });
+  });
+
+  test('lights added in Kompakkt follow the imported ones', () => {
+    const lights = lightAnnotations(
+      makeInput({
+        lights: [{ kind: 'ambient' }],
+        settings: makeSettings({ lights: [{ type: 'Point', position: { x: 0, y: 1, z: 0 }, intensity: 1 }] as any }),
+      }),
+    );
+    expect(lights.map((l: any) => [l.id.split('/anno/')[1], l.body.type])).toEqual([
+      ['light/1', 'AmbientLight'],
+      ['light/2', 'PointLight'],
+    ]);
+  });
+});

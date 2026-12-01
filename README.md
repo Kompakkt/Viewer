@@ -86,14 +86,18 @@ annotations editor).
   On import, `activating` annotations (target: the comment, body: the camera) are understood as well.
 - **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
   not the raw entity settings.
-- **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest)
-  and the manifest's default camera as displayed, including an OrthographicCamera with its `viewHeight`.
+- **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest),
+  their lights (as in the manifest; a `lookAt` annotation becomes a point) and the manifest's default camera as
+  displayed, including an OrthographicCamera with its `viewHeight`. Lights added in Kompakkt follow them.
 - **Languages:** labels and multilingual comments (a `Choice` of TextualBodies with `language`) are shown in the
   viewer's language. An imported manifest keeps its labels and comment languages on export as long as the
   entity name and the comment texts are unchanged; texts written in Kompakkt are exported with the language
   `none`.
-- **Not exported:** the normal at the annotation point, the preview image, `validated`, light directions, the
-  alternatives of a Choice of cameras; Canvases and orthographic cameras only exist for imported scenes.
+- **Lights:** Ambient, Point, Spot and Directional lights are exported with colour and intensity (clamped to
+  0..1); Spot and Directional lights point along their rotation via `lookAt`, a Spot light's cone as IIIF's half
+  angle. Kompakkt's Ambient light is hemispheric, which IIIF cannot express, so its direction is dropped.
+- **Not exported:** the normal at the annotation point, the preview image, `validated`, the alternatives of a
+  Choice of cameras; Canvases and orthographic cameras only exist for imported scenes.
 - **External AnnotationPages** (referenced by `id` only) are loaded before parsing, for the Scene, the Manifest's
   `annotations` and Canvases; pages that fail to load are skipped with a warning, further pages (`next`) are not
   followed.

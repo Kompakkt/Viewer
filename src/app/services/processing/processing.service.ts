@@ -32,7 +32,7 @@ import { MessageService } from '../message/message.service';
 import { OverlayService } from '../overlay/overlay.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { Params } from '@angular/router';
-import type { ExportCamera } from '../../iiif/exporter';
+import type { ExportCamera, ExportLight } from '../../iiif/exporter';
 import type { IIIFCanvasItem, IIIFComment, IIIFSceneModel } from '../../iiif/model';
 import type { LanguageMap } from '../../iiif/types';
 import { TranslateService } from '../translate/translate.service';
@@ -57,6 +57,8 @@ export interface IIIFSceneExport {
   name: string;
   /** The manifest's default camera as displayed; undefined if the manifest has none. */
   describeCamera?: () => ExportCamera;
+  /** The manifest's lights */
+  describeLights: () => ExportLight[];
 }
 
 export type QualitySetting = 'low' | 'medium' | 'high' | 'raw';
@@ -552,6 +554,7 @@ export class ProcessingService {
         labels: { manifest: model.labelMap, scene: model.sceneLabelMap },
         name: model.label,
         describeCamera: result.describeCamera,
+        describeLights: result.describeLights,
       };
       // Settings must be in place before updateActiveEntity: the
       // EntitySettingsService setup effect reads them as untracked state.

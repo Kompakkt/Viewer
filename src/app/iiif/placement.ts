@@ -161,6 +161,18 @@ export const effectiveModelTransform = (
   };
 };
 
+/**
+ * Direction of a Kompakkt light, in IIIF space. Kompakkt's LightService rotates the light's
+ * proxy node by `Quaternion.FromEulerAngles(rotation in degrees)`; Directional and Spot lights
+ * shine along the proxy's +z axis (Babylon's Vector3.Forward()).
+ */
+export const kompakktLightDirection = (rotationDegrees: Vec3 | undefined): Vec3 => {
+  const r = rotationDegrees ?? { x: 0, y: 0, z: 0 };
+  const q = Quaternion.FromEulerAngles(r.x * DEG_TO_RAD, r.y * DEG_TO_RAD, r.z * DEG_TO_RAD);
+  const d = new Vector3(0, 0, 1).applyRotationQuaternion(q);
+  return pointToIIIF({ x: d.x, y: d.y, z: d.z });
+};
+
 /** Rounds float noise from the world matrices (e.g. 0.029999999) to 6 decimals; avoids -0. */
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
 const roundVec = (v: Vec3): Vec3 => ({ x: round6(v.x), y: round6(v.y), z: round6(v.z) });

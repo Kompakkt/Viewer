@@ -307,6 +307,7 @@ const parsePainting = (
       model.lights.push({
         annotationId: id,
         kind: LIGHT_KINDS[type],
+        ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
         color: typeof source['color'] === 'string' ? hexToRgb(source['color']) : undefined,
         intensity: toNumber(source['intensity'] ?? rawBody['intensity']),
         angle: toNumber(source['angle']),

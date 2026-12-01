@@ -23,7 +23,7 @@ import type { RGB } from './color';
 import { hexToRgb } from './color';
 import { commentToAnnotation, perspectiveAlongNormal, perspectiveFromCamera } from './comments';
 import { pointToBabylon, pointToIIIF, type Vec3 } from './coordinates';
-import type { ExportCamera } from './exporter';
+import type { ExportCamera, ExportLight } from './exporter';
 import type {
   IIIFCameraItem,
   IIIFCanvasItem,
@@ -48,6 +48,8 @@ export interface IIIFBuildResult {
   models: IIIFLoadedModel[];
   /** The manifest's default camera as displayed (for the IIIF export); undefined without one. */
   describeCamera?: () => ExportCamera;
+  /** The manifest's lights (for the IIIF export), with lookAt annotations resolved to points */
+  describeLights: () => ExportLight[];
 }
 
 export interface IIIFLoadedModel {
@@ -261,6 +263,10 @@ export class IIIFSceneBuilderService {
       describeCamera: defaultCamera
         ? () => this.describeCamera(defaultCamera, annotationPositions, meshes)
         : undefined,
+      describeLights: () =>
+        model.lights
+          .filter((_, index) => builtLights[index])
+          .map(light => this.describeLight(light, annotationPositions)),
     };
   }
 
@@ -391,6 +397,21 @@ export class IIIFSceneBuilderService {
     if (source.lookAtAnnotationId) return positions.get(source.lookAtAnnotationId);
     if (source.lookAtPoint) return toBabylonVector(source.lookAtPoint);
     return undefined;
+  }
+
+  /** A light as in the manifest, with a lookAt annotation resolved to its position (IIIF space). */
+  private describeLight(light: IIIFLightItem, positions: Map<string, Vector3>): ExportLight {
+    const lookAt = this.resolveLookAt(light, positions);
+    return {
+      kind: light.kind,
+      ...(light.labelMap ? { label: light.labelMap } : {}),
+      ...(light.position ? { position: light.position } : {}),
+      ...(lookAt ? { lookAt: pointToIIIF({ x: lookAt.x, y: lookAt.y, z: lookAt.z }) } : {}),
+      ...(light.transforms.length ? { transforms: light.transforms } : {}),
+      ...(light.color ? { color: light.color } : {}),
+      ...(light.intensity !== undefined ? { intensity: light.intensity } : {}),
+      ...(light.angle !== undefined ? { angle: light.angle } : {}),
+    };
   }
 
   /** Returns true if a light was created. */

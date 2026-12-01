@@ -65,6 +65,8 @@ export type LightKind = 'ambient' | 'directional' | 'point' | 'spot';
 export interface IIIFLightItem {
   annotationId: string;
   kind: LightKind;
+  /** label as in the manifest (all languages) */
+  labelMap?: LanguageMap;
   color?: RGB;
   intensity?: number;
   /** degrees (SpotLight only) */
