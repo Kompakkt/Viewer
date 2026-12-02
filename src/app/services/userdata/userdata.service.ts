@@ -1,30 +1,16 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import {
-  BehaviorSubject,
-  combineLatestWith,
-  filter,
-  firstValueFrom,
-  map,
-  Observable,
-  share,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { firstValueFrom, Observable, switchMap } from 'rxjs';
 import {
   areDocumentsEqual,
-  isDocument,
   IAnnotation,
   ICompilation,
-  IDocument,
   IEntity,
   isAnnotation,
   isCompilation,
   isEntity,
-  IStrippedUserData,
   IUserData,
   IUserDataWithoutData,
-  Collection,
 } from '@kompakkt/common';
 import {
   AuthConcern,
@@ -60,7 +46,7 @@ const doesUserHaveAccess = (
 
 export type LoginData = { username: string; password: string };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class UserdataService {
   #backend = inject(BackendService);
   #dialog = inject(MatDialog);
@@ -70,26 +56,19 @@ export class UserdataService {
   isAuthenticated = computed(() => !!this.userdata()?._id);
 
   #userdata$ = toObservable(this.userdata);
-  updateTrigger$ = new BehaviorSubject<'all' | keyof typeof Collection>('all');
 
   #entities$: Observable<IEntity[]> = this.#userdata$.pipe(
-    combineLatestWith(this.updateTrigger$),
-    filter(([_, trigger]) => trigger === 'all' || trigger === Collection.entity),
-    switchMap(([user]) => (user ? this.#backend.getUserDataEntities({}) : of([]))),
+    switchMap(user => (user ? this.#backend.getUserDataEntities({}) : of([]))),
   );
   entities = toSignal(this.#entities$, { initialValue: [] });
 
   #compilations$: Observable<ICompilation[]> = this.#userdata$.pipe(
-    combineLatestWith(this.updateTrigger$),
-    filter(([_, trigger]) => trigger === 'all' || trigger === Collection.compilation),
-    switchMap(([user]) => (user ? this.#backend.getUserDataCompilations({}) : of([]))),
+    switchMap(user => (user ? this.#backend.getUserDataCompilations({}) : of([]))),
   );
   compilations = toSignal(this.#compilations$, { initialValue: [] });
 
   #annotations$: Observable<IAnnotation[]> = this.#userdata$.pipe(
-    combineLatestWith(this.updateTrigger$),
-    filter(([_, trigger]) => trigger === 'all' || trigger === Collection.annotation),
-    switchMap(([user]) => (user ? this.#backend.getUserDataAnnotations({}) : of([]))),
+    switchMap(user => (user ? this.#backend.getUserDataAnnotations({}) : of([]))),
   );
   annotations = toSignal(this.#annotations$, { initialValue: [] });
 

@@ -1,4 +1,4 @@
-import { effect, Injectable, signal } from '@angular/core';
+import { effect, Service, signal } from '@angular/core';
 import {
   Animation,
   ArcRotateCamera,
@@ -8,6 +8,9 @@ import {
   Scene,
   Vector3,
 } from '@babylonjs/core';
+import { AUDIO_PLANE_HEIGHT, AUDIO_PLANE_NAME, AUDIO_PLANE_WIDTH } from './audio-spectrogram';
+
+const AUDIO_CAMERA_MARGIN = 1.1;
 
 export type CameraDefaults = {
   alpha: number;
@@ -16,7 +19,7 @@ export type CameraDefaults = {
   target: Vector3;
 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class CameraHandlerService {
   readonly halfPi = Math.PI / 180;
   readonly FPS = 24;
@@ -94,9 +97,6 @@ export class CameraHandlerService {
 
   setupCamera(camera: ArcRotateCamera, maxSize: number, mediaType: string) {
     // camera for model, audio, video, image
-    const radius = maxSize * 2.5;
-    // camera.minZ = maxSize * 0.0001;
-    // camera.maxZ = radius + maxSize;
 
     if (
       mediaType === 'entity' ||
@@ -112,14 +112,40 @@ export class CameraHandlerService {
       camera.lowerAlphaLimit = camera.upperAlphaLimit = this.halfPi * -90;
       camera.lowerBetaLimit = camera.upperBetaLimit = this.halfPi * 90;
     }
-    if (mediaType !== 'audio') {
-      // camera.lowerRadiusLimit = camera.minZ * 2;
-      // camera.upperRadiusLimit = radius;
-      // camera.speed = maxSize * 0.8;
-    } else {
-      camera.lowerRadiusLimit = camera.upperRadiusLimit = radius;
+    if (mediaType === 'audio') {
+      // Frame the fixed-size spectrogram plane instead of the mesh bounds
+      const alpha = this.halfPi * -90;
+      const beta = this.halfPi * 90;
+      const target = this.audioPlaneCenter(camera.getScene());
+      const fittedRadius = this.audioCameraRadius(camera);
+      camera.alpha = alpha;
+      camera.beta = beta;
+      camera.setTarget(target, false, false, true);
+      camera.lowerRadiusLimit = camera.upperRadiusLimit = fittedRadius;
+      camera.radius = fittedRadius;
+      this.cameraDefaults.set({ alpha, beta, radius: fittedRadius, target: target.clone() });
     }
     return camera;
+  }
+
+  private audioPlaneCenter(scene: Scene) {
+    // Entity settings place media meshes with their bounding corner at the origin
+    const plane = scene.getMeshByName(AUDIO_PLANE_NAME);
+    if (!plane) return Vector3.Zero();
+    plane.computeWorldMatrix(true);
+    return plane.absolutePosition.clone();
+  }
+
+  private audioCameraRadius(camera: ArcRotateCamera) {
+    const engine = camera.getScene().getEngine();
+    const height = engine.getRenderHeight();
+    const aspect =
+      height > 0 ? engine.getRenderWidth() / height : AUDIO_PLANE_WIDTH / AUDIO_PLANE_HEIGHT;
+    const halfVertical = camera.fov / 2;
+    const halfHorizontal = Math.atan(Math.tan(halfVertical) * aspect);
+    const fitVertical = AUDIO_PLANE_HEIGHT / 2 / Math.tan(halfVertical);
+    const fitHorizontal = AUDIO_PLANE_WIDTH / 2 / Math.tan(halfHorizontal);
+    return Math.max(fitVertical, fitHorizontal) * AUDIO_CAMERA_MARGIN;
   }
 
   smoothCameraTransition(

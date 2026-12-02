@@ -1,5 +1,7 @@
 import { IAgent, IAnnotation } from '@kompakkt/common';
 
+/* oxlint-disable unicorn/prefer-at */
+
 export type IIIFData = {
   annotations: IIIFAnnotation[];
 };

@@ -1,12 +1,4 @@
-import {
-  Component,
-  ElementRef,
-  Input,
-  OnChanges,
-  SecurityContext,
-  SimpleChanges,
-  inject,
-} from '@angular/core';
+import { Component, SecurityContext, computed, inject, input } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { marked } from 'marked';
 
@@ -14,23 +6,17 @@ import { marked } from 'marked';
   selector: 'app-markdown-preview',
   templateUrl: './markdown-preview.component.html',
   styleUrls: ['./markdown-preview.component.scss'],
-  standalone: true,
+  host: {
+    '[innerHTML]': 'html()',
+  },
 })
-export class MarkdownPreviewComponent implements OnChanges {
-  @Input('data')
-  public markdown!: string;
+export class MarkdownPreviewComponent {
+  #sanitizer = inject(DomSanitizer);
+  markdown = input.required<string>({ alias: 'data' });
 
-  constructor(private sanitizer: DomSanitizer) {}
-
-  #ref = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  public sanitize(markdown: string) {
-    const sanitized = this.sanitizer.sanitize(SecurityContext.HTML, marked(markdown));
-    if (!sanitized) return;
-    this.#ref.nativeElement.innerHTML = sanitized;
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes.markdown?.currentValue) this.sanitize(changes.markdown.currentValue.trim());
-  }
+  html = computed(() => {
+    const markdown = this.markdown().trim();
+    if (!markdown) return '';
+    return this.#sanitizer.sanitize(SecurityContext.HTML, marked(markdown)) ?? '';
+  });
 }

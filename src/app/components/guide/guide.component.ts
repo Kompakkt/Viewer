@@ -1,12 +1,12 @@
 import { Component, effect, inject, signal } from '@angular/core';
-import { combineLatest, first, fromEvent, merge, zip } from 'rxjs';
+import { first, fromEvent, merge } from 'rxjs';
 import { LoadingScreenService } from 'src/app/services/babylon/loadingscreen';
 
 @Component({
   selector: 'app-guide',
   templateUrl: './guide.component.html',
   styleUrls: ['./guide.component.scss'],
-  standalone: true,
+
   host: {
     '[class.visible]': 'isVisible()',
   },

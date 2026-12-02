@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, OnDestroy } from '@angular/core';
+import { Component, computed, effect, inject, input, OnDestroy } from '@angular/core';
 import { IColor } from '@kompakkt/common';
 import { ColorFieldComponent } from '../../color-field/color-field.component';
 import {
@@ -11,24 +11,19 @@ import {
   SliderComponent,
 } from '@kompakkt/komponents';
 import { EntitySettingsService } from '../../../services/entitysettings/entitysettings.service';
-import {
-  LightEntry,
-  LightService,
-  LightType,
-  SPOT_ANGLE_MAX,
-} from '../../../services/light/light.service';
+import { LightService, LightType, SPOT_ANGLE_MAX } from '../../../services/light/light.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
 import { BabylonService } from '../../../services/babylon/babylon.service';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { MatIconModule } from '@angular/material/icon';
-import { DecimalPipe, KeyValuePipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 
 @Component({
   selector: 'app-entity-feature-settings-lights',
   templateUrl: './entity-feature-settings-lights.component.html',
   styleUrls: ['./entity-feature-settings-lights.component.scss'],
   imports: [
-    TranslatePipe,
+    FluentPipe,
     SliderComponent,
     InputComponent,
     ButtonComponent,
@@ -38,7 +33,6 @@ import { DecimalPipe, KeyValuePipe } from '@angular/common';
     ColorFieldComponent,
     DetailsComponent,
     MatIconModule,
-    KeyValuePipe,
     DecimalPipe,
   ],
 })
@@ -55,7 +49,12 @@ export class EntityFeatureSettingsLightsComponent implements OnDestroy {
 
   public helpersActive = input(false);
 
-  public lightTypes: LightType[] = ['Point', 'Ambient', 'Spot', 'Directional'];
+  public lightTypes = [
+    { value: 'Point', label: 'k_entity-feature-settings-lights-type-point' },
+    { value: 'Ambient', label: 'k_entity-feature-settings-lights-type-ambient' },
+    { value: 'Spot', label: 'k_entity-feature-settings-lights-type-spot' },
+    { value: 'Directional', label: 'k_entity-feature-settings-lights-type-directional' },
+  ] as const satisfies readonly { value: LightType; label: string }[];
 
   constructor() {
     effect(() => {
@@ -71,13 +70,11 @@ export class EntityFeatureSettingsLightsComponent implements OnDestroy {
     this.lights.selectLight(index);
   }
 
-  public selectedEntry(): { index: number; light: LightEntry } | undefined {
+  public readonly selectedEntry = computed(() => {
     const index = this.lights.selectedLightIndex();
     if (index === undefined) return undefined;
-    const light = this.lights.entries.get(index);
-    if (!light) return undefined;
-    return { index, light };
-  }
+    return this.lights.entryList().find(entry => entry.index === index);
+  });
 
   public jumpToLight(index: number) {
     const entry = this.lights.entries.get(index);
@@ -101,56 +98,42 @@ export class EntityFeatureSettingsLightsComponent implements OnDestroy {
   }
 
   public async addLight(type: LightType) {
-    const settings = this.processing.settings().localSettings;
     this.lights.addLight(type);
-    this.processing.localSettings.set(settings);
   }
 
   public async removeLight(index: number) {
-    const settings = this.processing.settings().localSettings;
     this.lights.removeLight(index);
-    this.processing.localSettings.set(settings);
   }
 
   public async setName(index: number, value: string) {
-    const settings = this.processing.settings().localSettings;
     this.lights.setName(index, value);
-    this.processing.localSettings.set(settings);
   }
 
   public async setIntensity(index: number, value: number | null) {
-    const settings = this.processing.settings().localSettings;
     this.lights.setIntensity(index, value ?? 0);
-    this.processing.localSettings.set(settings);
   }
 
   public async setColor(index: number, color: IColor) {
     console.log('[Light color]', color);
-    const settings = this.processing.settings().localSettings;
     this.lights.setColor(index, color);
-    this.processing.localSettings.set(settings);
   }
 
   public async setPosition(index: number, axis: 'x' | 'y' | 'z', value: number | null) {
-    const settings = this.processing.settings().localSettings;
-    const current = settings.lights[index].position;
-    const next = { ...current, [axis]: value ?? 0 };
-    this.lights.setPosition(index, next);
-    this.processing.localSettings.set(settings);
+    const current = this.processing.settings().localSettings.lights[index].position;
+    this.lights.setPosition(index, { ...current, [axis]: value ?? 0 });
   }
 
   public async setRotation(index: number, axis: 'x' | 'y' | 'z', value: number | null) {
-    const settings = this.processing.settings().localSettings;
-    const current = settings.lights[index].rotation ?? { x: 0, y: 0, z: 0 };
-    const next = { ...current, [axis]: value ?? 0 };
-    this.lights.setRotation(index, next);
-    this.processing.localSettings.set(settings);
+    const current = this.processing.settings().localSettings.lights[index].rotation ?? {
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+    this.lights.setRotation(index, { ...current, [axis]: value ?? 0 });
   }
 
   public async setSpotParams(index: number, angle: number, exponent: number) {
-    const settings = this.processing.settings().localSettings;
     this.lights.setSpotParams(index, angle, exponent);
-    this.processing.localSettings.set(settings);
   }
 
   public async toggleGizmo(kind: 'position' | 'rotation', enabled: boolean) {

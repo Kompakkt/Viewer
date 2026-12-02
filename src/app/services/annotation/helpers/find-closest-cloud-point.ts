@@ -31,7 +31,8 @@ export const findClosestCloudPoint = (scene: Scene): Nullable<Vector3> => {
     const worldMatrix = mesh.getWorldMatrix();
 
     for (let i = 0; i < positions.length; i += 3) {
-      const local = new Vector3(positions[i], positions[i + 1], positions[i + 2]);
+      /* */
+      const local = new Vector3(positions[i], positions[i + 1], positions[i + 2]); // oxlint-disable-line unicorn/prefer-at
       const world = Vector3.TransformCoordinates(local, worldMatrix);
 
       // Note: the first matrix arg is the world matrix of the object whose

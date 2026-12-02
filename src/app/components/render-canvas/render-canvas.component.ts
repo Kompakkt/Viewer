@@ -4,8 +4,7 @@ import { Component, ElementRef, viewChild } from '@angular/core';
   selector: 'app-render-canvas',
   templateUrl: './render-canvas.component.html',
   styleUrls: ['./render-canvas.component.scss'],
-  standalone: true,
 })
 export class RenderCanvasComponent {
-  public readonly canvasRef = viewChild('renderCanvas', { read: ElementRef });
+  public readonly canvasRef = viewChild.required('renderCanvas', { read: ElementRef });
 }

@@ -1,9 +1,9 @@
 /* tslint:disable:max-line-length */
 import {
+    ElementRef,
   EnvironmentInjector,
-  Injectable,
+  Service,
   ViewContainerRef,
-  computed,
   createComponent,
   effect,
   inject,
@@ -74,7 +74,7 @@ DracoDecoder.DefaultConfiguration = {
 
 type RGBA = { r: number; b: number; g: number; a: number };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class BabylonService {
   private environmentInjector = inject(EnvironmentInjector);
   private loadingScreen = inject(LoadingScreenService);
@@ -93,8 +93,8 @@ export class BabylonService {
     return this.canvasRefs.main;
   }
   private canvases = {
-    main: this.canvasRefs.main.location.nativeElement.childNodes[0] as HTMLCanvasElement,
-    gizmo: this.canvasRefs.gizmo.location.nativeElement.childNodes[0] as HTMLCanvasElement,
+    main: (this.canvasRefs.main.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
+    gizmo: (this.canvasRefs.gizmo.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
   };
   get canvas() {
     return this.canvases.main;
@@ -125,13 +125,13 @@ export class BabylonService {
     entity: signal<ISceneLoaderAsyncResult | undefined>(undefined),
   };
 
-  audioEffectRef = effect(() => {
+  audioEffectRef = effect(onCleanup => {
     const audio = this.containers.audio();
     if (!audio) return;
-    // Define as function so we can unregister by variable name
-    let renderAudio = () => beforeAudioRender(this.scene, audio);
+    // Named so clearScene can unregister it by callback name
+    const renderAudio = () => beforeAudioRender(audio);
     this.scene.registerBeforeRender(renderAudio);
-    this.scene.registerAfterRender(renderAudio);
+    onCleanup(() => this.scene.unregisterBeforeRender(renderAudio));
   });
 
   public cameraManager = {
@@ -218,17 +218,14 @@ export class BabylonService {
       }
       return this.scene.activeCamera as T;
     },
-    cameraSpeed: 1.0,
+    cameraSpeed: signal(1.0),
     cameraType: signal<'ArcRotateCamera' | 'UniversalCamera'>('ArcRotateCamera'),
   };
 
-  public background: {
-    url: string;
-    layer: Layer | undefined;
-  } = {
+  public background = signal<{ url: string; layer: Layer | undefined }>({
     url: 'assets/textures/backgrounds/darkgrey.jpg',
     layer: undefined,
-  };
+  });
 
   isTransparent = signal(!!new URLSearchParams(location.search).get('transparent'));
 
@@ -275,14 +272,14 @@ export class BabylonService {
     this.effects.push(fxaa, sharpen);
     console.log('Effects applied', this.effects);
 
-    setInterval(() => {
+    this.scene.onBeforeRenderObservable.add(() => {
       const camera = this.getActiveCamera();
       if (!camera) return;
-      camera.panningSensibility =
-        1000 / (this.cameraManager.cameraSpeed * Math.min(Math.max(camera.radius, 1), 10));
-      camera.wheelDeltaPercentage = this.cameraManager.cameraSpeed * 0.01;
-      camera.speed = this.cameraManager.cameraSpeed;
-    }, 100);
+      const cameraSpeed = this.cameraManager.cameraSpeed();
+      camera.panningSensibility = 1000 / (cameraSpeed * Math.min(Math.max(camera.radius, 1), 10));
+      camera.wheelDeltaPercentage = cameraSpeed * 0.01;
+      camera.speed = cameraSpeed;
+    });
 
     const orbitGizmoResult = this.initializeOrbitGizmo();
 
@@ -311,7 +308,7 @@ export class BabylonService {
   public disableInspector(name = 'main') {
     const token = this.inspectorTokens[name];
     if (token) {
-      token.dispose();
+      void token.dispose();
       delete this.inspectorTokens[name];
     }
   }
@@ -393,7 +390,9 @@ export class BabylonService {
 
   public getActiveCamera() {
     if (!this.scene.activeCamera) {
-      this.scene.activeCamera = this.scene.cameras[0];
+      const firstCamera = this.scene.cameras.at(0);
+      if (firstCamera) this.scene.activeCamera = firstCamera;
+      else throw new Error('Scene has no camera');
     }
     return this.scene.activeCamera as ArcRotateCamera;
   }
@@ -420,12 +419,13 @@ export class BabylonService {
   }
 
   public setBackgroundImage(setBackground: boolean): void {
-    this.background.layer?.dispose();
+    const background = this.background();
+    background.layer?.dispose();
     if (setBackground && !this.isTransparent()) {
-      const layer = new Layer('background', this.background.url, this.scene, true);
+      const layer = new Layer('background', background.url, this.scene, true);
       layer.alphaBlendingMode = Engine.ALPHA_ADD;
       layer.isBackground = true;
-      this.background.layer = layer;
+      this.background.set({ ...background, layer });
     }
   }
 
@@ -504,23 +504,25 @@ export class BabylonService {
   }
 
   private clearScene() {
+    // Audio & Video, before the meshes so the spectrogram can dispose its own plane
+    const audio = this.containers.audio();
+    const video = this.containers.video();
+    if (audio) {
+      audio.audio.dispose();
+      audio.analyzer?.disconnect();
+      audio.analyzerSink?.disconnect();
+      audio.spectrogram.dispose();
+    }
+    if (video) {
+      video.video.pause();
+      video.video.remove();
+    }
     // Meshes
     this.scene.meshes.forEach(mesh => mesh.dispose());
     this.scene.meshes = [];
     // Lights
     this.scene.lights.forEach(light => light.dispose());
     this.scene.lights = [];
-    // Audio & Video
-    const audio = this.containers.audio();
-    const video = this.containers.video();
-    if (audio) {
-      audio.audio.dispose();
-    }
-    // Video
-    if (video) {
-      video.video.pause();
-      video.video.remove();
-    }
     // Unregister renderers
     const preObservers = this.scene.onBeforeRenderObservable['_observers'];
     const postObservers = this.scene.onAfterRenderObservable['_observers'];
@@ -542,7 +544,7 @@ export class BabylonService {
     if (progressEvent.lengthComputable) {
       const percent = (progressEvent.loaded / progressEvent.total) * 100;
       const roundedPercent = Math.round(percent * 100) / 100;
-      this.loadingScreen.updateLoadingText(`Loading: ${roundedPercent}%`);
+      this.loadingScreen.updateLoadingPercentage(roundedPercent);
     }
   }
 
@@ -557,13 +559,9 @@ export class BabylonService {
 
     switch (mediaType) {
       case 'audio':
-        const meshes = this.containers.entity()?.meshes;
-        if (!meshes) {
-          throw new Error('No meshes found');
-        }
-        return loadAudio(rootUrl, this.scene, meshes).then(result => {
-          this.containers.audio.set(result);
-          return [];
+        return loadAudio(rootUrl, this.scene).then(({ container, meshes }) => {
+          this.containers.audio.set(container);
+          return meshes;
         });
       case 'video':
         return loadVideo(rootUrl, this.scene).then(result => {
@@ -599,7 +597,7 @@ export class BabylonService {
 
   public async createScreenshot() {
     this.hideMesh('marker', false);
-    await new Promise<any>((resolve, _) => this.getEngine().onEndFrameObservable.add(resolve));
+    await new Promise<any>((resolve, __) => this.getEngine().onEndFrameObservable.add(resolve));
     const result = await new Promise<string>((resolve, reject) => {
       const _activeCamera = this.getScene().activeCamera;
       if (_activeCamera instanceof Camera) {
@@ -630,10 +628,10 @@ export class BabylonService {
     const clearColor = this.getScene().clearColor;
     this.getScene().clearColor = new Color4(0, 0, 0, 0);
 
-    await new Promise<any>((resolve, _) => {
+    await new Promise<any>((resolve, __) => {
       this.getEngine().onEndFrameObservable.add(resolve);
     });
-    const result = await new Promise<string>((resolve, _) => {
+    const result = await new Promise<string>((resolve, __) => {
       const _activeCamera = this.getScene().activeCamera;
 
       if (_activeCamera instanceof Camera) {

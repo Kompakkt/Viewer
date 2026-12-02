@@ -1,9 +1,6 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-@Pipe({
-  name: 'mediaType',
-  standalone: true,
-})
+@Pipe({ name: 'mediaType' })
 export class MediaTypePipe implements PipeTransform {
   // cases: entity, image, audio, video, text
   transform(

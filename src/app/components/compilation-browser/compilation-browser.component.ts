@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FixImageUrlPipe } from 'src/app/pipes/fix-image-url.pipe';
 import { ICompilation, IEntity } from '@kompakkt/common';
-import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FluentPipe } from '../../pipes/fluent.pipe';
 import { ProcessingService } from '../../services/processing/processing.service';
 import { ButtonComponent, ButtonRowComponent, TooltipDirective } from '@kompakkt/komponents';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,8 +11,9 @@ import { BackendService } from 'src/app/services/backend/backend.service';
   selector: 'app-compilation-browser',
   templateUrl: './compilation-browser.component.html',
   styleUrls: ['./compilation-browser.component.scss'],
+
   imports: [
-    TranslatePipe,
+    FluentPipe,
     FixImageUrlPipe,
     ButtonComponent,
     ButtonRowComponent,
@@ -93,10 +94,13 @@ export class CompilationBrowserComponent {
       if (action === 'move_bottom') return entitiesArr.length - 1;
       return index;
     })();
-    const entity = entitiesArr.splice(index, 1)[0];
-    entitiesArr.splice(newIndex, 0, entity);
-    console.log('After', entitiesArr, newIndex, action);
-
-    this.processing.compilation.set(this.#combineArrayWithCompilation(entitiesArr, compilation));
+    const entity = entitiesArr.splice(index, 1).at(0);
+    if (entity) {
+      entitiesArr.splice(newIndex, 0, entity);
+      console.log('After', entitiesArr, newIndex, action);
+      this.processing.compilation.set(this.#combineArrayWithCompilation(entitiesArr, compilation));
+    } else {
+      throw new Error('Failed to reorder entity in collection. Entity not found after splice');
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, ElementRef, inject, signal } from '@angular/core';
 import { OverlayService } from '../../services/overlay/overlay.service';
-import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FluentPipe } from '../../pipes/fluent.pipe';
 import { SequenceEditorComponent } from '../entity-feature-animations/sequence-editor/sequence-editor.component';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
 
@@ -19,7 +19,8 @@ function readStoredHeight(): number | null {
   selector: 'app-bottom-sheet',
   templateUrl: './bottom-sheet.component.html',
   styleUrls: ['./bottom-sheet.component.scss'],
-  imports: [SequenceEditorComponent, TranslatePipe],
+  imports: [SequenceEditorComponent, FluentPipe],
+
   host: {
     '[class.is-visible]': 'isOpen()',
     '[class.is-resizing]': 'isResizing()',
@@ -72,7 +73,7 @@ export class BottomSheetComponent {
 
   constructor() {
     const observer = new ResizeObserver(entries => {
-      const size = entries[0]?.borderBoxSize[0];
+      const size = entries.at(0)?.borderBoxSize.at(0);
       if (size) this.#renderedHeight.set(size.blockSize);
     });
     observer.observe(this.nativeElement);

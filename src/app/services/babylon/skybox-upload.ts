@@ -22,7 +22,7 @@ const readAsBase64 = (blob: Blob) =>
         reject(new Error('Unexpected data URL result'));
         return;
       }
-      const base64 = result.split(',')[1] ?? '';
+      const base64 = result.split(',').at(1) ?? '';
       if (!base64) {
         reject(new Error('Unexpected data URL result'));
         return;

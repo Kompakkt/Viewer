@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Service, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AnimationGroup, TransformNode } from '@babylonjs/core';
 import { BabylonService } from '../babylon/babylon.service';
 
@@ -13,7 +13,7 @@ export type AnimationTreeNode = {
   targets: AnimTarget[];
 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class AnimationService {
   private babylon = inject(BabylonService);
   private beforePlayHook: (() => void) | null = null;
@@ -29,7 +29,8 @@ export class AnimationService {
       // Stop any previously-active group first. The group belongs to the previous
       // entity and will be disposed by Babylon's clearScene; stop()/reset() are
       // defensively guarded (try/catch on reset()) so this is safe.
-      this.stop();
+      // Untracked: stop() reads activeGroup$, which must not become a dependency here.
+      untracked(() => this.stop());
       // Babylon's glTF loader auto-starts the first AnimationGroup on import
       // (animationStartMode default = FIRST). Reflect that auto-started state in
       // activeGroup$ so the panel can show a Stop button for the

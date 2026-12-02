@@ -1,4 +1,4 @@
-import { effect, EventEmitter, inject, Injectable, Output, signal } from '@angular/core';
+import { effect, inject, Service, signal, untracked } from '@angular/core';
 import {
   Color3,
   Mesh,
@@ -12,7 +12,6 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import type { DragEvent, DragStartEndEvent, Observer } from '@babylonjs/core';
-import { debounceTime, distinctUntilChanged, filter, firstValueFrom } from 'rxjs';
 import { IColor, IEntitySettings, IVector3 } from '@kompakkt/common';
 import { minimalSettings } from '../../../assets/settings/settings';
 import { AnnotationService } from '../annotation/annotation.service';
@@ -50,7 +49,7 @@ interface RotationDragTooltip {
   y: number;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class EntitySettingsService {
   private babylon = inject(BabylonService);
   private cameraHandler = inject(CameraHandlerService);
@@ -68,7 +67,7 @@ export class EntitySettingsService {
   private center: Mesh | undefined;
   public boundingBox: Mesh | undefined;
 
-  @Output() meshSettingsCompleted = new EventEmitter<boolean>();
+  meshSettingsCompleted = signal(false);
   public ground: Mesh | undefined;
   private groundInitialSize = 0;
   public localAxisInitialSize = 0;
@@ -97,8 +96,12 @@ export class EntitySettingsService {
 
   constructor() {
     effect(() => {
-      const { entity, meshes, settings } = this.processing.state();
-      if (!entity || !meshes) return;
+      const entity = this.processing.entity();
+      const meshes = this.processing.meshes();
+      if (!entity) return;
+      // settings are read untracked: localSettings changes are applied imperatively
+      // (loadRotation/loadScaling) and must not re-run the whole setup pipeline
+      const settings = untracked(() => this.processing.localSettings());
       console.log('[EntitySettingsService]', entity?._id, {
         settings,
         entity,
@@ -268,13 +271,12 @@ export class EntitySettingsService {
   }
 
   private loadSettings() {
-    const mediaType = this.processing.mediaType();
     const hasMeshSettings = this.processing.hasMeshSettings();
     this.initialiseCamera();
     this.loadCameraInititalPosition();
     this.loadBackgroundSettings();
     this.initialiseLights();
-    if (hasMeshSettings || mediaType === 'audio') {
+    if (hasMeshSettings) {
       this.loadRotation();
       this.loadScaling();
     }
@@ -286,7 +288,7 @@ export class EntitySettingsService {
     this.lights.initialiseLights();
   }
 
-  private initialiseCamera() {
+  private initialiseCamera(persistInitialPosition = true) {
     const mediaType = this.processing.mediaType();
     const isInUpload = this.processing.isInUpload();
     const isDefault = this.processing.isDefaultEntity();
@@ -315,7 +317,7 @@ export class EntitySettingsService {
     const max = !isDefault ? (isInUpload && isModel ? diagonalLength * 2.5 : diagonalLength) : 87.5;
     this.babylon.cameraManager.setUpActiveCamera(max, mediaType!);
 
-    if (isInUpload && mediaType !== 'audio') {
+    if (persistInitialPosition && isInUpload && mediaType !== 'audio') {
       const position = new Vector3(
         isModel ? Math.PI / 4 : -Math.PI / 2,
         isModel ? Math.PI / 4 : Math.PI / 2,
@@ -367,7 +369,13 @@ export class EntitySettingsService {
     this.destroyMesh('worldAxis');
     this.destroyMesh('localAxis');
     this.destroyMesh('ground');
-    this.initialiseCamera();
+    this.initialiseCamera(false);
+  }
+
+  public completeMeshSettings() {
+    this.meshSettingsCompleted.set(true);
+    this.destroyVisualUIMeshSettingsHelper();
+    this.decomposeMeshSettingsHelper();
   }
 
   private destroyMesh(tag: string) {
@@ -391,12 +399,15 @@ export class EntitySettingsService {
       throw new Error('RotationQuaternion for center missing: loadRotation');
     }
 
+    // read from the processing signal (not entitySettings()): the settings editor replaces
+    // that object on rotation changes, the entitySettings mirror is only synced on setup
+    const settings = this.processing.localSettings();
     this.entitySettings.update(state => ({
       ...state,
       rotation: {
-        x: isDegreeSpectrum(state.rotation.x),
-        y: isDegreeSpectrum(state.rotation.y),
-        z: isDegreeSpectrum(state.rotation.z),
+        x: isDegreeSpectrum(settings.rotation.x),
+        y: isDegreeSpectrum(settings.rotation.y),
+        z: isDegreeSpectrum(settings.rotation.z),
       },
     }));
     const rotation = this.entitySettings().rotation;
@@ -541,7 +552,7 @@ export class EntitySettingsService {
       throw new Error('Center missing: loadScaling');
     }
 
-    const scale = getScaleVector(this.entitySettings().scale);
+    const scale = getScaleVector(this.processing.localSettings().scale);
     this.center.scaling = new Vector3(scale.x, scale.y, scale.z);
 
     this.entitySize.set({
@@ -612,6 +623,9 @@ export class EntitySettingsService {
 
   // Load cameraPosition
   public loadCameraInititalPosition() {
+    // Audio framing is derived from the spectrogram plane, see CameraHandlerService.setupCamera
+    if (this.processing.mediaType() === 'audio') return;
+
     const cameraSettings = this.entitySettings().cameraPositionInitial;
 
     // Saved position is { x: alpha, y: beta, z: radius } (spherical ArcRotate)

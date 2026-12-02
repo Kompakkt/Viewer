@@ -44,6 +44,7 @@ import { skip } from 'rxjs';
     GuideComponent,
     BottomSheetComponent,
   ],
+
   host: {
     '[style.--bottom-sheet-offset.px]': 'offsetBinding()',
     '(window:resize)': 'this.babylon.resize()',
@@ -84,6 +85,19 @@ export class SceneComponent implements AfterViewInit {
   #actualOffset = signal(0);
   offsetBinding = computed(() => (this.#isSequenceEditorVisible() ? this.#actualOffset() : 0));
 
+  _bottomSheetObserverRef = effect(() => {
+    const bottomSheet = this.bottomSheetEl();
+    if (!bottomSheet) return;
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const size = entry.borderBoxSize.at(0);
+        if (size) this.#actualOffset.set(size.blockSize);
+      }
+    });
+    observer.observe(bottomSheet.nativeElement, { box: 'border-box' });
+    return () => observer.disconnect();
+  });
+
   #webGpuSupport$ = from(this.babylon.checkWebGPUSupport());
   #webGpuSupport = toSignal(this.#webGpuSupport$);
   #webGpuNeeded = computed(() => this.processing.mediaType() === 'splat');
@@ -110,23 +124,6 @@ export class SceneComponent implements AfterViewInit {
   }
 
   ngAfterViewInit() {
-    const waitForBottomSheet = () => {
-      const bottomSheet = this.bottomSheetEl();
-      if (bottomSheet) {
-        console.log('bottomSheet', bottomSheet);
-        const observer = new ResizeObserver(entries => {
-          for (const entry of entries) {
-            const size = entry.borderBoxSize[0];
-            this.#actualOffset.set(size.blockSize);
-          }
-        });
-        observer.observe(bottomSheet.nativeElement, { box: 'border-box' });
-      } else {
-        setTimeout(waitForBottomSheet, 100);
-      }
-    };
-    waitForBottomSheet();
-
     this.#afterInit.set(true);
   }
 }

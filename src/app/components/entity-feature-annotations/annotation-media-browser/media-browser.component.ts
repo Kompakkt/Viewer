@@ -1,8 +1,8 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, inject, output, signal } from '@angular/core';
 import { ButtonComponent, ButtonRowComponent, InputComponent } from '@kompakkt/komponents';
 import { IEntity } from '@kompakkt/common';
 import { environment } from 'src/environment';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { ProcessingService } from '../../../services/processing/processing.service';
 
 type BrowsedMedia = IEntity | { mediaType: string; url: string; description: string };
@@ -11,20 +11,21 @@ type BrowsedMedia = IEntity | { mediaType: string; url: string; description: str
   selector: 'app-media-browser',
   templateUrl: './media-browser.component.html',
   styleUrls: ['./media-browser.component.scss'],
-  imports: [TranslatePipe, InputComponent, ButtonComponent, ButtonRowComponent],
+
+  imports: [FluentPipe, InputComponent, ButtonComponent, ButtonRowComponent],
 })
 export class MediaBrowserComponent {
   processing = inject(ProcessingService);
   addMedia = output<BrowsedMedia>();
 
-  addExternalImage = false;
-  addCompilationEntity = false;
+  addExternalImage = signal(false);
+  addCompilationEntity = signal(false);
 
   server_url = environment.server_url;
 
   private hideBrowser() {
-    this.addExternalImage = false;
-    this.addCompilationEntity = false;
+    this.addExternalImage.set(false);
+    this.addCompilationEntity.set(false);
   }
 
   addImage(url: string, description: string) {

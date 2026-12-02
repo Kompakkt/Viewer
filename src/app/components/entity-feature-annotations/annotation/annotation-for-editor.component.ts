@@ -1,6 +1,4 @@
 import { Component, OnInit } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { FormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
 import {
   ButtonComponent,
@@ -10,7 +8,7 @@ import {
   MenuOptionComponent,
 } from '@kompakkt/komponents';
 import { FixImageUrlPipe } from 'src/app/pipes/fix-image-url.pipe';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { MarkdownPreviewComponent } from '../../markdown-preview/markdown-preview.component';
 import { AnnotationComponent } from './annotation.component';
 
@@ -18,11 +16,11 @@ import { AnnotationComponent } from './annotation.component';
   selector: 'app-annotation-for-editor',
   templateUrl: './annotation-for-editor.component.html',
   styleUrls: ['./annotation-for-editor.component.scss'],
+
   imports: [
-    FormsModule,
     MatIcon,
     MarkdownPreviewComponent,
-    TranslatePipe,
+    FluentPipe,
     ButtonComponent,
     ButtonRowComponent,
     TooltipDirective,
@@ -51,7 +49,6 @@ export class AnnotationComponentForEditorComponent extends AnnotationComponent i
   }
 
   selectPerspective() {
-    const annotation = this.annotation();
     return this.babylon.createPreviewScreenshot().then(detailScreenshot => {
       const camera = this.babylon.getActiveCamera();
       if (!camera) {
@@ -59,12 +56,20 @@ export class AnnotationComponentForEditorComponent extends AnnotationComponent i
         throw new Error('AnnotationComponentForEditorComponent cannot get ActiveCamera');
       }
 
-      annotation.body.content.relatedPerspective = {
-        ...this.babylon.cameraManager.getInitialPosition(),
-        preview: detailScreenshot,
-      };
-
-      return this.annotationService.updateAnnotation(annotation);
+      const annotation = this.annotation();
+      return this.annotationService.updateAnnotation({
+        ...annotation,
+        body: {
+          ...annotation.body,
+          content: {
+            ...annotation.body.content,
+            relatedPerspective: {
+              ...this.babylon.cameraManager.getInitialPosition(),
+              preview: detailScreenshot,
+            },
+          },
+        },
+      });
     });
   }
 

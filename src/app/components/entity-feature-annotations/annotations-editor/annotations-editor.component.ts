@@ -1,8 +1,8 @@
-import { Component, computed, inject, viewChildren } from '@angular/core';
+import { Component, computed, inject, signal, viewChildren } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { saveAs } from 'file-saver';
 import { ButtonComponent, TooltipDirective } from '@kompakkt/komponents';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { AnnotationService } from '../../../services/annotation/annotation.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
 import { UserdataService } from '../../../services/userdata/userdata.service';
@@ -13,10 +13,11 @@ import { AnnotationComponent } from '../annotation/annotation.component';
   selector: 'app-annotations-editor',
   templateUrl: './annotations-editor.component.html',
   styleUrls: ['./annotations-editor.component.scss'],
+
   imports: [
     AnnotationComponentForEditorComponent,
     MatIconModule,
-    TranslatePipe,
+    FluentPipe,
     TooltipDirective,
     ButtonComponent,
   ],
@@ -54,8 +55,12 @@ export class AnnotationsEditorComponent {
     );
   }
 
-  closeNote(event: Event) {
-    const target = event.target as HTMLElement;
-    if (target) target.parentElement?.remove();
+  #dismissedNotes = signal<string[]>([]);
+  isDismissed(note: string) {
+    return this.#dismissedNotes().includes(note);
+  }
+
+  closeNote(note: string) {
+    this.#dismissedNotes.update(notes => [...notes, note]);
   }
 }

@@ -1,10 +1,10 @@
-import { Component, Inject } from '@angular/core';
+import { Component, inject, signal, model } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { FormsModule } from '@angular/forms';
 import { ButtonComponent, ButtonRowComponent, InputComponent } from '@kompakkt/komponents';
 import { IUserData, IUserDataWithoutData } from '@kompakkt/common';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { BackendService } from '../../../services/backend/backend.service';
+import { form, FormField, required, submit } from '@angular/forms/signals';
 
 export type AuthConcern = 'login' | 'delete-annotation';
 
@@ -18,41 +18,38 @@ export type AuthResult = {
   selector: 'app-login',
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss'],
-  imports: [FormsModule, TranslatePipe, InputComponent, ButtonComponent, ButtonRowComponent],
+  imports: [FormField, FluentPipe, InputComponent, ButtonComponent, ButtonRowComponent],
 })
 export class LoginComponent {
-  public data: AuthResult = {
-    username: '',
-    password: '',
-    userData: undefined,
-  };
+  dialogRef = inject<MatDialogRef<LoginComponent>>(MatDialogRef);
+  backend = inject(BackendService);
+  concern = inject<AuthConcern>(MAT_DIALOG_DATA);
 
-  public waitingForResponse = false;
-  public loginFailed = false;
+  model = model({ username: '', password: '' });
+  form = form(this.model, path => {
+    required(path.username);
+    required(path.password);
+  });
+  userdata = signal<IUserData | IUserDataWithoutData | undefined>(undefined);
 
-  constructor(
-    public dialogRef: MatDialogRef<LoginComponent>,
-    public backend: BackendService,
-    @Inject(MAT_DIALOG_DATA) public concern: AuthConcern,
-  ) {}
-
-  public login() {
-    this.waitingForResponse = true;
+  async login() {
+    const data = this.form().value();
     this.dialogRef.disableClose = true;
-    this.backend
-      .login(this.data.username, this.data.password)
-      .then(result => {
-        this.waitingForResponse = false;
-        this.loginFailed = false;
-        this.dialogRef.disableClose = false;
-        this.data.userData = result;
-        this.dialogRef.close(this.data);
-      })
-      .catch(error => {
-        console.error(error);
-        this.dialogRef.disableClose = false;
-        this.waitingForResponse = false;
-        this.loginFailed = true;
-      });
+    const success = await submit(this.form, async () => {
+      const result = await this.backend
+        .login(data.username, data.password)
+        .catch(err => JSON.stringify(err));
+      if (typeof result === 'string') {
+        return {
+          kind: 'serverError',
+          message: result,
+        };
+      }
+      this.userdata.set(result);
+      return undefined;
+    });
+    this.dialogRef.disableClose = false;
+    if (!success) return;
+    this.dialogRef.close({ ...data, userData: this.userdata() } satisfies AuthResult);
   }
 }

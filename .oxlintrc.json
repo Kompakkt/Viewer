@@ -21,6 +21,12 @@
       {
         "ignoreStatic": true
       }
+    ],
+    "unicorn/prefer-at": [
+      "warn",
+      {
+        "checkAllIndexAccess": true
+      }
     ]
   },
   "options": {

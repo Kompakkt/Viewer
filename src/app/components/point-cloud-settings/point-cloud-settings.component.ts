@@ -1,50 +1,39 @@
-import { Component } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ButtonComponent, LabelledCheckboxComponent, SliderComponent } from '@kompakkt/komponents';
-import { TranslatePipe } from 'src/app/pipes/translate.pipe';
+import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { PointCloudImporter } from 'src/app/services/babylon/importers/common/point-cloud-importer';
 
 @Component({
   selector: 'app-point-cloud-settings',
-  imports: [TranslatePipe, SliderComponent, ButtonComponent, LabelledCheckboxComponent],
+  imports: [FluentPipe, SliderComponent, ButtonComponent, LabelledCheckboxComponent],
   templateUrl: './point-cloud-settings.component.html',
   styleUrl: './point-cloud-settings.component.scss',
 })
 export class PointCloudSettingsComponent {
-  get currentLevelOfDetail() {
-    return PointCloudImporter.currentLOD;
-  }
+  currentLevelOfDetail = toSignal(PointCloudImporter.currentLOD$, { initialValue: 0 });
+  maxLevelOfDetail = toSignal(PointCloudImporter.maxLOD$, { initialValue: 0 });
+  #pointMat = toSignal(PointCloudImporter.pointMat$);
+  currentPointSize = computed(() => this.#pointMat()?.pointSize ?? 1);
+  octreeBoxesVisible = signal(false);
 
-  get maxLevelOfDetail() {
-    return PointCloudImporter.maxLOD;
-  }
+  #totalLoadedPoints = toSignal(PointCloudImporter.totalLoadedPoints$, { initialValue: 0 });
+  loadedPointsCount = computed(() => this.#totalLoadedPoints());
+  #totalPoints = toSignal(PointCloudImporter.totalPoints$, { initialValue: 1 });
+  totalPointsCount = computed(() => this.#totalPoints());
 
-  get currentPointSize() {
-    return PointCloudImporter.pointMat?.pointSize ?? 1;
-  }
+  #pointsPerLevel = toSignal(PointCloudImporter.pointsPerLevel$, { initialValue: [] });
+  pointsOfNextLevel = computed(
+    () => this.#pointsPerLevel().at(this.currentLevelOfDetail() + 1) ?? 0,
+  );
 
-  get loadedPointsCount() {
-    return PointCloudImporter.totalLoadedPoints.toLocaleString('en-US').replaceAll(',', ' ');
-  }
-
-  get totalPointsCount() {
-    return PointCloudImporter.totalPoints.toLocaleString('en-US').replaceAll(',', ' ');
-  }
-
-  get pointsOfNextLevel() {
-    return (PointCloudImporter.pointsPerLevel?.[PointCloudImporter.currentLOD + 1] ?? 0)
-      .toLocaleString('en-US')
-      .replaceAll(',', ' ');
-  }
-
-  get loadedPointsPercentage() {
-    return ((PointCloudImporter.totalLoadedPoints / PointCloudImporter.totalPoints) * 100).toFixed(
-      2,
-    );
-  }
+  loadedPointsPercentage = computed(() =>
+    (this.loadedPointsCount() / this.totalPointsCount()).toFixed(2),
+  );
 
   loadNextLevelOfDetail() {
-    if (this.currentLevelOfDetail < this.maxLevelOfDetail) {
-      PointCloudImporter.loadNextLevelOfDetail?.();
+    if (this.currentLevelOfDetail() < this.maxLevelOfDetail()) {
+      void PointCloudImporter.loadNextLevelOfDetail?.();
     }
   }
 
@@ -53,6 +42,6 @@ export class PointCloudSettingsComponent {
   }
 
   toggleOctreeBoxes() {
-    PointCloudImporter.toggleDebugMatVisibility();
+    this.octreeBoxesVisible.set(PointCloudImporter.toggleDebugMatVisibility());
   }
 }

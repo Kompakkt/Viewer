@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Service, signal } from '@angular/core';
 import { AnimationGroup } from '@babylonjs/core';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { v7 as uuid } from 'uuid';
@@ -28,7 +28,7 @@ export type NamedSequence = {
   timelines: TimelineItem[][];
 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class SequenceEditorService {
   private readonly _defaultId = uuid();
   readonly sequences = signal<NamedSequence[]>([
@@ -48,8 +48,8 @@ export class SequenceEditorService {
   readonly canAddTimeline = computed(() => {
     const timelines = this.timelines();
     if (timelines.length === 0) return true;
-    const lastTimeline = timelines[timelines.length - 1];
-    return lastTimeline.length > 0;
+    const lastTimeline = timelines.at(-1);
+    return (lastTimeline ?? []).length !== 0;
   });
 
   #animation = inject(AnimationService);
@@ -76,7 +76,7 @@ export class SequenceEditorService {
     } else {
       this.updateActiveTimelines(() => {
         const next = [...currentTimelines];
-        next[0] = [...next[0], item];
+        next[0] = [...(next.at(0) ?? []), item];
         return next;
       });
     }
@@ -103,7 +103,7 @@ export class SequenceEditorService {
       return seqs.filter(s => s.id !== id);
     });
     if (this.activeSequenceId() === id) {
-      this.activeSequenceId.set(this.sequences()[0]?.id ?? '');
+      this.activeSequenceId.set(this.sequences().at(0)?.id ?? '');
     }
   }
 
@@ -164,7 +164,7 @@ export class SequenceEditorService {
       timelines.map(row => row.filter(it => it.id !== item.id)),
     );
     const flat = this.timelines().flat();
-    this.selectedItem.set(flat.length > 0 ? flat[flat.length - 1] : undefined);
+    this.selectedItem.set(flat.length > 0 ? flat.at(-1) : undefined);
   }
 
   addTimeline() {
@@ -231,7 +231,10 @@ export class SequenceEditorService {
     const groups = this.#animation.animationGroups$() ?? [];
     const data = JSON.parse(json) as NamedSequence[];
     const isEmpty =
-      this.sequences().length === 1 && this.sequences()[0].timelines.every(row => row.length === 0);
+      this.sequences().length === 1 &&
+      this.sequences()
+        .at(0)
+        ?.timelines.every(row => row.length === 0);
     const imported: NamedSequence[] = data.map(seq => ({
       id: uuid(),
       name: seq.name,
@@ -254,7 +257,7 @@ export class SequenceEditorService {
     }));
     if (isEmpty) this.sequences.set(imported);
     else this.sequences.update(seqs => [...seqs, ...imported]);
-    if (imported.length > 0) this.switchSequence(imported[0].id);
+    if (imported.length > 0) this.switchSequence(imported.at(0)!.id);
   }
 
   #timelineIndexOf(rowData: TimelineItem[], timelines: TimelineItem[][]): number {

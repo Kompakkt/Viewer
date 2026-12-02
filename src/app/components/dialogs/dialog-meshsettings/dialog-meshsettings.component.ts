@@ -1,13 +1,14 @@
 import { Component, inject } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 
 @Component({
   selector: 'app-dialog-meshsettings',
   templateUrl: './dialog-meshsettings.component.html',
   styleUrls: ['./dialog-meshsettings.component.scss'],
-  imports: [TranslatePipe, ButtonComponent, ButtonRowComponent],
+
+  imports: [FluentPipe, ButtonComponent, ButtonRowComponent],
 })
 export class DialogMeshsettingsComponent {
   #ref = inject(MatDialogRef);

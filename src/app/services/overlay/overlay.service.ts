@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Service, signal } from '@angular/core';
 
 export type SidenavMode =
   | 'compilationBrowser'
@@ -9,7 +9,7 @@ export type SidenavMode =
   | '';
 export type SidenavState = { mode: SidenavMode; open: boolean };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class OverlayService {
   readonly sidenav = signal<SidenavState>({ mode: '', open: true });
   readonly panelResizing = signal(false);

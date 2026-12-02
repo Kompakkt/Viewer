@@ -144,4 +144,18 @@ modules.xml
 
 .eslintcache
 
+# Reduce LLM artifacts
 .references
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+.beads
+.cursor
+.claude
+.codex
+.agents
+AGENTS.md
+CLAUDE.md
+docs

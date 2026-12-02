@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  OnDestroy,
   OnInit,
   computed,
   effect,
@@ -10,17 +11,16 @@ import {
   signal,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Matrix, Vector3 } from '@babylonjs/core';
 import { firstValueFrom } from 'rxjs';
 import { IAnnotation } from '@kompakkt/common';
 import { AnnotationService } from '../../../services/annotation/annotation.service';
+import { MarkerProjectionService } from '../../../services/annotation/marker-projection.service';
 import { BabylonService } from '../../../services/babylon/babylon.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
 import { UserdataService } from '../../../services/userdata/userdata.service';
-import { FormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
 import { ButtonComponent, ButtonRowComponent, TooltipDirective } from '@kompakkt/komponents';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { DialogAnnotationEditorComponent } from '../../dialogs/dialog-annotation-editor/dialog-annotation-editor.component';
 import { MarkdownPreviewComponent } from '../../markdown-preview/markdown-preview.component';
 import { ExtenderSlotDirective } from '../../../directives/extender-slot.directive';
@@ -36,27 +36,28 @@ export type ReorderMovement = 'one-up' | 'one-down' | 'first' | 'last';
   templateUrl: './annotation.component.html',
   styleUrls: ['./annotation.component.scss'],
   imports: [
-    FormsModule,
     MatIcon,
     MarkdownPreviewComponent,
-    TranslatePipe,
+    FluentPipe,
     ButtonComponent,
     ButtonRowComponent,
     TooltipDirective,
     ExtenderSlotDirective,
   ],
+
   host: {
     '[style.--top]': 'this.position().top + "px"',
     '[style.--left]': 'this.position().left + "px"',
     '[class.selected]': 'this.isSelected()',
   },
 })
-export class AnnotationComponent implements OnInit {
+export class AnnotationComponent implements OnInit, OnDestroy {
   annotationService = inject(AnnotationService);
   babylon = inject(BabylonService);
   dialog = inject(MatDialog);
   userdata = inject(UserdataService);
   processing = inject(ProcessingService);
+  #projection = inject(MarkerProjectionService);
 
   reorderAnnotation = output<ReorderMovement>();
 
@@ -64,7 +65,6 @@ export class AnnotationComponent implements OnInit {
   annotation = input.required<IAnnotation>();
   annotation$ = toObservable(this.annotation);
 
-  position = signal<{ top: number; left: number }>({ top: 0, left: 0 });
   isSelected = computed(() => {
     const annotation = this.annotation();
     return annotation._id === this.annotationService.selectedAnnotation()?._id;
@@ -114,6 +114,20 @@ export class AnnotationComponent implements OnInit {
     return unsaved.has(annotation._id.toString());
   });
 
+  hasContent = computed(() => this.annotationService.hasContent(this.annotation()));
+
+  canUserSave = computed(() => {
+    return (
+      this.processing.hasAnnotationAllowance() &&
+      (this.isAnnotationOwner() || this.userOwnsCompilation())
+    );
+  });
+
+  saveAnnotation() {
+    const annotation = this.annotation();
+    return this.annotationService.updateAnnotation(annotation);
+  }
+
   toggleRepositionMode() {
     const annotation = this.annotation();
     return this.annotationService.initializeRepositionMode(annotation);
@@ -135,31 +149,42 @@ export class AnnotationComponent implements OnInit {
 
   #ref = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  #setPosition(annotation: IAnnotation) {
-    const scene = this.babylon.getScene();
-    if (!scene || !scene.activeCamera) return;
-
-    const mesh = scene.getMeshByName(`${annotation._id}_marker`);
-    if (!mesh) return;
-
-    const engine = this.babylon.getEngine();
-    const [width, height] = [engine.getRenderWidth(), engine.getRenderHeight()];
-
-    const p = Vector3.Project(
-      mesh.getBoundingInfo().boundingBox.centerWorld,
-      Matrix.Identity(),
-      scene.getTransformMatrix(),
-      scene.activeCamera.viewport.toGlobal(width, height),
-    );
-
+  #containerSize = signal({ width: 0, height: 0 });
+  _containerResizeRef = effect(() => {
     const parent = this.#ref.nativeElement;
-    const [left, top] = [Math.round(p.x), Math.round(p.y)];
-    const [elHeight, elWidth] = [parent.clientHeight, parent.clientWidth];
-
-    this.position.set({
-      top: top < 0 ? 0 : top + elHeight > height ? height - elHeight : top,
-      left: left < 0 ? 0 : left + elWidth > width ? width - elWidth : left,
+    const observer = new ResizeObserver(() => {
+      this.#containerSize.set({ width: parent.clientWidth, height: parent.clientHeight });
     });
+    observer.observe(parent);
+    return () => observer.disconnect();
+  });
+
+  position = computed(() => {
+    const annotation = this.annotation();
+    const point = this.#projection.positions().get(annotation._id.toString());
+    if (!point) return { top: 0, left: 0 };
+    const { width, height } = this.#projection.viewportSize();
+    const { width: elWidth, height: elHeight } = this.#containerSize();
+    return {
+      top: point.top < 0 ? 0 : point.top + elHeight > height ? height - elHeight : point.top,
+      left: point.left < 0 ? 0 : point.left + elWidth > width ? width - elWidth : point.left,
+    };
+  });
+
+  _projectionRegistrationRef = effect(() => {
+    const annotation = this.annotation();
+    this.#projection.register(annotation._id.toString(), `${annotation._id}_marker`);
+  });
+
+  ngOnInit() {
+    if (!this.annotation) {
+      console.error('AnnotationComponent without annotation', this);
+      throw new Error('AnnotationComponent without annotation');
+    }
+  }
+
+  ngOnDestroy() {
+    this.#projection.unregister(this.annotation()._id.toString());
   }
 
   async toggleFullscreen(mode: 'edit' | 'preview') {
@@ -201,13 +226,4 @@ export class AnnotationComponent implements OnInit {
     });
     return this.toggleFullscreen('edit');
   });
-
-  ngOnInit() {
-    setInterval(() => {
-      const annotation = this.annotation();
-      if (!annotation) return;
-      console.log('[AnnotationComponent] setPosition', annotation._id);
-      this.#setPosition(annotation);
-    }, 15);
-  }
 }

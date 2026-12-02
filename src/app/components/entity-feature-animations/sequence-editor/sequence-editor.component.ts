@@ -1,7 +1,6 @@
 import { Component, computed, effect, inject, Pipe, PipeTransform, signal } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslatePipe } from 'src/app/pipes/translate.pipe';
+import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 import { PlaybackControllerService } from 'src/app/services/playback/playback-controller.service';
@@ -28,7 +27,7 @@ class FramesToWidthPipe implements PipeTransform {
 @Component({
   selector: 'app-sequence-editor',
   imports: [
-    TranslatePipe,
+    FluentPipe,
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
@@ -42,6 +41,7 @@ class FramesToWidthPipe implements PipeTransform {
     TooltipDirective,
   ],
   templateUrl: './sequence-editor.component.html',
+
   styleUrl: './sequence-editor.component.scss',
 })
 export class SequenceEditorComponent {
@@ -118,7 +118,7 @@ export class SequenceEditorComponent {
     input.type = 'file';
     input.accept = 'application/json,.json';
     input.onchange = () => {
-      const file = input.files?.[0];
+      const file = [...(input.files ?? [])].at(0);
       if (!file) return;
       void file.text().then(text => {
         try {

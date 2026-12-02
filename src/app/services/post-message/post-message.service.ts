@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Service } from '@angular/core';
 import { fromEvent } from 'rxjs';
 
 type Message<T> = { type: string; data: T };
@@ -13,7 +13,7 @@ const isMessage = (message: unknown): message is Message<unknown> => {
   );
 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class PostMessageService {
   constructor() {
     fromEvent(window, 'message').subscribe(event => {

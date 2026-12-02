@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Service, computed, effect, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { AbstractMesh, Quaternion } from '@babylonjs/core';
+import { AbstractMesh } from '@babylonjs/core';
 import { firstValueFrom } from 'rxjs';
 import {
   IAnnotation,
@@ -31,7 +31,7 @@ import { BackendService } from '../backend/backend.service';
 import { MessageService } from '../message/message.service';
 import { OverlayService } from '../overlay/overlay.service';
 import { UserdataService } from '../userdata/userdata.service';
-import { ActivatedRoute, ActivatedRouteSnapshot, ParamMap, Params, Router } from '@angular/router';
+import { Params } from '@angular/router';
 
 export type QualitySetting = 'low' | 'medium' | 'high' | 'raw';
 const isQualitySetting = (setting: any): setting is QualitySetting => {
@@ -77,9 +77,7 @@ const areSettingsSet = (entity: IEntity) => {
   return !props.some(prop => !settings || settings[prop] === undefined || settings[prop] === '');
 };
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class ProcessingService {
   private backend: BackendService = inject(BackendService);
   private message: MessageService = inject(MessageService);
@@ -487,7 +485,7 @@ export class ProcessingService {
         return this.loadFallbackEntity();
       })
       .then(() => {
-        if (!!entries.minimal) {
+        if (entries.minimal) {
           this.showAnnotationEditor.set(false);
           this.showSettingsEditor.set(false);
           this.showSidenav.set(false);
@@ -569,7 +567,9 @@ export class ProcessingService {
     specifiedEntity?: string,
   ) {
     const specified = specifiedEntity && compilation.entities[specifiedEntity.toString()];
-    const entityToLoad = isEntity(specified) ? specified : Object.values(compilation.entities)[0];
+    const entityToLoad = isEntity(specified)
+      ? specified
+      : Object.values(compilation.entities).at(0);
     if (isEntity(entityToLoad)) return this.fetchEntityData(entityToLoad._id);
   }
 
@@ -656,22 +656,12 @@ export class ProcessingService {
     // cases: entity, image, audio, video, text
     const quality = this.quality();
     const path: string = newEntity.externalFile ?? newEntity.processed[quality];
-    const isAudio = mediaType === 'audio';
     const url = path.includes('http') || path.includes('https') ? path : `${baseURL}${path}`;
     const isDefault = newEntity._id === 'default';
 
     this.loadingScreen.show();
     return this.babylon
-      .loadEntity(
-        true,
-        isAudio ? 'assets/models/kompakkt.babylon' : url,
-        isAudio ? 'model' : mediaType,
-        isDefault,
-      )
-      .then(meshes => {
-        if (isAudio) return this.babylon.loadEntity(false, url, mediaType);
-        return meshes;
-      })
+      .loadEntity(true, url, mediaType, isDefault)
       .then(meshes => {
         this.updateActiveEntity(newEntity, meshes);
         return meshes;

@@ -1,54 +1,41 @@
-import {
-  Component,
-  ElementRef,
-  HostListener,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { ButtonComponent, ButtonRowComponent, SliderComponent } from '@kompakkt/komponents';
 import { AnnotationService } from 'src/app/services/annotation/annotation.service';
 import { BabylonService } from 'src/app/services/babylon/babylon.service';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-camera-settings',
   templateUrl: './camera-settings.component.html',
   styleUrls: ['./camera-settings.component.scss'],
-  imports: [
-    FormsModule,
-    ReactiveFormsModule,
-    MatIconModule,
-    TranslatePipe,
-    SliderComponent,
-    ButtonComponent,
-    ButtonRowComponent,
-  ],
+  imports: [MatIconModule, FluentPipe, SliderComponent, ButtonComponent, ButtonRowComponent],
+
   host: {
     '[class.is-resizing]': 'isResizing()',
+    '(document:click)': 'onClickOutside($event)',
   },
 })
 export class CameraSettingsComponent {
-  public babylon = inject(BabylonService);
-  public annotationService = inject(AnnotationService);
+  babylon = inject(BabylonService);
+  annotationService = inject(AnnotationService);
   #elementRef = inject(ElementRef);
   #overlay = inject(OverlayService);
 
-  public isResizing = computed(() => this.#overlay.panelResizing());
+  isResizing = computed(() => this.#overlay.panelResizing());
 
-  public cameraSpeed = signal(1.0);
+  cameraSpeed = signal(1.0);
 
-  public opened = signal(false);
-  public showNotification = signal<string | undefined>(undefined);
+  opened = signal(false);
+  showNotification = signal<string | undefined>(undefined);
+
+  #notificationTimeout: number | undefined;
 
   constructor() {
     effect(() => {
       const cameraSpeed = this.cameraSpeed();
-      this.babylon.cameraManager.cameraSpeed = cameraSpeed;
+      this.babylon.cameraManager.cameraSpeed.set(cameraSpeed);
     });
 
     let isInitial = true;
@@ -58,21 +45,28 @@ export class CameraSettingsComponent {
         isInitial = false;
         return;
       }
-      const typeString = cameraType === 'ArcRotateCamera' ? 'Orbit' : 'Free';
-      this.showNotification.set(`Switched to ${typeString} camera`);
+      this.showNotification.set(
+        cameraType === 'ArcRotateCamera'
+          ? 'k_camera-settings-notification-orbit-camera'
+          : 'k_camera-settings-notification-free-camera',
+      );
     });
 
-    let notificationTimeout: number | undefined;
     effect(() => {
       const showNotification = this.showNotification();
       if (showNotification !== undefined) {
-        if (notificationTimeout !== undefined) {
-          clearTimeout(notificationTimeout);
+        if (this.#notificationTimeout !== undefined) {
+          clearTimeout(this.#notificationTimeout);
         }
-        notificationTimeout = setTimeout(() => {
+        this.#notificationTimeout = setTimeout(() => {
+          this.#notificationTimeout = undefined;
           this.showNotification.set(undefined);
         }, 2_500) as unknown as number;
       }
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      if (this.#notificationTimeout !== undefined) clearTimeout(this.#notificationTimeout);
     });
 
     // Switch to ArcRotateCamera when annotation mode is enabled
@@ -86,17 +80,15 @@ export class CameraSettingsComponent {
 
   cameraType = this.babylon.cameraManager.cameraType;
 
-  public toggle() {
+  toggle() {
     this.opened.update(state => !state);
   }
 
-  public resetCamera() {
+  resetCamera() {
     this.babylon.cameraManager.resetCamera();
-    this.showNotification.set('Camera has been reset');
+    this.showNotification.set('k_camera-settings-notification-camera-reset');
   }
 
-  //Alternate way to close camera-settings
-  @HostListener('document:click', ['$event'])
   onClickOutside(event: MouseEvent) {
     if (!this.opened()) return;
 
