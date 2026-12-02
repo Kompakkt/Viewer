@@ -7,6 +7,7 @@
     "start:docker": "ng serve --host=0.0.0.0 --disable-host-check",
     "local": "ng serve --host=0.0.0.0",
     "build": "ng build",
+    "build:check": "ng build --output-path dist/viewer-test",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "bun fmt",
@@ -54,11 +55,11 @@
     "@babylonjs/materials": "9.32.1",
     "@babylonjs/serializers": "9.32.1",
     "@fluent/bundle": "^0.19.1",
-    "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#1ff4f862a5464d8cd236755a900f3722202552a9",
+    "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
     "@kompakkt/fragments": "git+https://github.com/Kompakkt/engine_fragment#a58a35a1cc530c4d0589df197e99da82eae6d1fa",
     "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
-    "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#447fce604c076da32a8e24f909bab3aea2f81e68",
-    "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#9728b208cecb7b7193448324025a94b9c35ac1f2",
+    "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#d7cac8a3bb8305e65939cd53291b1b330718ffd9",
+    "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#57bdd605e8426173afedc8ffbac6adb1186bfc64",
     "bson-objectid": "^2.0.4",
     "copc": "^0.0.8",
     "fast-deep-equal": "^3.1.3",
@@ -97,8 +98,8 @@
     },
     "@kompakkt/plugins": {
       "@angular/core": "22.2.3",
-      "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#1ff4f862a5464d8cd236755a900f3722202552a9",
-      "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#7d4ad1ec8fa03e09ead55bbf667afea5db97f9f7"
+      "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
+      "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b"
     }
   },
   "trustedDependencies": [
