@@ -117,6 +117,8 @@ export interface IIIFSceneModel {
   /** labels of the Manifest and the Scene as in the manifest (all languages) */
   labelMap?: LanguageMap;
   sceneLabelMap?: LanguageMap;
+  /** summary, metadata, requiredStatement, rights, … of the Manifest as they are (for the export) */
+  descriptive?: Record<string, unknown>;
   sceneId: string;
   backgroundColor?: RGB;
   models: IIIFModelItem[];

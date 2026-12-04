@@ -47,6 +47,8 @@ import {
 
 /** What the IIIF export needs from an imported IIIF scene. */
 export interface IIIFSceneExport {
+  /** summary, metadata, rights, … of the imported Manifest, as they are */
+  descriptive?: Record<string, unknown>;
   models: IIIFLoadedModel[];
   canvases: IIIFCanvasItem[];
   /** Imported comments (with their TextualBodies in all languages) */
@@ -557,6 +559,7 @@ export class ProcessingService {
 
       this.iiifScene = {
         entity,
+        descriptive: model.descriptive,
         models: result.models,
         canvases: model.canvases,
         comments: model.comments,

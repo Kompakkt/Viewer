@@ -7,6 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { exportManifest, type ManifestExportInput } from '../exporter';
+import { digitalEntityToDescriptive } from '../metadata';
 import { makeAnnotation, makeInput, makeSettings } from './export-input';
 
 const outDir = process.argv[2] ?? 'tmp/iiif-exports';
@@ -15,6 +16,22 @@ mkdirSync(outDir, { recursive: true });
 const samples: Record<string, ManifestExportInput> = {
   // A Kompakkt object: one model, comments with cameras (scope + activating), all light types.
   'kompakkt-object': makeInput({
+    // Descriptive metadata from a Kompakkt digital entity.
+    descriptive: digitalEntityToDescriptive({
+      _id: 'de1',
+      title: 'Pawn',
+      description: 'A chess pawn, scanned for testing.',
+      type: 'model',
+      objecttype: 'Game piece',
+      licence: 'BY-SA',
+      licenceAttribution: 'Kompakkt, CC BY-SA 4.0',
+      discipline: ['Testing'],
+      tags: [{ _id: 't1', value: 'chess' }],
+      persons: [{ _id: 'p1', prename: 'Ada', name: 'Lovelace', roles: { de1: ['CREATOR'] } }],
+      institutions: [],
+      externalId: [],
+      externalLink: [{ description: 'Kompakkt', value: 'https://kompakkt.de' }],
+    } as any),
     settings: makeSettings({
       lights: [
         {

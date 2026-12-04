@@ -9,6 +9,7 @@ import {
 } from './coordinates';
 import { NO_LANGUAGE } from './language';
 import type { RGB } from './color';
+import type { DescriptiveProperties } from './metadata';
 import type { CameraProjection, IIIFTextBody, IIIFTransform, LightKind } from './model';
 import {
   kompakktLightDirection,
@@ -135,6 +136,11 @@ export interface ManifestExportInput {
   /** Lights of an imported scene, exported before `settings.lights` (lights added in Kompakkt) */
   lights?: ExportLight[];
   annotations: IAnnotation[];
+  /**
+   * Descriptive properties of the Manifest: summary, metadata, requiredStatement, rights, … (from
+   * Kompakkt's metadata, or as in an imported manifest).
+   */
+  descriptive?: DescriptiveProperties;
   /**
    * Labels of an imported manifest in all languages; replace `{ none: [entityName] }`.
    */
@@ -741,6 +747,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       'id': manifestId,
       'type': 'Manifest',
       'label': manifestLabel,
+      ...input.descriptive,
       'items': [scene, ...canvasItems],
     },
     warnings,

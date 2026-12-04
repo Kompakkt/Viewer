@@ -97,6 +97,13 @@ annotations editor).
   import, the `lookAt` of cameras and lights may reference a
   model or a comment annotation as well as a point; a comment camera without `lookAt` looks along its
   RotateTransforms (orbiting the point of its view ray nearest the comment), or at the comment without rotation.
+- **Descriptive metadata:** the export writes the Manifest's `summary` (description), `metadata` (title, persons and
+  institutions with their roles, type, discipline, tags, dimensions, creation, external identifiers and links,
+  references, licence), `requiredStatement` (licence attribution) and `rights` (the licence as a Creative Commons
+  or RightsStatements.org URI) from the entity's digital entity, fetched from the server if needed. Kompakkt
+  stores no language for these texts, so values use `none`. Imported scenes keep the descriptive properties of
+  their manifest (`summary`, `metadata`, `requiredStatement`, `rights`, `provider`, `homepage`, `seeAlso`,
+  `thumbnail`) as they are.
 - **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
   not the raw entity settings.
 - **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest),

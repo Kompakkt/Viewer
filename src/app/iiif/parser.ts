@@ -1,6 +1,7 @@
 import { hexToRgb } from './color';
 import { canvasCorners } from './canvas-placement';
 import { labelInLanguage, pickByLanguage, toLanguageMap } from './language';
+import { pickDescriptive } from './metadata';
 import { wktAnchorPoint } from './wkt';
 import type { Vec3 } from './coordinates';
 import type {
@@ -397,6 +398,9 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
       'IIIF Manifest',
     ...(toLanguageMap(manifest['label']) ? { labelMap: toLanguageMap(manifest['label']) } : {}),
     ...(toLanguageMap(scene['label']) ? { sceneLabelMap: toLanguageMap(scene['label']) } : {}),
+    ...(Object.keys(pickDescriptive(manifest)).length
+      ? { descriptive: pickDescriptive(manifest) }
+      : {}),
     sceneId: String(scene['id'] ?? ''),
     backgroundColor:
       typeof scene['backgroundColor'] === 'string' ? hexToRgb(scene['backgroundColor']) : undefined,

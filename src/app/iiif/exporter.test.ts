@@ -1020,3 +1020,22 @@ describe('exportManifest – comment keys', () => {
     ]);
   });
 });
+
+describe('exportManifest – descriptive properties', () => {
+  test('writes the descriptive properties onto the Manifest', () => {
+    const descriptive = {
+      summary: { none: ['A summary'] },
+      metadata: [{ label: { en: ['Title'] }, value: { none: ['Pawn'] } }],
+      requiredStatement: { label: { en: ['Attribution'] }, value: { none: ['Kompakkt'] } },
+      rights: 'http://creativecommons.org/licenses/by/4.0/',
+    };
+    const { manifest } = exportManifest(makeInput({ descriptive }));
+    expect(manifest.summary).toEqual(descriptive.summary);
+    expect(manifest.metadata).toEqual(descriptive.metadata);
+    expect(manifest.requiredStatement).toEqual(descriptive.requiredStatement);
+    expect(manifest.rights).toBe(descriptive.rights);
+    expect(Object.keys(manifest).indexOf('items')).toBeGreaterThan(
+      Object.keys(manifest).indexOf('rights'),
+    );
+  });
+});

@@ -6,6 +6,9 @@ import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { AnnotationService } from '../../../services/annotation/annotation.service';
 import { exportManifest, type ManifestExportInput as ExportInput } from '../../../iiif/exporter';
 import { getEffectiveModelTransform } from '../../../iiif/loaded-model-placement';
+import { digitalEntityToDescriptive, type DescriptiveProperties } from '../../../iiif/metadata';
+import { isDigitalEntity, type IEntity } from '@kompakkt/common';
+import { BackendService } from '../../../services/backend/backend.service';
 import { MessageService } from '../../../services/message/message.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
 import { UserdataService } from '../../../services/userdata/userdata.service';
@@ -35,6 +38,30 @@ export class AnnotationsEditorComponent {
   processing = inject(ProcessingService);
   userdata = inject(UserdataService);
   message = inject(MessageService);
+  backend = inject(BackendService);
+
+  /**
+   * Descriptive properties for the IIIF export: those of an imported manifest as they are,
+   * otherwise from the entity's digital entity (fetched if the entity only references it).
+   */
+  private async descriptiveProperties(entity: IEntity): Promise<DescriptiveProperties> {
+    const iiifScene = this.processing.getIIIFScene(entity);
+    if (iiifScene) return (iiifScene.descriptive ?? {}) as DescriptiveProperties;
+    // Standalone, default and fallback entities have no digital entity on the server.
+    if (
+      this.processing.isStandalone() ||
+      this.processing.isDefaultEntity() ||
+      this.processing.isFallbackEntity()
+    ) {
+      return {};
+    }
+    const related = entity.relatedDigitalEntity;
+    if (isDigitalEntity(related)) return digitalEntityToDescriptive(related);
+    const id = (related as { _id?: unknown } | undefined)?._id;
+    if (id === undefined || id === null) return {};
+    const fetched = await this.backend.getDigitalEntity(String(id)).catch(() => undefined);
+    return digitalEntityToDescriptive(fetched);
+  }
 
   // external
   isDefaultAnnotationMode = computed(() => {
@@ -160,9 +187,11 @@ export class AnnotationsEditorComponent {
     const viewerBase = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}`;
     const entityId = encodeURIComponent(String(entity._id));
 
+    const descriptive = await this.descriptiveProperties(entity);
     const { manifest, warnings: exportWarnings } = exportManifest({
       entityId: String(entity._id),
       entityName: entity.name,
+      descriptive,
       ...modelInput,
       settings: settings.localSettings,
       annotations,

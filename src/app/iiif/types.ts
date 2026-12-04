@@ -105,6 +105,11 @@ export interface Manifest {
   'id': string;
   'type': 'Manifest';
   'label': LanguageMap;
+  'summary'?: LanguageMap;
+  'metadata'?: Array<{ label: LanguageMap; value: LanguageMap }>;
+  'requiredStatement'?: { label: LanguageMap; value: LanguageMap };
+  'rights'?: string;
   'items': Array<Scene | Resource>;
   'annotations'?: AnnotationPage[];
+  [key: string]: unknown;
 }

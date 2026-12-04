@@ -540,3 +540,25 @@ describe('round trip: activating show/hide steps', () => {
     expect(reimported.warnings).toEqual([]);
   });
 });
+
+describe('round trip: descriptive properties of an imported manifest', () => {
+  test('summary, metadata, requiredStatement, rights and provider survive', () => {
+    const descriptive = {
+      summary: { en: ['A whale'] },
+      metadata: [{ label: { en: ['Species'] }, value: { en: ['Minke whale'] } }],
+      requiredStatement: { label: { en: ['Attribution'] }, value: { en: ['Example'] } },
+      rights: 'http://creativecommons.org/licenses/by/4.0/',
+      provider: [{ id: 'https://example.org/agent', type: 'Agent', label: { en: ['Example'] } }],
+    };
+    const original = parseManifest({
+      id: 'https://example.org/m',
+      type: 'Manifest',
+      label: { en: ['Whale'] },
+      ...descriptive,
+      items: [{ id: 'https://example.org/scene', type: 'Scene', items: [] }],
+    });
+    expect(original.descriptive).toEqual(descriptive);
+    const exported = exportManifest(makeInput({ descriptive: original.descriptive })).manifest;
+    expect(parseManifest(JSON.parse(JSON.stringify(exported))).descriptive).toEqual(descriptive);
+  });
+});
