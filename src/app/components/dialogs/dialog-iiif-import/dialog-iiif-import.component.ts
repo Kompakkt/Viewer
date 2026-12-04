@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
-import { ProcessingService } from '../../../services/processing/processing.service';
+import { IIIFImportService } from '../../../iiif/import.service';
 import { MessageService } from '../../../services/message/message.service';
 import { CommonModule } from '@angular/common';
 
@@ -15,7 +15,7 @@ import { CommonModule } from '@angular/common';
 export class DialogIiifImportComponent {
   // Optional so the component also works when embedded outside a MatDialog
   private dialogRef = inject(MatDialogRef, { optional: true });
-  private processing = inject(ProcessingService);
+  private iiifImport = inject(IIIFImportService);
   private message = inject(MessageService);
 
   manifestUrl = '';
@@ -267,7 +267,7 @@ export class DialogIiifImportComponent {
 
   async importExampleManifest(url: string) {
     try {
-      await this.processing.importIIIF3DManifest(url);
+      await this.iiifImport.importFromUrl(url);
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
@@ -294,7 +294,7 @@ export class DialogIiifImportComponent {
     if (!manifestUrl || this.isImportingUrl) return;
     this.isImportingUrl = true;
     try {
-      await this.processing.importIIIF3DManifest(manifestUrl);
+      await this.iiifImport.importFromUrl(manifestUrl);
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
@@ -321,7 +321,7 @@ export class DialogIiifImportComponent {
         this.message.error(`"${file.name}" is not a valid JSON file.`);
         return;
       }
-      await this.processing.importIIIF3DManifestJson(parsed as object);
+      await this.iiifImport.importJson(parsed as object);
       this.manifestFile = undefined;
       fileInput.value = '';
       this.closeDialogIfPresent();
@@ -337,7 +337,7 @@ export class DialogIiifImportComponent {
     if (!this.manifestJsonText.trim()) return;
     try {
       const parsed = JSON.parse(this.manifestJsonText);
-      await this.processing.importIIIF3DManifestJson(parsed);
+      await this.iiifImport.importJson(parsed);
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);

@@ -29,6 +29,7 @@ import { BabylonService } from '../babylon/babylon.service';
 import { BackendService } from '../backend/backend.service';
 import { MessageService } from '../message/message.service';
 import { ProcessingService } from '../processing/processing.service';
+import { IIIFImportService } from '../../iiif/import.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { createMarker, createMarkerName } from './visual3DElements';
 import { ReorderMovement } from 'src/app/components/entity-feature-annotations/annotation/annotation.component';
@@ -62,6 +63,7 @@ export class AnnotationService {
   private backend = inject(BackendService);
   private message = inject(MessageService);
   private processing = inject(ProcessingService);
+  private iiifImport = inject(IIIFImportService);
   private dialog = inject(MatDialog);
   private userdata = inject(UserdataService);
   private overlay = inject(OverlayService);
@@ -150,7 +152,7 @@ export class AnnotationService {
         this.#skipActivationFor = undefined;
         return;
       }
-      untracked(() => this.processing.activateIIIFComment(id));
+      untracked(() => this.iiifImport.activateComment(id));
     });
 
     effect(() => {

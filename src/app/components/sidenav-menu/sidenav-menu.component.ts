@@ -4,6 +4,7 @@ import { ButtonComponent, TooltipDirective } from '@kompakkt/komponents';
 import { FluentPipe } from '../../pipes/fluent.pipe';
 import { OverlayService } from '../../services/overlay/overlay.service';
 import { ProcessingService } from '../../services/processing/processing.service';
+import { EntityDescriptionService } from '../../services/entity-description/entity-description.service';
 import { AnnotationService } from 'src/app/services/annotation/annotation.service';
 
 @Component({
@@ -21,6 +22,7 @@ export class SidenavMenuComponent {
   #annotation = inject(AnnotationService);
   overlay = inject(OverlayService);
   processing = inject(ProcessingService);
+  entityDescription = inject(EntityDescriptionService);
 
   mode = computed(() => this.overlay.sidenav()?.mode);
   isOpen = computed(() => this.overlay.sidenav()?.open && this.mode() !== '');

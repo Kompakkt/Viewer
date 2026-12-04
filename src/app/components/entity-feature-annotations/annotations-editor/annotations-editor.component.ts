@@ -8,6 +8,8 @@ import { exportManifest, type ManifestExportInput as ExportInput } from '../../.
 import { getEffectiveModelTransform } from '../../../iiif/loaded-model-placement';
 import { MessageService } from '../../../services/message/message.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
+import { IIIFImportService } from '../../../iiif/import.service';
+import { EntityDescriptionService } from '../../../services/entity-description/entity-description.service';
 import { UserdataService } from '../../../services/userdata/userdata.service';
 import { AnnotationComponentForEditorComponent } from '../annotation/annotation-for-editor.component';
 import { AnnotationComponent } from '../annotation/annotation.component';
@@ -33,6 +35,8 @@ export class AnnotationsEditorComponent {
 
   annotationService = inject(AnnotationService);
   processing = inject(ProcessingService);
+  iiifImport = inject(IIIFImportService);
+  entityDescription = inject(EntityDescriptionService);
   userdata = inject(UserdataService);
   message = inject(MessageService);
 
@@ -100,7 +104,7 @@ export class AnnotationsEditorComponent {
       | 'commentActivations'
     >;
 
-    const iiifScene = this.processing.getIIIFScene(entity);
+    const iiifScene = this.iiifImport.getScene(entity);
     if (iiifScene && (iiifScene.models.length || iiifScene.canvases.length)) {
       // Imported IIIF scene: export every model where it is displayed, the Canvases as placed
       // in the manifest and the manifest's default camera (none: the importer places it).
@@ -160,7 +164,7 @@ export class AnnotationsEditorComponent {
     const viewerBase = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}`;
     const entityId = encodeURIComponent(String(entity._id));
 
-    const descriptive = await this.processing.descriptiveProperties(entity);
+    const descriptive = await this.entityDescription.descriptiveProperties(entity);
     const { manifest, warnings: exportWarnings } = exportManifest({
       entityId: String(entity._id),
       entityName: entity.name,

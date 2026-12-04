@@ -12,6 +12,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { AnnotationService } from '../../services/annotation/annotation.service';
 import { BabylonService } from '../../services/babylon/babylon.service';
 import { ProcessingService } from '../../services/processing/processing.service';
+import { IIIFImportService } from '../../iiif/import.service';
 import { OverlayService } from '../../services/overlay/overlay.service';
 import { AnnotationMarkerComponent } from '../entity-feature-annotations/annotation/annotation-marker.component';
 import { AnnotationComponent } from '../entity-feature-annotations/annotation/annotation.component';
@@ -83,6 +84,7 @@ export class SceneComponent implements AfterViewInit {
   });
 
   processing = inject(ProcessingService);
+  iiifImport = inject(IIIFImportService);
   annotations = inject(AnnotationService);
 
   #overlay = inject(OverlayService);
@@ -148,7 +150,7 @@ export class SceneComponent implements AfterViewInit {
   }
 
   selectIIIFCamera(event: Event) {
-    this.processing.selectIIIFCameraChoice((event.target as HTMLSelectElement).value);
+    this.iiifImport.selectCameraChoice((event.target as HTMLSelectElement).value);
   }
 
   private hasInitialManifestParam() {

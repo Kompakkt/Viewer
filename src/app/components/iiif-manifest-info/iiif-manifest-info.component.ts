@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
+import { EntityDescriptionService } from 'src/app/services/entity-description/entity-description.service';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
 
 /**
@@ -15,7 +16,8 @@ import { ProcessingService } from 'src/app/services/processing/processing.servic
 })
 export class IiifManifestInfoComponent {
   #processing = inject(ProcessingService);
+  #entityDescription = inject(EntityDescriptionService);
 
-  display = computed(() => this.#processing.entityDescription());
+  display = computed(() => this.#entityDescription.description());
   title = computed(() => this.#processing.entity()?.name ?? '');
 }

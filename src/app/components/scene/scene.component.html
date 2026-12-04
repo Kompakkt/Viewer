@@ -20,16 +20,13 @@
     </aside>
   }
 
-  @if (processing.iiifCameraChoices(); as cameraChoices) {
+  @if (iiifImport.cameraChoices(); as cameraChoices) {
     @if (cameraChoices.length > 1) {
       <label class="iiif-camera-choice">
         <span>Camera</span>
         <select (change)="selectIIIFCamera($event)">
           @for (choice of cameraChoices; track choice.id) {
-            <option
-              [value]="choice.id"
-              [selected]="choice.id === processing.activeIIIFCameraChoice()"
-            >
+            <option [value]="choice.id" [selected]="choice.id === iiifImport.activeCameraChoice()">
               {{ choice.label }}
             </option>
           }
