@@ -286,90 +286,90 @@ const TRANSFORM_TYPES = {
   translate: 'TranslateTransform',
 } as const;
 
-export const exportManifest = (input: ManifestExportInput): ManifestExportResult => {
-  const warnings: string[] = [];
-  const { settings, baseId, manifestId } = input;
-  const sceneId = `${baseId}/scene/1`;
-  const sceneRef: Reference = { id: sceneId, type: 'Scene' };
-  const label = { [NO_LANGUAGE]: [input.entityName] };
-  const manifestLabel = input.labels?.manifest ?? label;
-  const sceneLabel = input.labels?.scene ?? input.labels?.manifest ?? label;
+const iiifTransforms = (transforms: IIIFTransform[] = []): Transform[] =>
+  transforms.map(({ kind, value }) => ({ type: TRANSFORM_TYPES[kind], ...value }));
 
-  for (const id of [manifestId, baseId]) {
-    if (!isHttpUrl(id)) warnings.push(`IDs must be HTTP(S) URIs: ${id}`);
+/** What all parts of one export share: ids, the Scene reference, warnings and id mappings. */
+interface ExportContext {
+  input: ManifestExportInput;
+  settings: IEntitySettings;
+  baseId: string;
+  sceneId: string;
+  sceneRef: Reference;
+  warnings: string[];
+  /** Imported painting annotation id → id of the exported painting annotation (for activations) */
+  exportedIds: Map<string, string>;
+}
+
+/** Target at a point of the Scene. */
+const placedAt = (ctx: ExportContext, p: Vec3) => ({
+  type: 'SpecificResource' as const,
+  source: ctx.sceneRef,
+  selector: [pointSelector(p)],
+});
+
+/** Returns undefined (and the caller warns) if the camera vectors are incomplete. */
+const cameraAnnotation = (
+  ctx: ExportContext,
+  id: string,
+  bodyId: string,
+  arcPosition: unknown,
+  rawTarget: unknown,
+  extra: Partial<Annotation> = {},
+): Annotation | undefined => {
+  const points = cameraPoints(arcPosition, rawTarget);
+  if (!points) return undefined;
+  return {
+    id,
+    type: 'Annotation',
+    motivation: ['painting'],
+    body: { id: bodyId, type: 'PerspectiveCamera', lookAt: pointSelector(points.target) },
+    target: placedAt(ctx, points.position),
+    ...extra,
+  };
+};
+
+/** Settings transforms, for a single model whose effective placement is unknown. */
+const settingsTransforms = (ctx: ExportContext): Transform[] => {
+  const { settings } = ctx;
+  ctx.warnings.push(
+    "Effective model placement unavailable: exporting settings transforms, which ignore Kompakkt's auto-placement",
+  );
+  const transforms: Transform[] = [];
+  const scale = settings.scale;
+  if (scale && (scale.x !== 1 || scale.y !== 1 || scale.z !== 1)) {
+    transforms.push({ type: 'ScaleTransform', x: scale.x, y: scale.y, z: scale.z });
   }
+  const rotation = toVec3(settings.rotation);
+  if (rotation.x || rotation.y || rotation.z) {
+    transforms.push({ type: 'RotateTransform', ...rotationToIIIF(rotation) });
+  }
+  const translate = toVec3(settings.translate);
+  if (translate.x || translate.y || translate.z) {
+    transforms.push({ type: 'TranslateTransform', ...pointToIIIF(translate) });
+  }
+  return transforms;
+};
 
-  const placedAt = (p: Vec3) => ({
-    type: 'SpecificResource' as const,
-    source: sceneRef,
-    selector: [pointSelector(p)],
-  });
-
-  /** Returns undefined (and the caller warns) if the camera vectors are incomplete. */
-  const cameraAnnotation = (
-    id: string,
-    bodyId: string,
-    arcPosition: unknown,
-    rawTarget: unknown,
-    extra: Partial<Annotation> = {},
-  ): Annotation | undefined => {
-    const points = cameraPoints(arcPosition, rawTarget);
-    if (!points) return undefined;
-    return {
-      id,
-      type: 'Annotation',
-      motivation: ['painting'],
-      body: { id: bodyId, type: 'PerspectiveCamera', lookAt: pointSelector(points.target) },
-      target: placedAt(points.position),
-      ...extra,
-    };
-  };
-
-  // Models
-  const toIIIFTransforms = (transform: IIIFModelTransform): Transform[] =>
-    modelTransformToIIIFTransforms(transform).map(({ kind, value }) => ({
-      type: TRANSFORM_TYPES[kind],
-      ...value,
-    }));
-
-  /** Settings transforms, for a single model whose effective placement is unknown. */
-  const settingsTransforms = (): Transform[] => {
-    warnings.push(
-      "Effective model placement unavailable: exporting settings transforms, which ignore Kompakkt's auto-placement",
-    );
-    const transforms: Transform[] = [];
-    const scale = settings.scale;
-    if (scale && (scale.x !== 1 || scale.y !== 1 || scale.z !== 1)) {
-      transforms.push({ type: 'ScaleTransform', x: scale.x, y: scale.y, z: scale.z });
-    }
-    const rotation = toVec3(settings.rotation);
-    if (rotation.x || rotation.y || rotation.z) {
-      transforms.push({ type: 'RotateTransform', ...rotationToIIIF(rotation) });
-    }
-    const translate = toVec3(settings.translate);
-    if (translate.x || translate.y || translate.z) {
-      transforms.push({ type: 'TranslateTransform', ...pointToIIIF(translate) });
-    }
-    return transforms;
-  };
-
+/** Painting annotations of the models (one model, or the models of an imported scene). */
+const exportModels = (ctx: ExportContext): Annotation[] => {
+  const { input, sceneId, warnings } = ctx;
   const multiModel = !!input.models;
   const models: ExportModel[] =
     input.models ??
     (input.modelUrl ? [{ url: input.modelUrl, transform: input.modelTransform }] : []);
   if (!models.length && !input.canvases?.length) warnings.push('No model to export');
 
-  /** Imported painting annotation id → id of the exported painting annotation (for activations) */
-  const exportedIds = new Map<string, string>();
-  const painting: Annotation[] = models.map((model, index) => {
+  return models.map((model, index) => {
     if (!isPublicUrl(model.url)) warnings.push(`Model URL is not publicly reachable: ${model.url}`);
     const format = modelFormatFromUrl(model.url);
     if (!format) warnings.push(`Unknown model format for ${model.url}`);
     const modelResource = { id: model.url, type: 'Model', ...(format ? { format } : {}) };
 
     let transforms: Transform[] = [];
-    if (model.transform) transforms = toIIIFTransforms(model.transform);
-    else if (!multiModel) transforms = settingsTransforms();
+    if (model.transform)
+      transforms = iiifTransforms(modelTransformToIIIFTransforms(model.transform));
+    else if (!multiModel) transforms = settingsTransforms(ctx);
     else
       warnings.push(
         `Effective model placement unavailable for ${model.url}: exported without transforms`,
@@ -387,7 +387,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
 
     const annotationId =
       models.length > 1 ? `${sceneId}/anno/model/${index + 1}` : `${sceneId}/anno/model`;
-    if (model.sourceId) exportedIds.set(model.sourceId, annotationId);
+    if (model.sourceId) ctx.exportedIds.set(model.sourceId, annotationId);
     return {
       id: annotationId,
       type: 'Annotation',
@@ -396,38 +396,37 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       body: transforms.length
         ? { type: 'SpecificResource', source: modelResource, transform: transforms }
         : modelResource,
-      target: position ? placedAt(position) : sceneRef,
+      target: position ? placedAt(ctx, position) : ctx.sceneRef,
     };
   });
+};
 
-  // Canvases
-  const canvasItems: Resource[] = [];
-  (input.canvases ?? []).forEach((item, index) => {
+/** Painting annotations of the Canvases, and the Canvases themselves (for the Manifest's items). */
+const exportCanvases = (ctx: ExportContext) => {
+  const painting: Annotation[] = [];
+  const canvases: Resource[] = [];
+  (ctx.input.canvases ?? []).forEach((item, index) => {
     const canvasId = item.canvas?.['id'];
     if (typeof canvasId !== 'string' || item.canvas?.['type'] !== 'Canvas') {
-      warnings.push(`Canvas ${index + 1}: no Canvas with an id, skipped`);
+      ctx.warnings.push(`Canvas ${index + 1}: no Canvas with an id, skipped`);
       return;
     }
-    if (!canvasItems.some(canvas => canvas.id === canvasId))
-      canvasItems.push(item.canvas as Resource);
+    if (!canvases.some(canvas => canvas.id === canvasId)) canvases.push(item.canvas as Resource);
     const source: Resource = { id: canvasId, type: 'Canvas' };
-    const transforms: Transform[] = (item.transforms ?? []).map(({ kind, value }) => ({
-      type: TRANSFORM_TYPES[kind],
-      ...value,
-    }));
-    let target: Annotation['target'] = sceneRef;
+    const transforms = iiifTransforms(item.transforms);
+    let target: Annotation['target'] = ctx.sceneRef;
     if (item.position) {
-      target = placedAt(item.position);
+      target = placedAt(ctx, item.position);
     } else if (item.polygonZ) {
-      warnings.push(`Canvas ${canvasId}: exported with the PolygonZSelector of an older draft`);
+      ctx.warnings.push(`Canvas ${canvasId}: exported with the PolygonZSelector of an older draft`);
       target = {
         type: 'SpecificResource',
-        source: sceneRef,
+        source: ctx.sceneRef,
         selector: [{ type: 'PolygonZSelector', value: item.polygonZ }],
       };
     }
     painting.push({
-      id: `${sceneId}/anno/canvas/${index + 1}`,
+      id: `${ctx.sceneId}/anno/canvas/${index + 1}`,
       type: 'Annotation',
       motivation: ['painting'],
       body: transforms.length
@@ -436,31 +435,37 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       target,
     });
   });
+  return { painting, canvases };
+};
 
-  // Default camera
+const cameraBody = (item: ExportCamera, id: string) => {
+  const orthographic = item.projection === 'orthographic';
+  return {
+    id,
+    type: orthographic ? 'OrthographicCamera' : 'PerspectiveCamera',
+    ...(item.labelMap
+      ? { label: item.labelMap }
+      : item.label !== undefined
+        ? { label: { [NO_LANGUAGE]: [item.label] } }
+        : {}),
+    lookAt: pointSelector(round6Vec(item.target)),
+    ...(orthographic && item.viewHeight !== undefined
+      ? { viewHeight: round6(item.viewHeight) }
+      : {}),
+    ...(!orthographic && item.fieldOfView !== undefined ? { fieldOfView: item.fieldOfView } : {}),
+    ...(item.near !== undefined ? { near: item.near } : {}),
+    ...(item.far !== undefined ? { far: item.far } : {}),
+  };
+};
+
+/**
+ * The default camera: that of an imported scene (with the other cameras of its Choice), otherwise
+ * Kompakkt's initial camera; none if the imported scene has none.
+ */
+const exportDefaultCamera = (ctx: ExportContext): Annotation | undefined => {
+  const { input, baseId, sceneId, warnings } = ctx;
   if (input.camera) {
     const { camera } = input;
-    const cameraBody = (item: ExportCamera, id: string) => {
-      const orthographic = item.projection === 'orthographic';
-      return {
-        id,
-        type: orthographic ? 'OrthographicCamera' : 'PerspectiveCamera',
-        ...(item.labelMap
-          ? { label: item.labelMap }
-          : item.label !== undefined
-            ? { label: { [NO_LANGUAGE]: [item.label] } }
-            : {}),
-        lookAt: pointSelector(round6Vec(item.target)),
-        ...(orthographic && item.viewHeight !== undefined
-          ? { viewHeight: round6(item.viewHeight) }
-          : {}),
-        ...(!orthographic && item.fieldOfView !== undefined
-          ? { fieldOfView: item.fieldOfView }
-          : {}),
-        ...(item.near !== undefined ? { near: item.near } : {}),
-        ...(item.far !== undefined ? { far: item.far } : {}),
-      };
-    };
     const alternatives = input.cameraAlternatives ?? [];
     const position = round6Vec(camera.position);
     alternatives.forEach((alternative, index) => {
@@ -472,7 +477,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       }
     });
     const defaultBody = cameraBody(camera, `${baseId}/camera/initial`);
-    painting.push({
+    return {
       id: `${sceneId}/anno/camera`,
       type: 'Annotation',
       motivation: ['painting'],
@@ -488,42 +493,49 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
             ],
           }
         : defaultBody,
-      target: placedAt(position),
-    });
-  } else if (input.camera === undefined && settings.cameraPositionInitial) {
-    const camera = cameraAnnotation(
-      `${sceneId}/anno/camera`,
-      `${baseId}/camera/initial`,
-      settings.cameraPositionInitial.position,
-      settings.cameraPositionInitial.target,
-    );
-    if (camera) painting.push(camera);
-    else warnings.push('Initial camera: position or target missing or not finite, skipped');
+      target: placedAt(ctx, position),
+    };
   }
+  const initial = ctx.settings.cameraPositionInitial;
+  if (input.camera !== undefined || !initial) return undefined;
+  const camera = cameraAnnotation(
+    ctx,
+    `${sceneId}/anno/camera`,
+    `${baseId}/camera/initial`,
+    initial.position,
+    initial.target,
+  );
+  if (!camera) warnings.push('Initial camera: position or target missing or not finite, skipped');
+  return camera;
+};
 
-  // Lights
-  const lightIntensity = (value: unknown, index: number): Quantity | undefined => {
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-      warnings.push(`Light ${index + 1}: invalid intensity ignored`);
-      return undefined;
-    }
-    const quantityValue = Math.min(1, Math.max(0, value));
-    if (quantityValue !== value) warnings.push(`Light intensity ${value} clamped to 0..1`);
-    return { type: 'Quantity', quantityValue, unit: 'relative' };
-  };
+const lightIntensity = (
+  ctx: ExportContext,
+  value: unknown,
+  index: number,
+): Quantity | undefined => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    ctx.warnings.push(`Light ${index + 1}: invalid intensity ignored`);
+    return undefined;
+  }
+  const quantityValue = Math.min(1, Math.max(0, value));
+  if (quantityValue !== value) ctx.warnings.push(`Light intensity ${value} clamped to 0..1`);
+  return { type: 'Quantity', quantityValue, unit: 'relative' };
+};
 
-  const IIIF_LIGHT_TYPES: Record<LightKind, string> = {
-    ambient: 'AmbientLight',
-    point: 'PointLight',
-    spot: 'SpotLight',
-    directional: 'DirectionalLight',
-  };
+const IIIF_LIGHT_TYPES: Record<LightKind, string> = {
+  ambient: 'AmbientLight',
+  point: 'PointLight',
+  spot: 'SpotLight',
+  directional: 'DirectionalLight',
+};
 
-  // An imported scene's lights, as in the manifest.
-  input.lights?.forEach((light, index) => {
+/** An imported scene's lights, as in the manifest. */
+const exportImportedLights = (ctx: ExportContext): Annotation[] =>
+  (ctx.input.lights ?? []).map((light, index) => {
     const type = IIIF_LIGHT_TYPES[light.kind];
     const intensity =
-      light.intensity === undefined ? undefined : lightIntensity(light.intensity, index);
+      light.intensity === undefined ? undefined : lightIntensity(ctx, light.intensity, index);
     const resource = {
       type,
       ...(light.label ? { label: light.label } : {}),
@@ -532,13 +544,10 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       ...(light.lookAt ? { lookAt: pointSelector(round6Vec(light.lookAt)) } : {}),
       ...(light.angle !== undefined ? { angle: light.angle } : {}),
     };
-    const transforms: Transform[] = (light.transforms ?? []).map(({ kind, value }) => ({
-      type: TRANSFORM_TYPES[kind],
-      ...value,
-    }));
-    const annotationId = `${sceneId}/anno/light/${index + 1}`;
-    if (light.sourceId) exportedIds.set(light.sourceId, annotationId);
-    painting.push({
+    const transforms = iiifTransforms(light.transforms);
+    const annotationId = `${ctx.sceneId}/anno/light/${index + 1}`;
+    if (light.sourceId) ctx.exportedIds.set(light.sourceId, annotationId);
+    return {
       id: annotationId,
       type: 'Annotation',
       motivation: ['painting'],
@@ -547,20 +556,24 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         ? { type: 'SpecificResource', source: resource, transform: transforms }
         : resource,
       target:
-        type !== 'AmbientLight' && light.position ? placedAt(round6Vec(light.position)) : sceneRef,
-    });
+        type !== 'AmbientLight' && light.position
+          ? placedAt(ctx, round6Vec(light.position))
+          : ctx.sceneRef,
+    };
   });
 
-  // Kompakkt's lights (settings), numbered after the imported ones
-  const importedLightCount = input.lights?.length ?? 0;
-  (settings.lights ?? []).forEach((light, settingsIndex) => {
+/** Kompakkt's lights (settings), numbered after the imported ones. */
+const exportSettingsLights = (ctx: ExportContext): Annotation[] => {
+  const importedLightCount = ctx.input.lights?.length ?? 0;
+  const painting: Annotation[] = [];
+  (ctx.settings.lights ?? []).forEach((light, settingsIndex) => {
     const index = importedLightCount + settingsIndex;
     const type = LIGHT_TYPES[light.type];
     if (!type) {
-      warnings.push(`Light type ${light.type} is not exported`);
+      ctx.warnings.push(`Light type ${light.type} is not exported`);
       return;
     }
-    const intensity = lightIntensity(light.intensity, index);
+    const intensity = lightIntensity(ctx, light.intensity, index);
     const position = round6Vec(pointToIIIF(toVec3(light.position)));
     // Directional and Spot lights shine along their rotation; IIIF expresses that with `lookAt`
     // (a point one unit ahead of the light). Kompakkt's Ambient light is a hemispheric light,
@@ -573,7 +586,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         ? round6((light.angle / 2) * RAD_TO_DEG)
         : undefined;
     painting.push({
-      id: `${sceneId}/anno/light/${index + 1}`,
+      id: `${ctx.sceneId}/anno/light/${index + 1}`,
       type: 'Annotation',
       motivation: ['painting'],
       body: {
@@ -593,24 +606,26 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
           : {}),
         ...(angle !== undefined ? { angle } : {}),
       },
-      target: type === 'AmbientLight' ? sceneRef : placedAt(position),
+      target: type === 'AmbientLight' ? ctx.sceneRef : placedAt(ctx, position),
     });
   });
+  return painting;
+};
 
-  // Comments
-  const rankOf = (a: IAnnotation) =>
-    typeof a.ranking === 'number' && Number.isFinite(a.ranking)
-      ? a.ranking
-      : Number.MAX_SAFE_INTEGER;
+const rankOf = (a: IAnnotation) =>
+  typeof a.ranking === 'number' && Number.isFinite(a.ranking) ? a.ranking : Number.MAX_SAFE_INTEGER;
+
+/** Characters of an id that can stay in a URL path segment as they are */
+const isPlainKey = (value: string) => /^[A-Za-z0-9._~-]+$/.test(value);
+
+/**
+ * Keys of comments in the exported ids. A plain id (e.g. a Kompakkt ObjectId) is kept; an id that
+ * is itself a URL (an imported IIIF comment) becomes the comment's position (1, 2, …), so
+ * exported ids stay short and readable. Duplicates get a suffix.
+ */
+const commentKeys = (warnings: string[]) => {
   const usedKeys = new Set<string>();
-  /** Characters of an id that can stay in a URL path segment as they are */
-  const isPlainKey = (value: string) => /^[A-Za-z0-9._~-]+$/.test(value);
-  /**
-   * Key of a comment in the exported ids. A plain id (e.g. a Kompakkt ObjectId) is kept; an id that
-   * is itself a URL (an imported IIIF comment) becomes the comment's position (1, 2, …), so
-   * exported ids stay short and readable.
-   */
-  const uniqueKey = (raw: unknown, index: number, position: number): string => {
+  return (raw: unknown, index: number, position: number): string => {
     const missing = raw === undefined || raw === null || String(raw) === '';
     const base = missing ? `n${index}` : isPlainKey(String(raw)) ? String(raw) : String(position);
     if (missing) warnings.push(`Annotation at position ${index}: missing id, using ${base}`);
@@ -620,10 +635,19 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     usedKeys.add(key);
     return key;
   };
+};
 
+/**
+ * Commenting annotations in ranking order, the hidden camera of each comment (painting) and the
+ * activating annotations: one per comment camera (form of the IIIF 3D examples: viewers that do
+ * not follow `scope` show the comment's camera when the comment is activated), then the imported
+ * show/hide steps.
+ */
+const exportComments = (ctx: ExportContext) => {
+  const { input, baseId, sceneId, warnings } = ctx;
+  const uniqueKey = commentKeys(warnings);
+  const cameras: Annotation[] = [];
   const comments: Annotation[] = [];
-  // One activating annotation per comment with a camera (form of the IIIF 3D examples): viewers
-  // that do not follow `scope` show the comment's camera when the comment is activated.
   const activations: Annotation[] = [];
   [...input.annotations]
     .map((annotation, index) => ({ annotation, index }))
@@ -638,22 +662,23 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         return;
       }
       const key = uniqueKey(rawId, index, position + 1);
+      const commentId = `${sceneId}/comment/${key}`;
       const content = annotation.body?.content;
       const title = content?.title ?? '';
       const description = content?.description;
       const perspective = content?.relatedPerspective;
       let scope: Reference[] | undefined;
       if (perspective?.position && perspective?.target) {
-        const cameraBodyId = `${baseId}/camera/comment/${key}`;
         const camera = cameraAnnotation(
+          ctx,
           `${sceneId}/comment-camera/${key}`,
-          cameraBodyId,
+          `${baseId}/camera/comment/${key}`,
           perspective.position,
           perspective.target,
           { behavior: ['hidden'] },
         );
         if (camera) {
-          painting.push(camera);
+          cameras.push(camera);
           // As in the IIIF 3D examples (and as Voyager expects): scope references the camera's
           // painting annotation, not the camera resource.
           scope = [{ id: camera.id, type: 'Annotation' }];
@@ -661,7 +686,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
             id: `${sceneId}/activating/${key}`,
             type: 'Annotation',
             motivation: ['activating'],
-            target: { id: `${sceneId}/comment/${key}`, type: 'Annotation' },
+            target: { id: commentId, type: 'Annotation' },
             body: {
               type: 'SpecificResource',
               source: { id: camera.id, type: 'Annotation' },
@@ -683,7 +708,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
           ? []
           : (input.commentActivations?.[String(rawId)] ?? []);
       steps.forEach((step, stepIndex) => {
-        const sourceId = exportedIds.get(step.sourceId);
+        const sourceId = ctx.exportedIds.get(step.sourceId);
         if (!sourceId) {
           warnings.push(
             `Annotation ${label0}: activation of unknown resource ${step.sourceId} skipped`,
@@ -694,7 +719,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
           id: `${sceneId}/activating/${key}/step/${stepIndex + 1}`,
           type: 'Annotation',
           motivation: ['activating'],
-          target: { id: `${sceneId}/comment/${key}`, type: 'Annotation' },
+          target: { id: commentId, type: 'Annotation' },
           body: {
             type: 'SpecificResource',
             source: { id: sourceId, type: 'Annotation' },
@@ -709,7 +734,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         source.title === title &&
         source.description === (description ?? '');
       comments.push({
-        id: `${sceneId}/comment/${key}`,
+        id: commentId,
         type: 'Annotation',
         motivation: ['commenting'],
         body: unchanged
@@ -720,18 +745,53 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
               format: 'text/markdown',
               label: { [NO_LANGUAGE]: [title] },
             },
-        target: placedAt(pointToIIIF(toVec3(referencePoint))),
+        target: placedAt(ctx, pointToIIIF(toVec3(referencePoint))),
         ...(scope ? { scope } : {}),
       });
     });
+  return { cameras, comments, activations };
+};
+
+export const exportManifest = (input: ManifestExportInput): ManifestExportResult => {
+  const { settings, baseId, manifestId } = input;
+  const sceneId = `${baseId}/scene/1`;
+  const ctx: ExportContext = {
+    input,
+    settings,
+    baseId,
+    sceneId,
+    sceneRef: { id: sceneId, type: 'Scene' },
+    warnings: [],
+    exportedIds: new Map(),
+  };
+  for (const id of [manifestId, baseId]) {
+    if (!isHttpUrl(id)) ctx.warnings.push(`IDs must be HTTP(S) URIs: ${id}`);
+  }
+
+  // In this order: models and lights get their ids before activations refer to them.
+  const models = exportModels(ctx);
+  const canvases = exportCanvases(ctx);
+  const camera = exportDefaultCamera(ctx);
+  const importedLights = exportImportedLights(ctx);
+  const settingsLights = exportSettingsLights(ctx);
+  const { cameras, comments, activations } = exportComments(ctx);
+  const painting = [
+    ...models,
+    ...canvases.painting,
+    ...(camera ? [camera] : []),
+    ...importedLights,
+    ...settingsLights,
+    ...cameras,
+  ];
 
   // The 4.0 schema requires an id on every SpecificResource (as in the IIIF 3D examples).
   [...painting, ...comments, ...activations].forEach(withSpecificResourceIds);
 
+  const label = { [NO_LANGUAGE]: [input.entityName] };
   const scene: Scene = {
     id: sceneId,
     type: 'Scene',
-    label: sceneLabel,
+    label: input.labels?.scene ?? input.labels?.manifest ?? label,
     items: [{ id: `${sceneId}/page/1`, type: 'AnnotationPage', items: painting }],
   };
   if (settings.background?.color) scene.backgroundColor = rgbToHex(settings.background.color);
@@ -746,10 +806,10 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       '@context': PRESENTATION_4_CONTEXT,
       'id': manifestId,
       'type': 'Manifest',
-      'label': manifestLabel,
+      'label': input.labels?.manifest ?? label,
       ...input.descriptive,
-      'items': [scene, ...canvasItems],
+      'items': [scene, ...canvases.canvases],
     },
-    warnings,
+    warnings: ctx.warnings,
   };
 };
