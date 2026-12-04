@@ -60,6 +60,7 @@ They are read once, after the router's initial navigation has finished.
 | `standalone`                  | any non-empty value                                            | Standalone mode without a backend: loads a model from `endpoint` and/or `resource`.                                                                                                            |
 | `endpoint`, `resource`        | URL, path or Base64                                            | Standalone model: with both set, the model URL is `<endpoint>/<resource>`; otherwise the one that is set (Base64 is decoded).                                                                  |
 | `settings`, `annotations`     | URL, JSON file name relative to the endpoint, or Base64 JSON   | Standalone mode: entity settings and annotations for the model.                                                                                                                                |
+| `minimal`                     | any non-empty value                                            | Standalone mode: hides the sidenav and the settings and annotation editors.                                                                                                                    |
 
 Examples:
 

@@ -1,10 +1,7 @@
-import { HttpClient } from '@angular/common/http';
 import { Injector, Service, computed, effect, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { AbstractMesh } from '@babylonjs/core';
-import { firstValueFrom } from 'rxjs';
 import {
-  IAnnotation,
   ICompilation,
   IEntity,
   IEntitySettings,
@@ -12,7 +9,6 @@ import {
   isEntity,
 } from '@kompakkt/common';
 import { environment } from 'src/environment';
-import { baseEntity } from '../../../assets/defaults';
 import { defaultEntity, fallbackEntity } from '../../../assets/entities/entities';
 import {
   minimalSettings,
@@ -22,9 +18,6 @@ import {
   settingsFallback,
   settingsKompakktLogo,
 } from '../../../assets/settings/settings';
-// tslint:disable-next-line:max-line-length
-import { decodeBase64, decodeURIUntilStable, isBase64 } from '../../helpers';
-import { IIIFData, convertIIIFAnnotation, isIIIFData } from '../../helpers/iiif-data-helper';
 import { BabylonService } from '../babylon/babylon.service';
 import { LoadingScreenService } from '../babylon/loadingscreen';
 import { BackendService } from '../backend/backend.service';
@@ -32,7 +25,7 @@ import { MessageService } from '../message/message.service';
 import { OverlayService } from '../overlay/overlay.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { Params } from '@angular/router';
-import { IIIFImportService } from '../../iiif/import.service';
+import { StandaloneService } from '../standalone/standalone.service';
 
 export type QualitySetting = 'low' | 'medium' | 'high' | 'raw';
 const isQualitySetting = (setting: any): setting is QualitySetting => {
@@ -89,7 +82,6 @@ export class ProcessingService {
   private loadingScreen: LoadingScreenService = inject(LoadingScreenService);
   private userdata: UserdataService = inject(UserdataService);
   private dialog: MatDialog = inject(MatDialog);
-  private http: HttpClient = inject(HttpClient);
   #injector = inject(Injector);
 
   public entity = signal<IEntity | undefined>(undefined);
@@ -298,7 +290,8 @@ export class ProcessingService {
 
     // check if standalone and exit early to init standalone mode
     const isStandalone = !!params['standalone'] || !!manifestParam;
-    if (isStandalone) return this.loadStandaloneEntity(params);
+    // Injected lazily: StandaloneService itself depends on this service.
+    if (isStandalone) return this.#injector.get(StandaloneService).load(params);
 
     if (params.transparent) this.babylon.isTransparent.set(true);
 
@@ -385,140 +378,6 @@ export class ProcessingService {
     // TODO: error handling: wrong mode for loading
 
     this.bootstrapped.set(true);
-  }
-
-  private async loadStandaloneEntity(entries: IQueryParams) {
-    const { settings, annotations } = entries;
-    const manifestUrl = entries.manifest ?? entries.document;
-
-    if (manifestUrl) {
-      // Injected lazily: IIIFImportService itself depends on this service.
-      return this.#injector.get(IIIFImportService).importFromUrl(manifestUrl);
-    }
-
-    const url = ((): string | undefined => {
-      const { endpoint, resource } = entries;
-      // If only endpoint or resource is set, use as is
-      if (!endpoint && resource) {
-        if (isBase64(resource)) {
-          return decodeBase64(resource);
-        }
-        return resource;
-      }
-      if (endpoint && !resource) {
-        if (isBase64(endpoint)) {
-          return decodeBase64(endpoint);
-        }
-        return endpoint;
-      }
-      // If both are set, concatenate them as url
-      if (endpoint && resource) {
-        const stableEndpoint = decodeURIUntilStable(endpoint);
-        const stableResource = decodeURIUntilStable(resource);
-        return `${stableEndpoint}/${stableResource}`;
-      }
-      return undefined;
-    })();
-
-    if (!url) throw new Error('No endpoint or resource defined');
-    console.log('URL', url);
-
-    // Extract endpoint from url, so we can load settings and annotations
-    // tslint:disable-next-line:newline-per-chained-call
-    const endpoint = url.split('/').reverse().slice(1).reverse().join('/');
-
-    const entity = {
-      ...baseEntity(),
-      _id: 'standalone_entity',
-      name: 'Standalone Entity',
-      relatedDigitalEntity: { _id: 'standalone_entity' },
-      settings: minimalSettings,
-      // Remember the loaded model URL so features like the IIIF export resolve it
-      externalFile: url,
-    };
-
-    const getResource = async <T extends unknown>(
-      resource: string,
-      parseJson = false,
-    ): Promise<T | undefined> => {
-      console.log('Attempting to load resource', resource);
-      if (resource.startsWith('http://') || resource.startsWith('https://')) {
-        console.log('Attempting to load remote resource', resource);
-        const request = this.http.get<T>(resource);
-        const loaded = await firstValueFrom(request);
-        return loaded as T;
-      }
-      if (resource.endsWith('.json')) {
-        const request = this.http.get<T>(`${endpoint}/${resource}`);
-        const loaded = await firstValueFrom(request);
-        return loaded as T;
-      }
-      if (isBase64(resource)) {
-        const decoded = decodeBase64(resource);
-        if (!decoded) return undefined;
-        return parseJson ? (JSON.parse(decoded) as T) : (decoded as T);
-      }
-      return undefined;
-    };
-
-    if (settings) {
-      console.log('Attempting to load settings', settings);
-      const loadedSettings = await getResource<IEntitySettings>(settings, true);
-      if (loadedSettings) {
-        entity.settings = loadedSettings;
-        console.log('Loaded settings', loadedSettings);
-      }
-    }
-
-    if (annotations) {
-      console.log('Attempting to load annotations', annotations);
-      let loadedAnnotations = await getResource<IAnnotation[] | IIIFData | {}>(annotations, true);
-      console.log('Loaded annotations', loadedAnnotations);
-      if (loadedAnnotations) {
-        if (isIIIFData(loadedAnnotations)) {
-          loadedAnnotations = loadedAnnotations.annotations.map((anno, index) =>
-            convertIIIFAnnotation(anno, index),
-          );
-        }
-
-        if (Array.isArray(loadedAnnotations)) {
-          const patchedAnnotations: { [id: string]: IAnnotation } = {};
-          for (const anno of loadedAnnotations) patchedAnnotations[anno._id.toString()] = anno;
-          console.log('Loaded annotations', patchedAnnotations);
-
-          entity.annotations = patchedAnnotations;
-        } else {
-          console.log('Unknown annotations format', loadedAnnotations);
-        }
-      }
-    }
-
-    return this.babylon
-      .loadEntity(true, url)
-      .then(meshes => {
-        this.updateActiveEntity(entity, meshes);
-        this.localSettings.set(entity.settings);
-        this.serverSettings.set(entity.settings);
-      })
-      .catch(error => {
-        console.error(error);
-        this.message.error('Connection to entity server to load entity refused.');
-        return this.loadFallbackEntity();
-      })
-      .then(() => {
-        if (entries.minimal) {
-          this.showAnnotationEditor.set(false);
-          this.showSettingsEditor.set(false);
-          this.showSidenav.set(false);
-        } else {
-          this.showAnnotationEditor.set(!annotations);
-          this.showSettingsEditor.set(!settings);
-          const overlay = !settings ? 'settings' : !annotations ? 'annotation' : '';
-          this.showSidenav.set(!!overlay);
-          this.overlay.toggleSidenav(overlay, !!overlay);
-        }
-        this.bootstrapped.set(true);
-      });
   }
 
   public async loadDefaultEntityData() {
