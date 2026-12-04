@@ -4,8 +4,8 @@
  * (src/assets/iiif-examples/), for features without an upstream example.
  */
 
-/** Branch of this repository the Kompakkt examples are loaded from. Set to `main` once merged. */
-export const KOMPAKKT_EXAMPLES_BRANCH = 'feature-iiif-support-angular-22';
+/** Branch of this repository the Kompakkt examples are loaded from. */
+export const KOMPAKKT_EXAMPLES_BRANCH = 'main';
 
 const upstream = (path: string) =>
   `https://raw.githubusercontent.com/IIIF/3d/main/manifests/${path}`;

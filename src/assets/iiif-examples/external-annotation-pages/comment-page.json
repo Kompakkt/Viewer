@@ -1,10 +1,10 @@
 {
   "@context": "http://iiif.io/api/presentation/4/context.json",
-  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/comment-page.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/comment-page.json",
   "type": "AnnotationPage",
   "items": [
     {
-      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet",
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet",
       "type": "Annotation",
       "motivation": ["commenting"],
       "body": {
@@ -16,10 +16,10 @@
         }
       },
       "target": {
-        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet/target",
+        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet/target",
         "type": "SpecificResource",
         "source": {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
           "type": "Scene"
         },
         "selector": [
@@ -33,7 +33,7 @@
       }
     },
     {
-      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/comment/glove",
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/glove",
       "type": "Annotation",
       "motivation": ["commenting"],
       "body": {
@@ -45,10 +45,10 @@
         }
       },
       "target": {
-        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/comment/glove/target",
+        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/glove/target",
         "type": "SpecificResource",
         "source": {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
           "type": "Scene"
         },
         "selector": [

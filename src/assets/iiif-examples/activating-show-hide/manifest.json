@@ -1,6 +1,6 @@
 {
   "@context": "http://iiif.io/api/presentation/4/context.json",
-  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/manifest.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/manifest.json",
   "type": "Manifest",
   "label": {
     "en": ["Whale with Comments that Show and Hide Parts (Activating Actions)"]
@@ -74,18 +74,18 @@
   ],
   "items": [
     {
-      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/scene",
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
       "type": "Scene",
       "label": {
         "en": ["Whale cranium and mandible"]
       },
       "items": [
         {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/page/1",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/page/1",
           "type": "AnnotationPage",
           "items": [
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/mandible",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible",
               "type": "Annotation",
               "motivation": ["painting"],
               "body": {
@@ -94,10 +94,10 @@
                 "format": "model/gltf-binary"
               },
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/mandible/target",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible/target",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/scene",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
                   "type": "Scene"
                 },
                 "selector": [
@@ -111,7 +111,7 @@
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/cranium",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/cranium",
               "type": "Annotation",
               "motivation": ["painting"],
               "body": {
@@ -120,10 +120,10 @@
                 "format": "model/gltf-binary"
               },
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/cranium/target",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/cranium/target",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/scene",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
                   "type": "Scene"
                 },
                 "selector": [
@@ -137,12 +137,12 @@
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/spot-light",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/spot-light",
               "type": "Annotation",
               "motivation": ["painting"],
               "behavior": ["hidden"],
               "body": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/lights/spot",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/lights/spot",
                 "type": "SpotLight",
                 "color": "#FF4040",
                 "angle": 20,
@@ -159,10 +159,10 @@
                 }
               },
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/spot-light/target",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/spot-light/target",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/scene",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
                   "type": "Scene"
                 },
                 "selector": [
@@ -180,11 +180,11 @@
       ],
       "annotations": [
         {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comments",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comments",
           "type": "AnnotationPage",
           "items": [
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comment/hamulus",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/hamulus",
               "type": "Annotation",
               "motivation": ["commenting"],
               "body": {
@@ -194,10 +194,10 @@
                 "language": ["en"]
               },
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comment/hamulus/target",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/hamulus/target",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/scene",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
                   "type": "Scene"
                 },
                 "selector": [
@@ -211,7 +211,7 @@
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comment/tooth",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth",
               "type": "Annotation",
               "motivation": ["commenting"],
               "body": {
@@ -221,10 +221,10 @@
                 "language": ["en"]
               },
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comment/tooth/target",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth/target",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/scene",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
                   "type": "Scene"
                 },
                 "selector": [
@@ -238,54 +238,54 @@
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/activating/hamulus",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/hamulus",
               "type": "Annotation",
               "motivation": ["activating"],
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comment/hamulus",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/hamulus",
                 "type": "Annotation"
               },
               "body": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/activating/hamulus/body",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/hamulus/body",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/mandible",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible",
                   "type": "Annotation"
                 },
                 "action": ["hide"]
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/activating/tooth/1",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/1",
               "type": "Annotation",
               "motivation": ["activating"],
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comment/tooth",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth",
                 "type": "Annotation"
               },
               "body": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/activating/tooth/1/body",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/1/body",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/mandible",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible",
                   "type": "Annotation"
                 },
                 "action": ["show"]
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/activating/tooth/2",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/2",
               "type": "Annotation",
               "motivation": ["activating"],
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/comment/tooth",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth",
                 "type": "Annotation"
               },
               "body": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/activating/tooth/2/body",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/2/body",
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/anno/spot-light",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/spot-light",
                   "type": "Annotation"
                 },
                 "action": ["show"]

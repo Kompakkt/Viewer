@@ -1,6 +1,6 @@
 {
   "@context": "http://iiif.io/api/presentation/4/context.json",
-  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating.json",
   "type": "Manifest",
   "label": {
     "en": [
@@ -9,18 +9,18 @@
   },
   "items": [
     {
-      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
       "type": "Scene",
       "label": {
         "en": ["A Scene Containing a Whale Cranium and Mandible"]
       },
       "items": [
         {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/page/1",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/page/1",
           "type": "AnnotationPage",
           "items": [
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1",
               "type": "Annotation",
               "motivation": ["painting"],
               "body": {
@@ -31,7 +31,7 @@
               "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
                   "type": "Scene"
                 },
                 "selector": [
@@ -42,11 +42,11 @@
                     "z": 0.05
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1/target"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1/target"
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2",
               "type": "Annotation",
               "motivation": ["painting"],
               "body": {
@@ -57,7 +57,7 @@
               "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
                   "type": "Scene"
                 },
                 "selector": [
@@ -68,15 +68,15 @@
                     "z": 0
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2/target"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2/target"
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
               "type": "Annotation",
               "motivation": ["painting"],
               "body": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/1",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/1",
                 "type": "PerspectiveCamera",
                 "lookAt": {
                   "type": "PointSelector",
@@ -88,7 +88,7 @@
               "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
                   "type": "Scene"
                 },
                 "selector": [
@@ -99,16 +99,16 @@
                     "z": 0.75
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1/target"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1/target"
               },
               "behavior": ["hidden"]
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
               "type": "Annotation",
               "motivation": ["painting"],
               "body": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/2",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/2",
                 "type": "PerspectiveCamera",
                 "lookAt": {
                   "type": "PointSelector",
@@ -120,7 +120,7 @@
               "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
                   "type": "Scene"
                 },
                 "selector": [
@@ -131,7 +131,7 @@
                     "z": -0.5
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2/target"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2/target"
               },
               "behavior": ["hidden"]
             }
@@ -141,11 +141,11 @@
       "backgroundColor": "#7F7F7F",
       "annotations": [
         {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comments",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comments",
           "type": "AnnotationPage",
           "items": [
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1",
               "type": "Annotation",
               "motivation": ["commenting"],
               "body": {
@@ -155,7 +155,7 @@
               "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
                   "type": "Scene"
                 },
                 "selector": [
@@ -166,17 +166,17 @@
                     "z": 0.231
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1/target"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1/target"
               },
               "scope": [
                 {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
                   "type": "Annotation"
                 }
               ]
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2",
               "type": "Annotation",
               "motivation": ["commenting"],
               "body": {
@@ -186,7 +186,7 @@
               "target": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
                   "type": "Scene"
                 },
                 "selector": [
@@ -197,49 +197,49 @@
                     "z": -0.066
                   }
                 ],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2/target"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2/target"
               },
               "scope": [
                 {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
                   "type": "Annotation"
                 }
               ]
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/1",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/1",
               "type": "Annotation",
               "motivation": ["activating"],
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1",
                 "type": "Annotation"
               },
               "body": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
                   "type": "Annotation"
                 },
                 "action": ["show", "enable", "select"],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/1/body"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/1/body"
               }
             },
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/2",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/2",
               "type": "Annotation",
               "motivation": ["activating"],
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2",
                 "type": "Annotation"
               },
               "body": {
                 "type": "SpecificResource",
                 "source": {
-                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
                   "type": "Annotation"
                 },
                 "action": ["show", "enable", "select"],
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/2/body"
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/2/body"
               }
             }
           ]

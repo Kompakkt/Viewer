@@ -1,6 +1,6 @@
 {
   "@context": "http://iiif.io/api/presentation/4/context.json",
-  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/manifest.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/manifest.json",
   "type": "Manifest",
   "label": {
     "en": ["Single Model with an External Comment Page"]
@@ -12,18 +12,18 @@
   },
   "items": [
     {
-      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
       "type": "Scene",
       "label": {
         "en": ["Astronaut"]
       },
       "items": [
         {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/painting-page.json",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/painting-page.json",
           "type": "AnnotationPage",
           "items": [
             {
-              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/anno/model",
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/model",
               "type": "Annotation",
               "motivation": ["painting"],
               "body": {
@@ -32,7 +32,7 @@
                 "format": "model/gltf-binary"
               },
               "target": {
-                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/scene",
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
                 "type": "Scene"
               }
             }
@@ -41,7 +41,7 @@
       ],
       "annotations": [
         {
-          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/comment-page.json",
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/comment-page.json",
           "type": "AnnotationPage"
         }
       ]
