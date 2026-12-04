@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.thumbnail {
+  display: block;
+  max-width: 100%;
+  max-height: 12rem;
+  margin-bottom: 1rem;
+  border-radius: 4px;
+}
+
+.summary {
+  white-space: pre-line;
+}
+
+.metadata {
+  margin: 1rem 0;
+
+  dt {
+    margin-top: 0.75rem;
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0.15rem 0 0;
+    white-space: pre-line;
+  }
+}
+
+.links {
+  padding-left: 1.25rem;
+}
+
+a {
+  color: inherit;
+  text-decoration: underline;
+}

@@ -33,6 +33,11 @@ import { OverlayService } from '../overlay/overlay.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { Params } from '@angular/router';
 import type { ExportCamera, ExportLight } from '../../iiif/exporter';
+import {
+  descriptiveForDisplay,
+  hasDisplayContent,
+  type DescriptiveDisplay,
+} from '../../iiif/metadata';
 import type { IIIFCanvasItem, IIIFComment, IIIFSceneModel } from '../../iiif/model';
 import type { LanguageMap } from '../../iiif/types';
 import { TranslateService } from '../translate/translate.service';
@@ -165,6 +170,16 @@ export class ProcessingService {
 
   /** Models of the imported IIIF scene, tied to the entity created for it. */
   private iiifScene?: { entity: IEntity } & IIIFSceneExport;
+
+  /**
+   * Descriptive information of the imported IIIF manifest in the viewer's language, or undefined
+   * if the entity is not an imported scene or its manifest has none.
+   */
+  public iiifDescription = computed<DescriptiveDisplay | undefined>(() => {
+    const scene = this.getIIIFScene(this.entity());
+    const display = descriptiveForDisplay(scene?.descriptive, [this.translate.locale()]);
+    return hasDisplayContent(display) ? display : undefined;
+  });
 
   /** A comment of an imported IIIF scene was activated (selected): run its activating annotations. */
   public activateIIIFComment(commentAnnotationId: string) {

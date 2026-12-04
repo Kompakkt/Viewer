@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { digitalEntityToDescriptive, licenceToRights, pickDescriptive } from './metadata';
+import {
+  descriptiveForDisplay,
+  digitalEntityToDescriptive,
+  hasDisplayContent,
+  licenceToRights,
+  pickDescriptive,
+} from './metadata';
 
 const digitalEntity = {
   _id: 'de1',
@@ -90,5 +96,63 @@ describe('pickDescriptive', () => {
       rights: manifest.rights,
       provider: manifest.provider,
     });
+  });
+});
+
+describe('descriptiveForDisplay', () => {
+  const descriptive = {
+    summary: { en: ['A <b>whale</b> skull.<br>Scanned 2024.'], de: ['Ein Walschädel.'] },
+    metadata: [
+      { label: { en: ['Species'], de: ['Art'] }, value: { en: ['Minke whale'], de: ['Zwergwal'] } },
+      { label: { en: ['Empty'] }, value: { en: [] } },
+      { label: { none: ['Inventory'] }, value: { none: ['Z-123', 'Z-124'] } },
+    ],
+    requiredStatement: { label: { en: ['Attribution'] }, value: { en: ['Example Museum'] } },
+    rights: 'http://creativecommons.org/licenses/by/4.0/',
+    provider: [
+      {
+        id: 'https://example.org/agent',
+        type: 'Agent',
+        label: { en: ['Example Museum'] },
+        homepage: [{ id: 'https://example.org', type: 'Text', label: { en: ['Website'] } }],
+      },
+    ],
+    homepage: [{ id: 'https://example.org/whale', type: 'Text', label: { en: ['Object page'] } }],
+    seeAlso: [
+      { id: 'https://example.org/whale.json', type: 'Dataset' },
+      { id: 'urn:x', type: 'Dataset' },
+    ],
+    thumbnail: [{ id: 'https://example.org/whale.jpg', type: 'Image' }],
+  };
+
+  test('picks the preferred language and shows HTML as plain text', () => {
+    expect(descriptiveForDisplay(descriptive, ['de']).summary).toBe('Ein Walschädel.');
+    expect(descriptiveForDisplay(descriptive, ['en']).summary).toBe(
+      'A whale skull.\nScanned 2024.',
+    );
+  });
+
+  test('prepares metadata, statement, rights, provider and links', () => {
+    expect(descriptiveForDisplay(descriptive, ['de'])).toEqual({
+      summary: 'Ein Walschädel.',
+      metadata: [
+        { label: 'Art', values: ['Zwergwal'] },
+        { label: 'Inventory', values: ['Z-123', 'Z-124'] },
+      ],
+      requiredStatement: { label: 'Attribution', values: ['Example Museum'] },
+      rights: { url: 'http://creativecommons.org/licenses/by/4.0/', label: 'CC BY 4.0' },
+      providers: [
+        { label: 'Example Museum', homepages: [{ url: 'https://example.org', label: 'Website' }] },
+      ],
+      homepages: [{ url: 'https://example.org/whale', label: 'Object page' }],
+      seeAlso: [{ url: 'https://example.org/whale.json', label: 'https://example.org/whale.json' }],
+      thumbnail: 'https://example.org/whale.jpg',
+    });
+  });
+
+  test('nothing to show without descriptive properties', () => {
+    const display = descriptiveForDisplay(undefined, ['en']);
+    expect(hasDisplayContent(display)).toBe(false);
+    expect(hasDisplayContent(descriptiveForDisplay({ rights: 'not a url' }, ['en']))).toBe(false);
   });
 });

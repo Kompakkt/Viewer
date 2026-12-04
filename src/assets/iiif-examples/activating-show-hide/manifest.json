@@ -10,6 +10,68 @@
       "Activating the comment \"Right pterygoid hamulus\" hides the mandible so the hamulus is visible; activating \"Mandibular tooth\" shows the mandible again and switches on a red spot light that is hidden at first."
     ]
   },
+  "metadata": [
+    {
+      "label": {
+        "en": ["Models"],
+        "de": ["Modelle"]
+      },
+      "value": {
+        "en": ["Whale cranium and mandible"],
+        "de": ["Sch\u00e4del und Unterkiefer eines Wals"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Models from"],
+        "de": ["Modelle aus"]
+      },
+      "value": {
+        "en": ["IIIF 3D Technical Specification Group examples"],
+        "de": ["Beispielen der IIIF 3D Technical Specification Group"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Demonstrates"],
+        "de": ["Zeigt"]
+      },
+      "value": {
+        "en": ["Activating annotations with show and hide actions"],
+        "de": ["Activating-Annotationen mit den Aktionen show und hide"]
+      }
+    }
+  ],
+  "provider": [
+    {
+      "id": "https://github.com/Kompakkt",
+      "type": "Agent",
+      "label": {
+        "en": ["Kompakkt"]
+      },
+      "homepage": [
+        {
+          "id": "https://kompakkt.de",
+          "type": "Text",
+          "label": {
+            "en": ["Kompakkt"]
+          },
+          "format": "text/html"
+        }
+      ]
+    }
+  ],
+  "seeAlso": [
+    {
+      "id": "https://github.com/IIIF/3d",
+      "type": "Text",
+      "label": {
+        "en": ["IIIF 3D examples on GitHub"],
+        "de": ["IIIF-3D-Beispiele auf GitHub"]
+      },
+      "format": "text/html"
+    }
+  ],
   "items": [
     {
       "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/scene",

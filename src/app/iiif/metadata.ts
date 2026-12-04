@@ -4,7 +4,7 @@
  * @kompakkt/common, so it stays testable on its own.
  */
 import type { IDigitalEntity } from '@kompakkt/common';
-import { NO_LANGUAGE } from './language';
+import { NO_LANGUAGE, pickByLanguage, toLanguageMap } from './language';
 import type { LanguageMap } from './types';
 
 /** A label/value pair of the IIIF `metadata` property (or `requiredStatement`). */
@@ -199,3 +199,135 @@ export const pickDescriptive = (manifest: unknown): DescriptiveProperties => {
   }
   return picked;
 };
+
+/** A descriptive property prepared for display: plain texts in the viewer's language. */
+export interface DisplayEntry {
+  label: string;
+  values: string[];
+}
+
+export interface DisplayLink {
+  label: string;
+  url: string;
+}
+
+export interface DescriptiveDisplay {
+  summary?: string;
+  metadata: DisplayEntry[];
+  requiredStatement?: DisplayEntry;
+  rights?: DisplayLink;
+  providers: Array<{ label: string; homepages: DisplayLink[] }>;
+  homepages: DisplayLink[];
+  seeAlso: DisplayLink[];
+  thumbnail?: string;
+}
+
+/**
+ * IIIF allows a small set of HTML tags in values; they are shown as plain text here (Angular
+ * escapes the text, so nothing from the manifest is rendered as HTML).
+ */
+const plainText = (value: string): string =>
+  value
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .trim();
+
+/** All values of a language map in the best fitting language (IIIF: show every value of it). */
+const valuesInLanguage = (value: unknown, preferred: string[]): string[] => {
+  const map = toLanguageMap(value);
+  if (!map) return [];
+  const language = pickByLanguage(Object.keys(map), key => [key], preferred);
+  return language === undefined ? [] : map[language].map(plainText).filter(Boolean);
+};
+
+const isHttp = (value: unknown): value is string =>
+  typeof value === 'string' && /^https?:\/\//i.test(value);
+
+const asList = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+
+/** Links (homepage, seeAlso): the resource's label, or its URL. */
+const links = (value: unknown, preferred: string[]): DisplayLink[] =>
+  asList(value)
+    .filter(isRecord)
+    .filter(resource => isHttp(resource['id']))
+    .map(resource => ({
+      url: resource['id'] as string,
+      label: valuesInLanguage(resource['label'], preferred)[0] ?? (resource['id'] as string),
+    }));
+
+/** Readable names for the rights URIs Kompakkt writes (others are shown as the URI). */
+const RIGHTS_NAMES: Record<string, string> = {
+  'creativecommons.org/publicdomain/zero/1.0': 'CC0 1.0',
+  'creativecommons.org/publicdomain/mark/1.0': 'Public Domain Mark 1.0',
+  'creativecommons.org/licenses/by/4.0': 'CC BY 4.0',
+  'creativecommons.org/licenses/by-sa/4.0': 'CC BY-SA 4.0',
+  'creativecommons.org/licenses/by-nd/4.0': 'CC BY-ND 4.0',
+  'creativecommons.org/licenses/by-nc/4.0': 'CC BY-NC 4.0',
+  'creativecommons.org/licenses/by-nc-sa/4.0': 'CC BY-NC-SA 4.0',
+  'creativecommons.org/licenses/by-nc-nd/4.0': 'CC BY-NC-ND 4.0',
+  'rightsstatements.org/vocab/InC/1.0': 'In Copyright',
+};
+
+const rightsName = (uri: string): string =>
+  RIGHTS_NAMES[uri.replace(/^https?:\/\//i, '').replace(/\/$/, '')] ?? uri;
+
+/**
+ * The descriptive properties of an imported manifest, prepared for display in the preferred
+ * languages. Entries without a value in any language are left out.
+ */
+export const descriptiveForDisplay = (
+  descriptive: Record<string, unknown> | undefined,
+  preferred: string[],
+): DescriptiveDisplay => {
+  const d = descriptive ?? {};
+  const pair = (item: unknown): DisplayEntry | undefined => {
+    if (!isRecord(item)) return undefined;
+    const label = valuesInLanguage(item['label'], preferred)[0];
+    const values = valuesInLanguage(item['value'], preferred);
+    return label && values.length ? { label, values } : undefined;
+  };
+  const summary = valuesInLanguage(d['summary'], preferred).join('\n\n');
+  const thumbnail = asList(d['thumbnail'])
+    .filter(isRecord)
+    .find(t => isHttp(t['id']));
+  return {
+    ...(summary ? { summary } : {}),
+    metadata: asList(d['metadata'])
+      .map(pair)
+      .filter((e): e is DisplayEntry => !!e),
+    ...(pair(d['requiredStatement']) ? { requiredStatement: pair(d['requiredStatement']) } : {}),
+    ...(isHttp(d['rights'])
+      ? { rights: { url: d['rights'], label: rightsName(d['rights']) } }
+      : {}),
+    providers: asList(d['provider'])
+      .filter(isRecord)
+      .map(agent => ({
+        label: valuesInLanguage(agent['label'], preferred)[0] ?? '',
+        homepages: links(agent['homepage'], preferred),
+      }))
+      .filter(agent => agent.label || agent.homepages.length),
+    homepages: links(d['homepage'], preferred),
+    seeAlso: links(d['seeAlso'], preferred),
+    ...(thumbnail ? { thumbnail: thumbnail['id'] as string } : {}),
+  };
+};
+
+/** True if there is anything to show. */
+export const hasDisplayContent = (display: DescriptiveDisplay): boolean =>
+  !!(
+    display.summary ||
+    display.metadata.length ||
+    display.requiredStatement ||
+    display.rights ||
+    display.providers.length ||
+    display.homepages.length ||
+    display.seeAlso.length ||
+    display.thumbnail
+  );

@@ -103,7 +103,9 @@ annotations editor).
   or RightsStatements.org URI) from the entity's digital entity, fetched from the server if needed. Kompakkt
   stores no language for these texts, so values use `none`. Imported scenes keep the descriptive properties of
   their manifest (`summary`, `metadata`, `requiredStatement`, `rights`, `provider`, `homepage`, `seeAlso`,
-  `thumbnail`) as they are.
+  `thumbnail`) as they are, and show them in an info panel of the sidenav (ⓘ, only for imported scenes with such
+  properties): summary, metadata, attribution, rights, provider and links in the viewer's language, with
+  HTML in values shown as plain text.
 - **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
   not the raw entity settings.
 - **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest),
