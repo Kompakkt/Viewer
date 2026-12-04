@@ -26,7 +26,7 @@
         "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
         "@kompakkt/fragments": "git+https://github.com/Kompakkt/engine_fragment#a58a35a1cc530c4d0589df197e99da82eae6d1fa",
         "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
-        "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#ac1d8abfe3a38f6d8d9283ebe96fb0edc1f11e60",
+        "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#d7cac8a3bb8305e65939cd53291b1b330718ffd9",
         "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#57bdd605e8426173afedc8ffbac6adb1186bfc64",
         "bson-objectid": "^2.0.4",
         "copc": "^0.0.8",
@@ -73,7 +73,7 @@
     "@kompakkt/plugins": {
       "@angular/core": "22.2.3",
       "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
-      "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#7d4ad1ec8fa03e09ead55bbf667afea5db97f9f7",
+      "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
     },
   },
   "packages": {
@@ -445,7 +445,7 @@
 
     "@kompakkt/komponents": ["@kompakkt/komponents@github:Kompakkt/Komponents#2368fff", { "dependencies": { "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/platform-browser": "22.2.3", "rxjs": "7.8.2", "tslib": "^2.8.1", "zone.js": "0.16.1" } }, "Kompakkt-Komponents-2368fff", "sha512-0CcflU9kCMZtP3zJtxhbeT+C6Zr9QIzvMXhYeKujnqHXe+ZWBGsqK+aWCxeh6XGvI2QORPtGtGsQwsP8Pl0rQQ=="],
 
-    "@kompakkt/plugins": ["@kompakkt/plugins@github:Kompakkt/Plugins#ac1d8ab", { "dependencies": { "@angular/animations": "22.2.3", "@angular/cdk": "22.2.4", "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/material": "22.2.4", "@angular/platform-browser": "22.2.3", "@angular/platform-browser-dynamic": "22.2.3", "@angular/router": "22.2.3", "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0", "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#a8299aa77713b01270aa43d2a69a3a6ba26959e7", "bson": "^7.2.0", "bson-objectid": "^2.0.4", "fast-is-equal": "^1.3.3", "rxjs": "7.8.2", "slugify": "^1.6.6", "tslib": "^2.3.0", "uuid": "^14.0.0", "zone.js": "0.16.1" }, "hasInstallScript": true }, "Kompakkt-Plugins-ac1d8ab", "sha512-hiAKWLpQHrst0kmnEou0Hq3EnGwgi+qDptVeU6JzW0GfMnL05Wlczc1z/9Pmz67rLdzVO7nH4Tvzt+cfdadVaw=="],
+    "@kompakkt/plugins": ["@kompakkt/plugins@github:Kompakkt/Plugins#d7cac8a", { "dependencies": { "@angular/animations": "22.2.3", "@angular/cdk": "22.2.4", "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/material": "22.2.4", "@angular/platform-browser": "22.2.3", "@angular/platform-browser-dynamic": "22.2.3", "@angular/router": "22.2.3", "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0", "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b", "bson": "^7.2.0", "bson-objectid": "^2.0.4", "fast-is-equal": "^1.3.3", "rxjs": "7.8.2", "slugify": "^1.6.6", "tslib": "^2.3.0", "uuid": "^14.0.0", "zone.js": "0.16.1" }, "hasInstallScript": true }, "Kompakkt-Plugins-d7cac8a", "sha512-DTWRfOiob4utjAo562dgiPbNddonYn/60+IP+Pws3WpTy8CbC8P5JkUGjgzVXNA0M01uc/ppFdI0OH9KoDMtGw=="],
 
     "@kompakkt/server-openapi": ["@kompakkt/server-openapi@github:Kompakkt/Server#57bdd60", {}, "Kompakkt-Server-57bdd60", "sha512-0OoNc/DFCROlGS8/YStbDa7L6TTXgN3nwjE/5g5XEjP7bBtCxJwXSnan2ypTRZj1eycboY16O9P9E29VrNJfsw=="],
 
@@ -1552,8 +1552,6 @@
     "@inquirer/search/@inquirer/type": ["@inquirer/type@4.2.1", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-lDkPsnv5M5CcYB2T1qTc3dobNTPkVr4DU3Ic2Q6SW8/qVRHgvzdRdmVZ6YqG9Ag1aJTeMsLU0s0WPRh3CZWDQQ=="],
 
     "@inquirer/select/@inquirer/type": ["@inquirer/type@4.2.1", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-lDkPsnv5M5CcYB2T1qTc3dobNTPkVr4DU3Ic2Q6SW8/qVRHgvzdRdmVZ6YqG9Ag1aJTeMsLU0s0WPRh3CZWDQQ=="],
-
-    "@kompakkt/plugins/@kompakkt/komponents": ["@kompakkt/komponents@github:Kompakkt/Komponents#7d4ad1e", { "dependencies": { "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/platform-browser": "22.2.3", "rxjs": "7.8.2", "tslib": "^2.8.1", "zone.js": "0.16.1" } }, "Kompakkt-Komponents-7d4ad1e", "sha512-32glzzeSjysYSbPOzbjWeP8m+HJenLzYRGpjG8p0ZzUDvvQsl5J2b0wcffnxAESm6CAK/Aip3FKfV4OeuQIIZA=="],
 
     "@listr2/prompt-adapter-inquirer/@inquirer/type": ["@inquirer/type@4.2.1", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-lDkPsnv5M5CcYB2T1qTc3dobNTPkVr4DU3Ic2Q6SW8/qVRHgvzdRdmVZ6YqG9Ag1aJTeMsLU0s0WPRh3CZWDQQ=="],
 
