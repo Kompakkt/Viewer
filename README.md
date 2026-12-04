@@ -128,10 +128,12 @@ annotations editor).
   followed. The 4.0 schema only allows referenced pages in `annotations`; referenced `items` pages are loaded
   anyway, for robustness.
 - **Own examples:** `src/assets/iiif-examples/` holds example manifests for features without an upstream example
-  (listed under "Kompakkt Examples" in the import panel). `kompakkt-exports/` holds manifests exported by the viewer
+  (listed under "Kompakkt Examples" in the import panel; the panel's examples are listed in
+  `src/app/iiif/example-manifests.ts`). `kompakkt-exports/` holds manifests exported by the viewer
   from imported IIIF 3D examples (IDs rewritten from `localhost` to their raw GitHub URLs), for testing other
   viewers. Their IDs are raw GitHub URLs of the branch
-  `feature-iiif-support-angular-22`; update them when the branch is merged.
+  `feature-iiif-support-angular-22`; update them, and `KOMPAKKT_EXAMPLES_BRANCH` in `example-manifests.ts`,
+  when the branch is merged.
 - **Activating actions (import):** selecting a comment runs the `activating` annotations that target it, in
   document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
   with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. Other actions
