@@ -1,23 +1,22 @@
 import { Injector, Service, computed, effect, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { AbstractMesh } from '@babylonjs/core';
-import {
-  ICompilation,
-  IEntity,
-  IEntitySettings,
-  isCompilation,
-  isEntity,
-} from '@kompakkt/common';
+import { ICompilation, IEntity, IEntitySettings, isCompilation, isEntity } from '@kompakkt/common';
 import { environment } from 'src/environment';
 import { defaultEntity, fallbackEntity } from '../../../assets/entities/entities';
+import { minimalSettings } from '../../../assets/settings/settings';
 import {
-  minimalSettings,
-  settings2D,
-  settingsAudio,
-  settingsEntity,
-  settingsFallback,
-  settingsKompakktLogo,
-} from '../../../assets/settings/settings';
+  areSettingsSet,
+  defaultSettingsFor,
+  hasAnnotationAllowance,
+  isAnnotatingFeatured,
+  isQueryParams,
+  parseViewerRequest,
+  requiredLogin,
+  viewerLayout,
+  type Mode,
+  type QualitySetting,
+} from './viewer-state';
 import { BabylonService } from '../babylon/babylon.service';
 import { LoadingScreenService } from '../babylon/loadingscreen';
 import { BackendService } from '../backend/backend.service';
@@ -26,52 +25,6 @@ import { OverlayService } from '../overlay/overlay.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { Params } from '@angular/router';
 import { StandaloneService } from '../standalone/standalone.service';
-
-export type QualitySetting = 'low' | 'medium' | 'high' | 'raw';
-const isQualitySetting = (setting: any): setting is QualitySetting => {
-  return ['low', 'medium', 'high', 'raw'].includes(setting);
-};
-
-interface IQueryParams {
-  // regular params
-  model?: string;
-  entity?: string;
-  compilation?: string;
-  quality?: string;
-  mode?: string;
-
-  // iframe dataset params for standalone viewer
-  standalone?: string;
-  endpoint?: string;
-  settings?: string;
-  annotations?: string;
-  manifest?: string;
-  document?: string;
-  resource?: string;
-  minimal?: string;
-  transparent?: string;
-}
-const isQueryParams = (params: unknown): params is IQueryParams => {
-  return params !== undefined && typeof params === 'object' && !Array.isArray(params);
-};
-
-type Mode = '' | 'upload' | 'explore' | 'edit' | 'annotation' | 'open' | 'iiif-demo';
-const isMode = (mode: any): mode is Mode => {
-  return ['', 'upload', 'explore', 'edit', 'annotation', 'open', 'iiif-demo'].includes(mode);
-};
-
-const areSettingsSet = (entity: IEntity) => {
-  const { settings } = entity;
-  const props: Array<keyof IEntitySettings> = [
-    'preview',
-    'cameraPositionInitial',
-    'background',
-    'lights',
-    'rotation',
-    'scale',
-  ];
-  return !props.some(prop => !settings || settings[prop] === undefined || settings[prop] === '');
-};
 
 @Service()
 export class ProcessingService {
@@ -150,59 +103,31 @@ export class ProcessingService {
 
   isAnnotatingFeatured = computed(() => {
     // Re-trigger on authentication state change
-    const _isAuthenticated = this.userdata.isAuthenticated();
-
-    const entity = this.entity();
-    const compilation = this.compilation();
-    const isCompilationLoaded = compilation !== undefined;
-    const isDefault = this.isDefaultEntity();
-    const isFallback = this.isFallbackEntity();
-    const showEditor = this.showAnnotationEditor();
-    const isStandalone = this.isStandalone();
-    const mode = this.mode();
-
+    this.userdata.isAuthenticated();
     const isOwner = this.isOwner();
-    const doesUserHaveCompilationAccess = this.doesUserHaveCompilationAccess();
-
-    if (!entity) return false;
-    if (isStandalone) return true;
-
-    // TODO: Implement annotation for every type, then we don't need this check
-    const isAnnotatable =
-      entity.mediaType === 'image' ||
-      entity.mediaType === 'entity' ||
-      entity.mediaType === 'cloud' ||
-      entity.mediaType === 'splat' ||
-      entity.mediaType === 'model';
-
-    const hideEditor = !showEditor || !isAnnotatable || isFallback;
-    const shouldHideEditor = !isAnnotatable || isFallback;
-    const isEditorVisible = showEditor && !isCompilationLoaded;
-
-    if (hideEditor && shouldHideEditor && isEditorVisible) return false;
-
-    if (isCompilationLoaded) {
-      if (!compilation) return false;
-      return doesUserHaveCompilationAccess || isOwner.ofCompilation;
-    } else {
-      if ((isDefault || isFallback) && mode === 'annotation') return true;
-      if (isOwner.ofEntity) return true;
-    }
-    return false;
+    return isAnnotatingFeatured({
+      entity: this.entity(),
+      isCompilationLoaded: this.compilation() !== undefined,
+      isStandalone: this.isStandalone(),
+      isDefault: this.isDefaultEntity(),
+      isFallback: this.isFallbackEntity(),
+      showAnnotationEditor: this.showAnnotationEditor(),
+      mode: this.mode(),
+      ownsEntity: isOwner.ofEntity,
+      ownsCompilation: isOwner.ofCompilation,
+      hasCompilationAccess: this.doesUserHaveCompilationAccess(),
+    });
   });
 
-  hasAnnotationAllowance = computed(() => {
-    const isStandalone = this.isStandalone();
-    const isInUpload = this.isInUpload();
-    const isAnnotatingFeatured = this.isAnnotatingFeatured();
-    const isAuthenticated = this.userdata.isAuthenticated();
-    const sidenavMode = this.overlay.sidenav().mode;
-    if (isInUpload) return false;
-    if (!isAnnotatingFeatured) return false;
-    if (isStandalone) return true;
-    if (sidenavMode === 'annotation' && isAuthenticated) return true;
-    return false;
-  });
+  hasAnnotationAllowance = computed(() =>
+    hasAnnotationAllowance({
+      isAnnotatingFeatured: this.isAnnotatingFeatured(),
+      isInUpload: this.isInUpload(),
+      isStandalone: this.isStandalone(),
+      isAuthenticated: this.userdata.isAuthenticated(),
+      sidenavMode: this.overlay.sidenav().mode,
+    }),
+  );
 
   state = computed(() => {
     return {
@@ -224,31 +149,9 @@ export class ProcessingService {
   }
 
   private handleEntitySettings(entity: IEntity) {
-    if (areSettingsSet(entity)) {
-      this.localSettings.set(entity.settings);
-      this.serverSettings.set(entity.settings);
-    } else {
-      const settings = (() => {
-        if (entity._id === 'default') return settingsKompakktLogo;
-        if (entity._id === 'fallback') return settingsFallback;
-        switch (entity.mediaType) {
-          case 'entity':
-          case 'model':
-          case 'cloud':
-            return settingsEntity;
-          case 'audio':
-            return settingsAudio;
-          case 'video':
-            return settings2D;
-          case 'image':
-            return settings2D;
-          default:
-            return settingsEntity;
-        }
-      })();
-      this.localSettings.set(settings);
-      this.serverSettings.set(settings);
-    }
+    const settings = areSettingsSet(entity) ? entity.settings : defaultSettingsFor(entity);
+    this.localSettings.set(settings);
+    this.serverSettings.set(settings);
   }
 
   public updateEntityQuality(quality: QualitySetting) {
@@ -277,26 +180,17 @@ export class ProcessingService {
     if (!isQueryParams(params)) {
       throw new Error('Invalid query params');
     }
-    console.log('[Processing] Param entries', params);
+    const request = parseViewerRequest(params);
+    if (request.quality) this.updateEntityQuality(request.quality);
+    this.mode.set(request.mode);
 
-    const entityParam = params['model'] ?? params['entity'] ?? undefined;
-    const compParam = params['compilation'] ?? undefined;
-    const manifestParam = params['manifest'] ?? params['document'] ?? undefined;
-    const qualityParam = params['quality'] ?? 'low';
-    if (isQualitySetting(qualityParam)) this.updateEntityQuality(qualityParam);
-    // values = upload, explore, edit, annotation, open, iiif-demo
-    const mode = params['mode'] ?? '';
-    if (isMode(mode)) this.mode.set(mode);
-
-    // check if standalone and exit early to init standalone mode
-    const isStandalone = !!params['standalone'] || !!manifestParam;
     // Injected lazily: StandaloneService itself depends on this service.
-    if (isStandalone) return this.#injector.get(StandaloneService).load(params);
+    if (request.isStandalone) return this.#injector.get(StandaloneService).load(params);
 
-    if (params.transparent) this.babylon.isTransparent.set(true);
+    if (request.transparent) this.babylon.isTransparent.set(true);
 
     // Demo mode: no entity is loaded; the IIIF import dialog is the starting point.
-    if (mode === 'iiif-demo') {
+    if (request.mode === 'iiif-demo') {
       this.showMenu.set(false);
       this.showSidenav.set(false);
       this.showAnnotationEditor.set(false);
@@ -306,76 +200,22 @@ export class ProcessingService {
       return;
     }
 
-    // loading         // modes
-    // default        '', explore, annotation, open
-    // compilation    '', explore, annotation, open
-    // entity         '', explore, annotation, open, upload, edit
+    const login = requiredLogin(request);
+    if (login) await this.userdata.userAuthentication(login === 'required');
 
-    // Setzen: Login required, menu, sidenav: annotation, settings
-
-    // !menu -> mode = ''
-    // !sidenav -> !compilation && mode = '' || mode = open
-    // sidenav: !settings -> !sidenav
-    // sidenav: !annotation -> !sidenav, mode != annotation && mode != upload
-    // login required: mode = upload, mode = edit, mode = annotation && !default
-
-    // 1) set login required
-    if (
-      mode === 'upload' ||
-      mode === 'edit' ||
-      (mode === 'annotation' && (entityParam || compParam))
-    ) {
-      await this.userdata.userAuthentication(true);
-    }
-
-    if (mode === 'annotation' && !entityParam && !compParam) {
-      await this.userdata.userAuthentication(false);
-    }
-
-    // 3) Load Entity and compilation
-    if (compParam || entityParam) {
-      void this.fetchAndLoad(entityParam, compParam);
+    const { entityId, compilationId } = request;
+    if (entityId || compilationId) {
+      void this.fetchAndLoad(entityId, compilationId);
     } else {
       void this.loadDefaultEntityData();
     }
 
-    // 2) check modes
-    this.showMenu.set(!!mode);
-
-    // Default
-    let showAnnotationEditor = true;
-    let showSettingsEditor = true;
-
-    if (!mode || mode === 'open') {
-      showAnnotationEditor = false;
-      showSettingsEditor = false;
-      if (!compParam) {
-        this.showSidenav.set(false);
-      }
-    }
-
-    if (mode !== 'annotation' && mode !== 'upload') {
-      showAnnotationEditor = false;
-    }
-
-    this.showAnnotationEditor.set(showAnnotationEditor);
-    this.showSettingsEditor.set(showSettingsEditor);
-
-    // 4) toggle sidenav
-    switch (mode) {
-      case 'annotation':
-        this.overlay.toggleSidenav('annotation', true);
-        break;
-      case 'edit':
-      case 'explore':
-      case 'upload':
-        this.overlay.toggleSidenav('settings', true);
-        break;
-      case 'open':
-      default:
-        if (compParam) this.overlay.toggleSidenav('compilationBrowser', true);
-    }
-    // TODO: error handling: wrong mode for loading
+    const layout = viewerLayout(request.mode, !!compilationId);
+    this.showMenu.set(layout.showMenu);
+    if (!layout.keepSidenav) this.showSidenav.set(false);
+    this.showAnnotationEditor.set(layout.showAnnotationEditor);
+    this.showSettingsEditor.set(layout.showSettingsEditor);
+    if (layout.openPanel) this.overlay.toggleSidenav(layout.openPanel, true);
 
     this.bootstrapped.set(true);
   }
