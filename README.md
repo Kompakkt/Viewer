@@ -54,6 +54,7 @@ They are read once, after the router's initial navigation has finished.
 | `compilation`                 | compilation ID                                                 | Loads a compilation from the backend (together with `entity`: opens that entity of the compilation).                                                                                           |
 | `mode`                        | `explore`, `annotation`, `open`, `upload`, `edit`, `iiif-demo` | UI mode. Without it, only the scene is shown. `upload`, `edit` and `annotation` (with `entity` or `compilation`) require a login. `iiif-demo` loads no entity and opens the IIIF import panel. |
 | `quality`                     | `low` (default), `medium`, `high`, `raw`                       | Model resolution to load.                                                                                                                                                                      |
+| `locale`                      | `en`, `de`, `fr`, `it`, `es`, `mn`                             | Initial UI language (default `en`, regional tags like `de-DE` work too); also the preferred language for multilingual IIIF texts.                                                              |
 | `transparent`                 | any non-empty value                                            | Transparent background (e.g. for embedding).                                                                                                                                                   |
 | `manifest` (alias `document`) | URL of a IIIF Presentation 4.0 manifest                        | Imports the manifest's Scene (standalone mode). Takes precedence over all loading parameters above. The viewer keeps this parameter in sync with the manifest picked in the import panel.      |
 | `standalone`                  | any non-empty value                                            | Standalone mode without a backend: loads a model from `endpoint` and/or `resource`.                                                                                                            |
@@ -103,9 +104,9 @@ annotations editor).
   or RightsStatements.org URI) from the entity's digital entity, fetched from the server if needed. Kompakkt
   stores no language for these texts, so values use `none`. Imported scenes keep the descriptive properties of
   their manifest (`summary`, `metadata`, `requiredStatement`, `rights`, `provider`, `homepage`, `seeAlso`,
-  `thumbnail`) as they are, and show them in an info panel of the sidenav (ⓘ, only for imported scenes with such
-  properties): summary, metadata, attribution, rights, provider and links in the viewer's language, with
-  HTML in values shown as plain text.
+  `thumbnail`) as they are. The info panel of the sidenav (ⓘ) shows these properties in the viewer's language:
+  those of an imported manifest, or for a Kompakkt object those derived from its digital entity. HTML in values
+  is shown as plain text.
 - **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
   not the raw entity settings.
 - **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest),

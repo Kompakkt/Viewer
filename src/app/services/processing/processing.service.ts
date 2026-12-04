@@ -9,6 +9,7 @@ import {
   IEntity,
   IEntitySettings,
   isCompilation,
+  isDigitalEntity,
   isEntity,
 } from '@kompakkt/common';
 import { environment } from 'src/environment';
@@ -35,8 +36,10 @@ import { Params } from '@angular/router';
 import type { ExportCamera, ExportLight } from '../../iiif/exporter';
 import {
   descriptiveForDisplay,
+  digitalEntityToDescriptive,
   hasDisplayContent,
   type DescriptiveDisplay,
+  type DescriptiveProperties,
 } from '../../iiif/metadata';
 import type { IIIFCanvasItem, IIIFComment, IIIFSceneModel } from '../../iiif/model';
 import type { LanguageMap } from '../../iiif/types';
@@ -172,12 +175,43 @@ export class ProcessingService {
   private iiifScene?: { entity: IEntity } & IIIFSceneExport;
 
   /**
-   * Descriptive information of the imported IIIF manifest in the viewer's language, or undefined
-   * if the entity is not an imported scene or its manifest has none.
+   * Descriptive properties of the entity: those of an imported IIIF manifest as they are,
+   * otherwise from the entity's digital entity (fetched if the entity only references it).
    */
-  public iiifDescription = computed<DescriptiveDisplay | undefined>(() => {
-    const scene = this.getIIIFScene(this.entity());
-    const display = descriptiveForDisplay(scene?.descriptive, [this.translate.locale()]);
+  public async descriptiveProperties(entity: IEntity | undefined): Promise<DescriptiveProperties> {
+    if (!entity) return {};
+    const iiifScene = this.getIIIFScene(entity);
+    if (iiifScene) return (iiifScene.descriptive ?? {}) as DescriptiveProperties;
+    // Standalone, default and fallback entities have no digital entity on the server.
+    if (['standalone_entity', 'default', 'fallback'].includes(String(entity._id))) return {};
+    const related = entity.relatedDigitalEntity;
+    if (isDigitalEntity(related)) return digitalEntityToDescriptive(related);
+    const id = (related as { _id?: unknown } | undefined)?._id;
+    if (id === undefined || id === null) return {};
+    const fetched = await this.backend.getDigitalEntity(String(id)).catch(() => undefined);
+    return digitalEntityToDescriptive(fetched);
+  }
+
+  /** Descriptive properties of the loaded entity, resolved whenever the entity changes. */
+  private entityDescriptive = signal<DescriptiveProperties | undefined>(undefined);
+
+  private _resolveEntityDescriptive = effect(() => {
+    const entity = this.entity();
+    this.entityDescriptive.set(undefined);
+    if (!entity) return;
+    void this.descriptiveProperties(entity).then(descriptive => {
+      if (this.entity() === entity) this.entityDescriptive.set(descriptive);
+    });
+  });
+
+  /**
+   * Descriptive information of the entity (an imported IIIF manifest or a Kompakkt object) in the
+   * viewer's language, or undefined if there is none.
+   */
+  public entityDescription = computed<DescriptiveDisplay | undefined>(() => {
+    const entity = this.entity();
+    const descriptive = this.getIIIFScene(entity)?.descriptive ?? this.entityDescriptive();
+    const display = descriptiveForDisplay(descriptive, [this.translate.locale()]);
     return hasDisplayContent(display) ? display : undefined;
   });
 

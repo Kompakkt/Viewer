@@ -24,9 +24,9 @@ k_sidenav-menu-point-cloud-tooltip = Einstellungen für Punktwolken
 
 k_sidenav-menu-point-cloud-toggle-tooltip = Punktwolken-Einstellungen umschalten
 
-k_sidenav-menu-iiif-info-tooltip = Über dieses IIIF-Objekt
+k_sidenav-menu-iiif-info-tooltip = Über dieses Objekt
 
-k_sidenav-menu-iiif-info-toggle-tooltip = Informationen zu diesem IIIF-Objekt ein-/ausblenden
+k_sidenav-menu-iiif-info-toggle-tooltip = Informationen zu diesem Objekt ein-/ausblenden
 
 k_iiif-info-rights = Rechte
 
