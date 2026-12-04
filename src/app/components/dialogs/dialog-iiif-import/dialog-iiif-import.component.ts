@@ -256,6 +256,11 @@ export class DialogIiifImportComponent {
           value: 'kompakkt_external_annotation_pages',
           url: 'https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/external-annotation-pages/manifest.json',
         },
+        {
+          label: 'Whale with Comments that Show and Hide Parts (Activating Actions)',
+          value: 'kompakkt_activating_show_hide',
+          url: 'https://raw.githubusercontent.com/Kompakkt/Viewer/feature-iiif-support-angular-22/src/assets/iiif-examples/activating-show-hide/manifest.json',
+        },
       ],
     },
   ];

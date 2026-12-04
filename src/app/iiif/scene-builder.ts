@@ -50,6 +50,8 @@ export interface IIIFBuildResult {
   describeCamera?: () => ExportCamera;
   /** The other cameras of the default camera's Choice, as displayed (for the IIIF export) */
   describeCameraAlternatives: () => ExportCamera[];
+  /** Applies the show/hide steps of the activating annotations that target this comment */
+  activateComment: (commentAnnotationId: string) => void;
   /** The manifest's lights (for the IIIF export), with lookAt annotations resolved to points */
   describeLights: () => ExportLight[];
 }
@@ -221,12 +223,14 @@ export class IIIFSceneBuilderService {
     const annotationPositions = new Map<string, Vector3>();
 
     const loadedModels: IIIFLoadedModel[] = [];
+    const modelNodes = new Map<string, TransformNode>();
     for (const item of model.models) {
       const firstMesh = meshes.length;
       const node = await this.buildModel(item, meshes);
       if (!node) continue;
       loadedModels.push({ url: item.url, meshes: meshes.slice(firstMesh) });
       transformNodes.push(node);
+      modelNodes.set(item.annotationId, node);
       annotationPositions.set(item.annotationId, node.position.clone());
     }
     for (const item of model.canvases) {
@@ -239,7 +243,17 @@ export class IIIFSceneBuilderService {
     }
 
     const builtLights = model.lights.map(light => this.buildLight(light, annotationPositions));
-    const hasExplicitLights = builtLights.some(Boolean);
+    // behavior: ["hidden"]: off until an activating annotation shows it (lights are named by id).
+    const setVisible = (annotationId: string, visible: boolean) => {
+      modelNodes.get(annotationId)?.setEnabled(visible);
+      scene.getLightByName(annotationId)?.setEnabled(visible);
+    };
+    model.models.filter(m => m.hidden).forEach(m => setVisible(m.annotationId, false));
+    model.lights.filter(l => l.hidden).forEach(l => setVisible(l.annotationId, false));
+    // Only lights that are on count: a manifest whose lights are all hidden still gets the default lighting.
+    const hasExplicitLights = builtLights.some(
+      (built, index) => built && !model.lights[index].hidden,
+    );
     if (hasExplicitLights && meshes.length) {
       scene.environmentIntensity = 0;
       meshes.forEach(mesh => {
@@ -287,6 +301,12 @@ export class IIIFSceneBuilderService {
               )
               .map(camera => this.describeCamera(camera, annotationPositions, meshes))
           : [],
+      activateComment: (commentId: string) => {
+        const comment = model.comments.find(c => c.annotationId === commentId);
+        for (const step of comment?.activationSteps ?? []) {
+          for (const action of step.actions) setVisible(step.annotationId, action === 'show');
+        }
+      },
       describeLights: () =>
         model.lights
           .filter((_, index) => builtLights[index])

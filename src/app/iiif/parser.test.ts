@@ -912,3 +912,133 @@ describe('parseManifest – languages', () => {
     expect(model.cameras[0].labelMap).toEqual({ en: ['Front'], es: ['Frente'] });
   });
 });
+
+describe('parseManifest – activating actions on models and lights', () => {
+  const S = 'https://example.org/scene';
+  const scene = { id: S, type: 'Scene' };
+  const at = (x: number, y: number, z: number) => ({
+    type: 'SpecificResource',
+    source: scene,
+    selector: [{ type: 'PointSelector', x, y, z }],
+  });
+  const comment = (id: string) => ({
+    id,
+    type: 'Annotation',
+    motivation: ['commenting'],
+    body: { type: 'TextualBody', value: id.split('/').pop() },
+    target: at(0, 0, 0),
+  });
+  const activating = (id: string, target: string, steps: Array<[string, string[]]>) => ({
+    id,
+    type: 'Annotation',
+    motivation: ['activating'],
+    target: { id: target, type: 'Annotation' },
+    body: steps.map(([source, action]) => ({
+      type: 'SpecificResource',
+      source: { id: source, type: 'Annotation' },
+      action,
+    })),
+  });
+  const manifest = (annotations: unknown[]) => ({
+    id: 'https://example.org/m',
+    type: 'Manifest',
+    label: { none: ['m'] },
+    items: [
+      {
+        ...scene,
+        items: [
+          {
+            id: 'https://example.org/p',
+            type: 'AnnotationPage',
+            items: [
+              {
+                id: 'https://example.org/anno/mandible',
+                type: 'Annotation',
+                motivation: ['painting'],
+                body: { id: 'https://example.org/mandible.glb', type: 'Model' },
+                target: scene,
+              },
+              {
+                id: 'https://example.org/anno/lamp',
+                type: 'Annotation',
+                motivation: ['painting'],
+                behavior: ['hidden'],
+                body: { type: 'PointLight' },
+                target: at(0, 2, 0),
+              },
+              {
+                id: 'https://example.org/anno/camera',
+                type: 'Annotation',
+                motivation: ['painting'],
+                behavior: ['hidden'],
+                body: { id: 'https://example.org/camera', type: 'PerspectiveCamera' },
+                target: at(0, 0, 5),
+              },
+            ],
+          },
+        ],
+        annotations: [{ id: 'https://example.org/c', type: 'AnnotationPage', items: annotations }],
+      },
+    ],
+  });
+
+  test('marks painting annotations with behavior hidden', () => {
+    const model = parseManifest(manifest([]));
+    expect(model.models[0].hidden).toBeUndefined();
+    expect(model.lights[0].hidden).toBe(true);
+  });
+
+  test('collects show/hide steps on models and lights for the targeted comment, in order', () => {
+    const model = parseManifest(
+      manifest([
+        comment('https://example.org/comment/hamulus'),
+        activating('https://example.org/act/1', 'https://example.org/comment/hamulus', [
+          ['https://example.org/anno/mandible', ['hide']],
+          ['https://example.org/anno/lamp', ['show']],
+        ]),
+      ]),
+    );
+    expect(model.comments[0].activationSteps).toEqual([
+      { annotationId: 'https://example.org/anno/mandible', actions: ['hide'] },
+      { annotationId: 'https://example.org/anno/lamp', actions: ['show'] },
+    ]);
+    expect(model.comments[0].cameraAnnotationId).toBeUndefined();
+    expect(model.warnings).toEqual([]);
+  });
+
+  test('a camera step still links the camera, next to show/hide steps', () => {
+    const model = parseManifest(
+      manifest([
+        comment('https://example.org/comment/tooth'),
+        activating('https://example.org/act/2', 'https://example.org/comment/tooth', [
+          ['https://example.org/anno/camera', ['show', 'enable', 'select']],
+          ['https://example.org/anno/mandible', ['show']],
+        ]),
+      ]),
+    );
+    expect(model.comments[0].cameraAnnotationId).toBe('https://example.org/anno/camera');
+    expect(model.comments[0].activationSteps).toEqual([
+      { annotationId: 'https://example.org/anno/mandible', actions: ['show'] },
+    ]);
+    expect(model.warnings).toEqual([]);
+  });
+
+  test('warns about unsupported actions and keeps the supported ones', () => {
+    const model = parseManifest(
+      manifest([
+        comment('https://example.org/comment/x'),
+        activating('https://example.org/act/3', 'https://example.org/comment/x', [
+          ['https://example.org/anno/mandible', ['disable', 'hide']],
+          ['https://example.org/anno/lamp', ['start']],
+        ]),
+      ]),
+    );
+    expect(model.comments[0].activationSteps).toEqual([
+      { annotationId: 'https://example.org/anno/mandible', actions: ['hide'] },
+    ]);
+    expect(model.warnings).toEqual([
+      'Activating annotation https://example.org/act/3: action(s) disable on https://example.org/anno/mandible are not supported',
+      'Activating annotation https://example.org/act/3: action(s) start on https://example.org/anno/lamp are not supported',
+    ]);
+  });
+});

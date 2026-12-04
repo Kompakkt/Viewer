@@ -92,8 +92,8 @@ annotations editor).
 - **Comments and cameras:** a comment points to its camera in two ways, both exported and both understood on
   import: a `scope` reference to the camera's painting annotation (as in the IIIF 3D examples; references to the
   camera resource are understood on import, too), and an `activating` annotation (target: the comment, body:
-  the hidden camera annotation, `action: ["show", "enable", "select"]`) in the comments' AnnotationPage. The
-  `action` list itself is not evaluated on import. On import, the `lookAt` of cameras and lights may reference a
+  the hidden camera annotation, `action: ["show", "enable", "select"]`) in the comments' AnnotationPage. On
+  import, the `lookAt` of cameras and lights may reference a
   model or a comment annotation as well as a point; a comment camera without `lookAt` looks along its
   RotateTransforms (orbiting the point of its view ray nearest the comment), or at the comment without rotation.
 - **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
@@ -120,9 +120,14 @@ annotations editor).
   from imported IIIF 3D examples (IDs rewritten from `localhost` to their raw GitHub URLs), for testing other
   viewers. Their IDs are raw GitHub URLs of the branch
   `feature-iiif-support-angular-22`; update them when the branch is merged.
+- **Activating actions (import):** selecting a comment runs the `activating` annotations that target it, in
+  document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
+  with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. Other actions
+  (`enable`, `disable`, `start`, `stop`, `reset`) are skipped with a warning. The automatic selection of the first
+  comment after loading does not activate it. Not exported yet: Kompakkt has no show/hide of its own, and the
+  steps of imported scenes are not written back.
 - **Not supported on import:** nested Scenes, `exclude` and several Scenes per manifest (only the first is
-  loaded) are skipped with a warning in the console; timelines, audio and the `action` list of `activating`
-  annotations are ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
+  loaded) are skipped with a warning in the console; timelines and audio are ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
 
 ## Build
 

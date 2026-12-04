@@ -61,6 +61,8 @@ export interface IIIFSceneExport {
   describeCameraAlternatives: () => ExportCamera[];
   /** The manifest's lights */
   describeLights: () => ExportLight[];
+  /** Applies the show/hide steps of activating annotations targeting a comment */
+  activateComment: (commentAnnotationId: string) => void;
 }
 
 export type QualitySetting = 'low' | 'medium' | 'high' | 'raw';
@@ -161,6 +163,11 @@ export class ProcessingService {
 
   /** Models of the imported IIIF scene, tied to the entity created for it. */
   private iiifScene?: { entity: IEntity } & IIIFSceneExport;
+
+  /** A comment of an imported IIIF scene was activated (selected): run its activating annotations. */
+  public activateIIIFComment(commentAnnotationId: string) {
+    this.getIIIFScene(this.entity())?.activateComment(commentAnnotationId);
+  }
 
   /** Exportable content of the entity if it is an imported IIIF scene, otherwise undefined. */
   public getIIIFScene(entity: IEntity | undefined): IIIFSceneExport | undefined {
@@ -558,6 +565,7 @@ export class ProcessingService {
         describeCamera: result.describeCamera,
         describeCameraAlternatives: result.describeCameraAlternatives,
         describeLights: result.describeLights,
+        activateComment: result.activateComment,
       };
       // Settings must be in place before updateActiveEntity: the
       // EntitySettingsService setup effect reads them as untracked state.

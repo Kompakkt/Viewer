@@ -198,13 +198,18 @@ const refId = (ref: unknown): string | undefined =>
       : undefined;
 
 /**
- * Ids of the resources an activating annotation acts on: the source of each SpecificResource
- * body (usually a camera annotation), or the body itself when it is a plain reference.
+ * The steps of an activating annotation, in order: the resource each body acts on (the source of a
+ * SpecificResource body, or the body itself when it is a plain reference) and its `action` list.
  */
-const activatedIds = (annotation: Json): string[] =>
-  asArray<Json>(annotation['body'])
-    .map(body => (body?.['type'] === 'SpecificResource' ? refId(body['source']) : refId(body)))
-    .filter((id): id is string => id !== undefined);
+const activationSteps = (annotation: Json): Array<{ source: string; actions: string[] }> =>
+  asArray<Json>(annotation['body']).flatMap(body => {
+    const source = body?.['type'] === 'SpecificResource' ? refId(body['source']) : refId(body);
+    if (source === undefined) return [];
+    const actions = asArray<unknown>(body?.['action']).filter(
+      (a): a is string => typeof a === 'string',
+    );
+    return [{ source, actions }];
+  });
 
 const findCamera = (cameras: IIIFCameraItem[], id?: string, resourceId?: string) =>
   cameras.find(
@@ -287,6 +292,7 @@ const parsePainting = (
       }
       model.models.push({
         annotationId: id,
+        ...(annotationHidden ? { hidden: true } : {}),
         url: source['id'],
         format: typeof source['format'] === 'string' ? source['format'] : undefined,
         transforms,
@@ -312,6 +318,7 @@ const parsePainting = (
     } else if (LIGHT_KINDS[type]) {
       model.lights.push({
         annotationId: id,
+        ...(annotationHidden ? { hidden: true } : {}),
         kind: LIGHT_KINDS[type],
         ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
         color: typeof source['color'] === 'string' ? hexToRgb(source['color']) : undefined,
@@ -412,7 +419,11 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
   ];
 
   const pendingScopes: Array<{ comment: IIIFComment; refs: ScopeRef[] }> = [];
-  const activations: Array<{ id: string; targets: string[]; refs: ScopeRef[] }> = [];
+  const activations: Array<{
+    id: string;
+    targets: string[];
+    steps: Array<{ source: string; actions: string[] }>;
+  }> = [];
   let annotationCount = 0;
 
   for (const page of pages) {
@@ -450,7 +461,7 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
           targets: asArray(annotation['target'])
             .map(refId)
             .filter((t): t is string => t !== undefined),
-          refs: activatedIds(annotation).map(ref => ({ id: ref })),
+          steps: activationSteps(annotation),
         });
       } else if (isComment(annotation)) {
         const comment = parseComment(annotation, id, model.warnings, languages);
@@ -491,15 +502,43 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
     }
   }
 
-  // Activating annotations link a comment (target) to the camera annotation it activates (body).
-  // They are appended after the comment's own scope references, so an explicit scope wins.
+  // Activating annotations act on resources when a comment (their target) is activated. A step on
+  // a camera links the camera to the comment (appended after the comment's own scope references, so
+  // an explicit scope wins); a step on a model or light shows or hides it.
+  const isModelOrLight = (id: string) =>
+    model.models.some(m => m.annotationId === id) || model.lights.some(l => l.annotationId === id);
   for (const activation of activations) {
     const pending = pendingScopes.filter(p => activation.targets.includes(p.comment.annotationId));
     if (!pending.length) {
       model.warnings.push(`Activating annotation ${activation.id} does not target a known comment`);
       continue;
     }
-    pending.forEach(p => p.refs.push(...activation.refs));
+    for (const step of activation.steps) {
+      if (isModelOrLight(step.source)) {
+        const actions = step.actions.filter(
+          (a): a is 'show' | 'hide' => a === 'show' || a === 'hide',
+        );
+        const ignored = step.actions.filter(a => a !== 'show' && a !== 'hide');
+        if (ignored.length) {
+          model.warnings.push(
+            `Activating annotation ${activation.id}: action(s) ${ignored.join(', ')} on ${step.source} are not supported`,
+          );
+        }
+        if (!actions.length) continue;
+        for (const p of pending) {
+          (p.comment.activationSteps ??= []).push({ annotationId: step.source, actions });
+        }
+      } else {
+        // A camera (or an unknown resource, reported when the scope is resolved below).
+        const ignored = step.actions.filter(a => !['show', 'enable', 'select'].includes(a));
+        if (ignored.length) {
+          model.warnings.push(
+            `Activating annotation ${activation.id}: action(s) ${ignored.join(', ')} on ${step.source} are not supported`,
+          );
+        }
+        pending.forEach(p => p.refs.push({ id: step.source }));
+      }
+    }
   }
 
   // Resolved after all pages are parsed, so a camera may appear after the comment referencing it.

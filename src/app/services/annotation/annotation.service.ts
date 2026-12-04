@@ -129,6 +129,9 @@ export class AnnotationService {
     compilation: undefined,
   });
 
+  /** Comment selected automatically after loading, whose activation is skipped once */
+  #skipActivationFor: string | undefined;
+
   public partialPick = signal<PartialPick | undefined>(undefined);
   public debouncedPick = computed(() => {
     const partialPick = this.partialPick();
@@ -138,6 +141,18 @@ export class AnnotationService {
   });
 
   constructor() {
+    // Imported IIIF scenes: selecting a comment runs the activating annotations that target it
+    // (e.g. showing or hiding models and lights).
+    effect(() => {
+      const id = this.selectedAnnotation()?._id;
+      if (!id) return;
+      if (id === this.#skipActivationFor) {
+        this.#skipActivationFor = undefined;
+        return;
+      }
+      untracked(() => this.processing.activateIIIFComment(id));
+    });
+
     effect(() => {
       const debouncedPick = this.debouncedPick();
       if (!debouncedPick) return;
@@ -256,7 +271,11 @@ export class AnnotationService {
         this.annotations.set(Object.values(entity.annotations) as IAnnotation[]);
       }
       const annotations = this.annotations();
-      this.setSelectedAnnotation(annotations.at(0)?._id ?? '');
+      const firstId = annotations.at(0)?._id?.toString() ?? '';
+      // The automatic selection after loading is not a user interaction: it must not run the
+      // comment's IIIF activating annotations, so the scene starts as the manifest defines it.
+      this.#skipActivationFor = firstId || undefined;
+      this.setSelectedAnnotation(firstId);
     }
   }
 

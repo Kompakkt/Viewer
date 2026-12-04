@@ -15,6 +15,8 @@ export interface IIIFModelItem {
   transforms: IIIFTransform[];
   /** PointSelector in the target of the painting annotation */
   position?: Vec3;
+  /** behavior: ["hidden"] – not shown until an activating annotation shows it */
+  hidden?: boolean;
 }
 
 export interface IIIFCanvasItem {
@@ -65,6 +67,8 @@ export type LightKind = 'ambient' | 'directional' | 'point' | 'spot';
 export interface IIIFLightItem {
   annotationId: string;
   kind: LightKind;
+  /** behavior: ["hidden"] – off until an activating annotation shows it */
+  hidden?: boolean;
   /** label as in the manifest (all languages) */
   labelMap?: LanguageMap;
   color?: RGB;
@@ -95,6 +99,15 @@ export interface IIIFComment {
   point: Vec3;
   /** ID of the camera annotation in `cameras` referenced by `scope`, resolved after parsing */
   cameraAnnotationId?: string;
+  /** show/hide steps of activating annotations targeting this comment, in document order */
+  activationSteps?: IIIFActivationStep[];
+}
+
+/** One step of an activating annotation: show or hide a model or light (by annotation id). */
+export interface IIIFActivationStep {
+  annotationId: string;
+  /** the supported actions in their order; the last one decides */
+  actions: Array<'show' | 'hide'>;
 }
 
 export interface IIIFSceneModel {
