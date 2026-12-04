@@ -124,8 +124,9 @@ annotations editor).
   document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
   with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. Other actions
   (`enable`, `disable`, `start`, `stop`, `reset`) are skipped with a warning. The automatic selection of the first
-  comment after loading does not activate it. Not exported yet: Kompakkt has no show/hide of its own, and the
-  steps of imported scenes are not written back.
+  comment after loading does not activate it. Imported scenes export their hidden models and lights
+  (`behavior: ["hidden"]`) and their show/hide steps again, one `activating` annotation per step (the 4.0
+  schema allows a single body). Kompakkt itself has no show/hide of its own.
 - **Not supported on import:** nested Scenes, `exclude` and several Scenes per manifest (only the first is
   loaded) are skipped with a warning in the console; timelines and audio are ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
 

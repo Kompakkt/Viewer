@@ -42,7 +42,7 @@ const samples: Record<string, ManifestExportInput> = {
   }),
 
   // An imported IIIF scene: several models, a Canvas, a Choice of cameras, lights as in the
-  // manifest, labels and a comment in several languages.
+  // manifest, labels, a comment in several languages and hidden resources it shows.
   'imported-scene': makeInput({
     modelUrl: undefined,
     modelTransform: undefined,
@@ -55,7 +55,7 @@ const samples: Record<string, ManifestExportInput> = {
           translation: { x: 0, y: 0.18, z: 0 },
         },
       },
-      { url: 'https://example.org/whale_cranium.glb' },
+      { url: 'https://example.org/whale_cranium.glb', sourceId: 'src/cranium', hidden: true },
     ],
     canvases: [
       {
@@ -91,6 +91,8 @@ const samples: Record<string, ManifestExportInput> = {
       { kind: 'ambient', label: { en: ['Green'] }, color: { r: 0, g: 255, b: 0 }, intensity: 0.5 },
       {
         kind: 'spot',
+        sourceId: 'src/spot',
+        hidden: true,
         position: { x: 0, y: 3, z: 1 },
         lookAt: { x: 0, y: 0, z: 0 },
         angle: 20,
@@ -100,6 +102,13 @@ const samples: Record<string, ManifestExportInput> = {
     ],
     labels: { manifest: { en: ['Whale'], es: ['Ballena'] } },
     annotations: [makeAnnotation('tooth', 1, 'Tooth', '', { x: 0, y: 0.07, z: 0.23 })],
+    // Show/hide steps of imported activating annotations (comment "tooth").
+    commentActivations: {
+      tooth: [
+        { sourceId: 'src/cranium', actions: ['show'] },
+        { sourceId: 'src/spot', actions: ['show'] },
+      ],
+    },
     commentSources: {
       tooth: {
         title: 'Tooth',

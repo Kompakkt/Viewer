@@ -893,3 +893,62 @@ describe('exportManifest – SpecificResource ids', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('exportManifest – activating show/hide steps of an imported scene', () => {
+  const models = [
+    { url: 'https://example.org/mandible.glb', sourceId: 'src/mandible' },
+    { url: 'https://example.org/cranium.glb', sourceId: 'src/cranium', hidden: true },
+  ];
+  const lights = [
+    { kind: 'spot' as const, sourceId: 'src/spot', hidden: true, position: { x: 0, y: 1, z: 0 } },
+  ];
+  const annotation = makeAnnotation('tooth', 1, 'Tooth', '', { x: 0, y: 0, z: 0 });
+  const input = makeInput({
+    modelUrl: undefined,
+    modelTransform: undefined,
+    models,
+    lights,
+    annotations: [annotation],
+    commentActivations: {
+      tooth: [
+        { sourceId: 'src/cranium', actions: ['show'] },
+        { sourceId: 'src/spot', actions: ['show'] },
+        { sourceId: 'src/unknown', actions: ['hide'] },
+      ],
+    },
+  });
+
+  test('exports behavior hidden on hidden models and lights', () => {
+    const { scene } = sceneOf(input);
+    const byId = (id: string) => scene.items[0].items.find((a: any) => a.id === id);
+    expect(byId(`${SCENE}/anno/model/1`).behavior).toBeUndefined();
+    expect(byId(`${SCENE}/anno/model/2`).behavior).toEqual(['hidden']);
+    expect(byId(`${SCENE}/anno/light/1`).behavior).toEqual(['hidden']);
+  });
+
+  test('exports one activating annotation per step, after the camera activation, with exported ids', () => {
+    const { scene, warnings } = sceneOf(input);
+    const activations = activationsOf(scene);
+    expect(activations.map((a: any) => a.id)).toEqual([
+      `${SCENE}/activating/tooth`,
+      `${SCENE}/activating/tooth/step/1`,
+      `${SCENE}/activating/tooth/step/2`,
+    ]);
+    expect(activations[1]).toEqual({
+      id: `${SCENE}/activating/tooth/step/1`,
+      type: 'Annotation',
+      motivation: ['activating'],
+      target: { id: `${SCENE}/comment/tooth`, type: 'Annotation' },
+      body: {
+        id: `${SCENE}/activating/tooth/step/1/body`,
+        type: 'SpecificResource',
+        source: { id: `${SCENE}/anno/model/2`, type: 'Annotation' },
+        action: ['show'],
+      },
+    });
+    expect(activations[2].body.source.id).toBe(`${SCENE}/anno/light/1`);
+    expect(warnings).toContain(
+      'Annotation tooth: activation of unknown resource src/unknown skipped',
+    );
+  });
+});

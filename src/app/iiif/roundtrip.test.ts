@@ -413,3 +413,130 @@ describe('round trip: activating annotations', () => {
     expect(model.warnings.filter(w => w.includes('ctivating'))).toEqual([]);
   });
 });
+
+describe('round trip: activating show/hide steps', () => {
+  test('hidden state and steps survive import → export → import', () => {
+    const S = 'https://example.org/scene';
+    const scene = { id: S, type: 'Scene' };
+    const original = parseManifest({
+      id: 'https://example.org/m',
+      type: 'Manifest',
+      label: { none: ['m'] },
+      items: [
+        {
+          ...scene,
+          items: [
+            {
+              id: 'https://example.org/p',
+              type: 'AnnotationPage',
+              items: [
+                {
+                  id: 'https://example.org/anno/mandible',
+                  type: 'Annotation',
+                  motivation: ['painting'],
+                  body: { id: 'https://example.org/mandible.glb', type: 'Model' },
+                  target: scene,
+                },
+                {
+                  id: 'https://example.org/anno/spot',
+                  type: 'Annotation',
+                  motivation: ['painting'],
+                  behavior: ['hidden'],
+                  body: { type: 'SpotLight', angle: 20 },
+                  target: {
+                    type: 'SpecificResource',
+                    source: scene,
+                    selector: [{ type: 'PointSelector', x: 0, y: 1, z: 0 }],
+                  },
+                },
+              ],
+            },
+          ],
+          annotations: [
+            {
+              id: 'https://example.org/c',
+              type: 'AnnotationPage',
+              items: [
+                {
+                  id: 'https://example.org/comment/tooth',
+                  type: 'Annotation',
+                  motivation: ['commenting'],
+                  body: { type: 'TextualBody', value: 'Tooth' },
+                  target: {
+                    type: 'SpecificResource',
+                    source: scene,
+                    selector: [{ type: 'PointSelector', x: 0, y: 0, z: 0 }],
+                  },
+                },
+                {
+                  id: 'https://example.org/act',
+                  type: 'Annotation',
+                  motivation: ['activating'],
+                  target: { id: 'https://example.org/comment/tooth', type: 'Annotation' },
+                  body: [
+                    {
+                      type: 'SpecificResource',
+                      source: { id: 'https://example.org/anno/mandible', type: 'Annotation' },
+                      action: ['hide'],
+                    },
+                    {
+                      type: 'SpecificResource',
+                      source: { id: 'https://example.org/anno/spot', type: 'Annotation' },
+                      action: ['show'],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const comment = original.comments[0];
+    const annotation = commentToAnnotation(
+      comment,
+      1,
+      { position: { x: 0, y: 0, z: 5 }, target: comment.point } as any,
+      { x: 0, y: 1, z: 0 },
+    );
+    const exported = exportManifest(
+      makeInput({
+        modelUrl: undefined,
+        modelTransform: undefined,
+        models: original.models.map(m => ({
+          url: m.url,
+          sourceId: m.annotationId,
+          hidden: m.hidden,
+        })),
+        lights: original.lights.map(l => ({
+          kind: l.kind,
+          sourceId: l.annotationId,
+          hidden: l.hidden,
+          position: l.position,
+          angle: l.angle,
+        })),
+        annotations: [annotation],
+        commentActivations: {
+          [comment.annotationId]: comment.activationSteps!.map(s => ({
+            sourceId: s.annotationId,
+            actions: s.actions,
+          })),
+        },
+      }),
+    ).manifest;
+    const reimported = parseManifest(JSON.parse(JSON.stringify(exported)));
+    expect(reimported.models[0].hidden).toBeUndefined();
+    expect(reimported.lights[0].hidden).toBe(true);
+    const steps = reimported.comments[0].activationSteps!;
+    expect(
+      steps.map(s => [
+        reimported.models.some(m => m.annotationId === s.annotationId) ? 'model' : 'light',
+        s.actions,
+      ]),
+    ).toEqual([
+      ['model', ['hide']],
+      ['light', ['show']],
+    ]);
+    expect(reimported.warnings).toEqual([]);
+  });
+});

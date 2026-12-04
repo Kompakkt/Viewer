@@ -34,6 +34,16 @@ export interface ExportModel {
   url: string;
   /** Effective placement in IIIF space (see `modelTransform`); without it, no transform is exported. */
   transform?: IIIFModelTransform;
+  /** id of the painting annotation in an imported manifest, for `commentActivations` */
+  sourceId?: string;
+  /** behavior: ["hidden"] (shown by an activating annotation) */
+  hidden?: boolean;
+}
+
+/** A show/hide step of an imported activating annotation; `sourceId` names a model or light. */
+export interface ExportActivationStep {
+  sourceId: string;
+  actions: string[];
 }
 
 /** A Canvas painted into the Scene (from an imported IIIF scene). All vectors in IIIF space. */
@@ -67,6 +77,10 @@ export interface ExportCamera {
 /** A light of an imported IIIF scene, IIIF space. */
 export interface ExportLight {
   kind: LightKind;
+  /** id of the painting annotation in an imported manifest, for `commentActivations` */
+  sourceId?: string;
+  /** behavior: ["hidden"] (switched on by an activating annotation) */
+  hidden?: boolean;
   label?: LanguageMap;
   /** PointSelector of the target */
   position?: Vec3;
@@ -130,6 +144,11 @@ export interface ManifestExportInput {
    * exported with its original TextualBodies (languages, formats, a Choice of languages).
    */
   commentSources?: Record<string, CommentSource>;
+  /**
+   * Show/hide steps of imported activating annotations, by comment (annotation id), in order.
+   * Each step is exported as an activating annotation targeting the comment.
+   */
+  commentActivations?: Record<string, ExportActivationStep[]>;
   /** HTTP(S) viewer URL of the entity, used as manifest id */
   manifestId: string;
   /** HTTP(S) prefix for all other ids */
@@ -334,6 +353,8 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     (input.modelUrl ? [{ url: input.modelUrl, transform: input.modelTransform }] : []);
   if (!models.length && !input.canvases?.length) warnings.push('No model to export');
 
+  /** Imported painting annotation id → id of the exported painting annotation (for activations) */
+  const exportedIds = new Map<string, string>();
   const painting: Annotation[] = models.map((model, index) => {
     if (!isPublicUrl(model.url)) warnings.push(`Model URL is not publicly reachable: ${model.url}`);
     const format = modelFormatFromUrl(model.url);
@@ -358,10 +379,14 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         : undefined;
     if (position) transforms = transforms.slice(0, -1);
 
+    const annotationId =
+      models.length > 1 ? `${sceneId}/anno/model/${index + 1}` : `${sceneId}/anno/model`;
+    if (model.sourceId) exportedIds.set(model.sourceId, annotationId);
     return {
-      id: models.length > 1 ? `${sceneId}/anno/model/${index + 1}` : `${sceneId}/anno/model`,
+      id: annotationId,
       type: 'Annotation',
       motivation: ['painting'],
+      ...(model.hidden ? { behavior: ['hidden'] } : {}),
       body: transforms.length
         ? { type: 'SpecificResource', source: modelResource, transform: transforms }
         : modelResource,
@@ -505,10 +530,13 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       type: TRANSFORM_TYPES[kind],
       ...value,
     }));
+    const annotationId = `${sceneId}/anno/light/${index + 1}`;
+    if (light.sourceId) exportedIds.set(light.sourceId, annotationId);
     painting.push({
-      id: `${sceneId}/anno/light/${index + 1}`,
+      id: annotationId,
       type: 'Annotation',
       motivation: ['painting'],
+      ...(light.hidden ? { behavior: ['hidden'] } : {}),
       body: transforms.length
         ? { type: 'SpecificResource', source: resource, transform: transforms }
         : resource,
@@ -635,6 +663,32 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       } else {
         warnings.push(`Annotation ${label0}: no camera perspective, exported without a camera`);
       }
+      // Imported show/hide steps: one activating annotation per step (a single body, as the
+      // 4.0 schema requires), after the comment's camera activation.
+      const steps =
+        rawId === undefined || rawId === null
+          ? []
+          : (input.commentActivations?.[String(rawId)] ?? []);
+      steps.forEach((step, stepIndex) => {
+        const sourceId = exportedIds.get(step.sourceId);
+        if (!sourceId) {
+          warnings.push(
+            `Annotation ${label0}: activation of unknown resource ${step.sourceId} skipped`,
+          );
+          return;
+        }
+        activations.push({
+          id: `${sceneId}/activating/${key}/step/${stepIndex + 1}`,
+          type: 'Annotation',
+          motivation: ['activating'],
+          target: { id: `${sceneId}/comment/${key}`, type: 'Annotation' },
+          body: {
+            type: 'SpecificResource',
+            source: { id: sourceId, type: 'Annotation' },
+            action: step.actions,
+          },
+        });
+      });
       const source =
         rawId === undefined || rawId === null ? undefined : input.commentSources?.[String(rawId)];
       const unchanged =

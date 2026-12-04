@@ -59,6 +59,10 @@ export interface IIIFBuildResult {
 export interface IIIFLoadedModel {
   url: string;
   meshes: AbstractMesh[];
+  /** id of the painting annotation in the imported manifest */
+  annotationId: string;
+  /** behavior: ["hidden"] in the imported manifest */
+  hidden?: boolean;
 }
 
 export interface IIIFCameraChoice {
@@ -228,7 +232,12 @@ export class IIIFSceneBuilderService {
       const firstMesh = meshes.length;
       const node = await this.buildModel(item, meshes);
       if (!node) continue;
-      loadedModels.push({ url: item.url, meshes: meshes.slice(firstMesh) });
+      loadedModels.push({
+        url: item.url,
+        meshes: meshes.slice(firstMesh),
+        annotationId: item.annotationId,
+        ...(item.hidden ? { hidden: true } : {}),
+      });
       transformNodes.push(node);
       modelNodes.set(item.annotationId, node);
       annotationPositions.set(item.annotationId, node.position.clone());
@@ -474,6 +483,8 @@ export class IIIFSceneBuilderService {
     const lookAt = this.resolveLookAt(light, positions);
     return {
       kind: light.kind,
+      sourceId: light.annotationId,
+      ...(light.hidden ? { hidden: true } : {}),
       ...(light.labelMap ? { label: light.labelMap } : {}),
       ...(light.position ? { position: light.position } : {}),
       ...(lookAt ? { lookAt: pointToIIIF({ x: lookAt.x, y: lookAt.y, z: lookAt.z }) } : {}),

@@ -97,6 +97,7 @@ export class AnnotationsEditorComponent {
       | 'lights'
       | 'labels'
       | 'commentSources'
+      | 'commentActivations'
     >;
 
     const iiifScene = this.processing.getIIIFScene(entity);
@@ -107,7 +108,12 @@ export class AnnotationsEditorComponent {
         models: iiifScene.models.map(model => {
           const placement = getEffectiveModelTransform(model.meshes);
           placementWarnings.push(...placement.warnings);
-          return { url: toAbsolute(model.url), transform: placement.transform };
+          return {
+            url: toAbsolute(model.url),
+            transform: placement.transform,
+            sourceId: model.annotationId,
+            ...(model.hidden ? { hidden: true } : {}),
+          };
         }),
         canvases: iiifScene.canvases.map(({ canvas, transforms, position, polygonZ }) => ({
           canvas,
@@ -120,6 +126,18 @@ export class AnnotationsEditorComponent {
         lights: iiifScene.describeLights(),
         // Languages of the imported manifest are kept while the texts are unchanged.
         labels: entity.name === iiifScene.name ? iiifScene.labels : undefined,
+        // Show/hide steps of imported activating annotations, by comment.
+        commentActivations: Object.fromEntries(
+          iiifScene.comments
+            .filter(comment => comment.activationSteps?.length)
+            .map(comment => [
+              comment.annotationId,
+              comment.activationSteps!.map(step => ({
+                sourceId: step.annotationId,
+                actions: step.actions,
+              })),
+            ]),
+        ),
         commentSources: Object.fromEntries(
           iiifScene.comments.map(({ annotationId, title, description, bodies }) => [
             annotationId,
