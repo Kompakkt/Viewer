@@ -1,7 +1,13 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 
-import { Collection, isAnnotation, isCompilation, isEntity } from '@kompakkt/common';
+import {
+  Collection,
+  isAnnotation,
+  isCompilation,
+  isDigitalEntity,
+  isEntity,
+} from '@kompakkt/common';
 import {
   paths,
   PathParams,
@@ -142,6 +148,14 @@ export class BackendService {
       pathParams: { collection: Collection.entity, identifier },
       queryParams: {},
     }).then(response => (isEntity(response) ? response : undefined));
+  }
+
+  /** The digital entity (metadata) of an entity, resolved by the server. */
+  public async getDigitalEntity(identifier: string) {
+    return this.createGet('/server/api/v1/get/find/{collection}/{identifier}', {
+      pathParams: { collection: Collection.digitalentity, identifier },
+      queryParams: {},
+    }).then(response => (isDigitalEntity(response) ? response : undefined));
   }
 
   public async getCompilation(identifier: string) {

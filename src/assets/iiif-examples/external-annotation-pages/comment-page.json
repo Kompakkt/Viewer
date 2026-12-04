@@ -1,0 +1,65 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/comment-page.json",
+  "type": "AnnotationPage",
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet",
+      "type": "Annotation",
+      "motivation": ["commenting"],
+      "body": {
+        "type": "TextualBody",
+        "value": "The helmet, loaded from an external AnnotationPage.",
+        "format": "text/plain",
+        "label": {
+          "en": ["Helmet"]
+        }
+      },
+      "target": {
+        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/helmet/target",
+        "type": "SpecificResource",
+        "source": {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
+          "type": "Scene"
+        },
+        "selector": [
+          {
+            "type": "PointSelector",
+            "x": 0.006,
+            "y": 3.498,
+            "z": 0.703
+          }
+        ]
+      }
+    },
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/glove",
+      "type": "Annotation",
+      "motivation": ["commenting"],
+      "body": {
+        "type": "TextualBody",
+        "value": "The right glove, from the same external AnnotationPage.",
+        "format": "text/plain",
+        "label": {
+          "en": ["Glove"]
+        }
+      },
+      "target": {
+        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/comment/glove/target",
+        "type": "SpecificResource",
+        "source": {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
+          "type": "Scene"
+        },
+        "selector": [
+          {
+            "type": "PointSelector",
+            "x": 1.075,
+            "y": 1.894,
+            "z": 0.204
+          }
+        ]
+      }
+    }
+  ]
+}

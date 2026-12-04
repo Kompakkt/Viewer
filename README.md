@@ -43,6 +43,106 @@ export const environment = {
 
 Adjust `server_url` to the URL of the Kompakkt server you want the viewer to talk to, and `repo_url` to the corresponding Kompakkt.Repo instance.
 
+## URL parameters
+
+The viewer is configured through query parameters, e.g. `http://localhost:4200/viewer/?entity=<id>&mode=explore`.
+They are read once, after the router's initial navigation has finished.
+
+| Parameter                     | Values                                                         | Description                                                                                                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity` (alias `model`)      | entity ID                                                      | Loads an entity from the backend.                                                                                                                                                              |
+| `compilation`                 | compilation ID                                                 | Loads a compilation from the backend (together with `entity`: opens that entity of the compilation).                                                                                           |
+| `mode`                        | `explore`, `annotation`, `open`, `upload`, `edit`, `iiif-demo` | UI mode. Without it, only the scene is shown. `upload`, `edit` and `annotation` (with `entity` or `compilation`) require a login. `iiif-demo` loads no entity and opens the IIIF import panel. |
+| `quality`                     | `low` (default), `medium`, `high`, `raw`                       | Model resolution to load.                                                                                                                                                                      |
+| `locale`                      | `en`, `de`, `fr`, `it`, `es`, `mn`                             | Initial UI language (default `en`, regional tags like `de-DE` work too); also the preferred language for multilingual IIIF texts.                                                              |
+| `transparent`                 | any non-empty value                                            | Transparent background (e.g. for embedding).                                                                                                                                                   |
+| `manifest` (alias `document`) | URL of a IIIF Presentation 4.0 manifest                        | Imports the manifest's Scene (standalone mode). Takes precedence over all loading parameters above. The viewer keeps this parameter in sync with the manifest picked in the import panel.      |
+| `standalone`                  | any non-empty value                                            | Standalone mode without a backend: loads a model from `endpoint` and/or `resource`.                                                                                                            |
+| `endpoint`, `resource`        | URL, path or Base64                                            | Standalone model: with both set, the model URL is `<endpoint>/<resource>`; otherwise the one that is set (Base64 is decoded).                                                                  |
+| `settings`, `annotations`     | URL, JSON file name relative to the endpoint, or Base64 JSON   | Standalone mode: entity settings and annotations for the model.                                                                                                                                |
+| `minimal`                     | any non-empty value                                            | Standalone mode: hides the sidenav and the settings and annotation editors.                                                                                                                    |
+
+Examples:
+
+```text
+/viewer/?manifest=https://raw.githubusercontent.com/IIIF/3d/main/manifests/1_basic_model_in_scene/model_origin.json
+/viewer/?mode=iiif-demo
+/viewer/?standalone=true&endpoint=https://example.org/models&resource=model.glb&settings=settings.json
+```
+
+## IIIF Presentation API 4.0
+
+The viewer imports 3D Scenes from IIIF 4.0 manifests (`?manifest=<URL>`, or the import panel in `?mode=iiif-demo`)
+and exports 3D objects with their annotations as IIIF 4.0 manifests ("Export as IIIF 4.0 manifest" in the
+annotations editor).
+
+- **Code:** `src/app/iiif/`. The parser, the exporter and the placement math are Babylon-free; only
+  `scene-builder.ts` builds the Babylon scene. Coordinate and placement conventions are documented in
+  `coordinates.ts`, `placement.ts` and `canvas-placement.ts`.
+- **Tests:** `bun run test`. The upstream example manifests are only tested when the submodule is initialized
+  (`git submodule update --init demos/iiif-3d`); otherwise these tests are skipped.
+- **Validation:** exported manifests pass the official [IIIF Presentation Validator](https://github.com/IIIF/presentation-validator)
+  for version 4.0 (the IIIF 3D examples are checked with it, too). To check an export locally:
+  `pip install git+https://github.com/IIIF/presentation-validator` and
+  `iiif-validator validate --version 4.0 <manifest.json>`. The 4.0 schema requires an `id` on every
+  SpecificResource; the export derives them from the annotation (`…/target`, `…/body`). In CI,
+  `.github/workflows/iiif-validate.yml` validates sample exports (`bun run iiif:sample-exports`) and
+  `src/assets/iiif-examples/` on every change to the IIIF code.
+- **IDs:** the exported manifest ID is the viewer URL of the entity (`…/viewer/?entity=<id>`); all other IDs
+  live under `…/viewer/iiif/<id>/…`. These URLs are not served (yet), so exported manifests cannot be
+  dereferenced by their IDs. A comment keeps its Kompakkt id in its IDs (`…/comment/<id>`); comments of an
+  imported scene, whose ids are URLs, are numbered by their position instead (`…/comment/1`).
+- **Comments and cameras:** a comment points to its camera in two ways, both exported and both understood on
+  import: a `scope` reference to the camera's painting annotation (as in the IIIF 3D examples; references to the
+  camera resource are understood on import, too), and an `activating` annotation (target: the comment, body:
+  the hidden camera annotation, `action: ["show", "enable", "select"]`) in the comments' AnnotationPage. On
+  import, the `lookAt` of cameras and lights may reference a
+  model or a comment annotation as well as a point; a comment camera without `lookAt` looks along its
+  RotateTransforms (orbiting the point of its view ray nearest the comment), or at the comment without rotation.
+- **Descriptive metadata:** the export writes the Manifest's `summary` (description), `metadata` (title, persons and
+  institutions with their roles, type, discipline, tags, dimensions, creation, external identifiers and links,
+  references, licence), `requiredStatement` (licence attribution) and `rights` (the licence as a Creative Commons
+  or RightsStatements.org URI) from the entity's digital entity, fetched from the server if needed. Kompakkt
+  stores no language for these texts, so values use `none`. Imported scenes keep the descriptive properties of
+  their manifest (`summary`, `metadata`, `requiredStatement`, `rights`, `provider`, `homepage`, `seeAlso`,
+  `thumbnail`) as they are. The info panel of the sidenav (ⓘ) shows these properties in the viewer's language:
+  those of an imported manifest, or for a Kompakkt object those derived from its digital entity. HTML in values
+  is shown as plain text.
+- **Model placement:** the export writes where a model is actually displayed (after Kompakkt's auto-placement),
+  not the raw entity settings.
+- **Imported scenes** are exported with all their models, their Canvases (placed as in the imported manifest),
+  their lights (as in the manifest; a `lookAt` annotation becomes a point) and the manifest's default camera as
+  displayed, including an OrthographicCamera with its `viewHeight` and the other cameras of a Choice of cameras
+  (sharing the default camera's position). Lights added in Kompakkt follow them.
+- **Languages:** labels and multilingual comments (a `Choice` of TextualBodies with `language`) are shown in the
+  viewer's language. An imported manifest keeps its labels and comment languages on export as long as the
+  entity name and the comment texts are unchanged; texts written in Kompakkt are exported with the language
+  `none`.
+- **Lights:** Ambient, Point, Spot and Directional lights are exported with colour and intensity (clamped to
+  0..1); Spot and Directional lights point along their rotation via `lookAt`, a Spot light's cone as IIIF's half
+  angle. Kompakkt's Ambient light is hemispheric, which IIIF cannot express, so its direction is dropped.
+- **Not exported:** the normal at the annotation point, the preview image, `validated`; Canvases, orthographic
+  cameras and a Choice of cameras only exist for imported scenes.
+- **External AnnotationPages** (referenced by `id` only) are loaded before parsing, for the Scene, the Manifest's
+  `annotations` and Canvases; pages that fail to load are skipped with a warning, further pages (`next`) are not
+  followed. The 4.0 schema only allows referenced pages in `annotations`; referenced `items` pages are loaded
+  anyway, for robustness.
+- **Own examples:** `src/assets/iiif-examples/` holds example manifests for features without an upstream example
+  (listed under "Kompakkt Examples" in the import panel; the panel's examples are listed in
+  `src/app/iiif/example-manifests.ts`). `kompakkt-exports/` holds manifests exported by the viewer
+  from imported IIIF 3D examples (IDs rewritten from `localhost` to their raw GitHub URLs), for testing other
+  viewers. Their IDs are raw GitHub URLs of `main` (`KOMPAKKT_EXAMPLES_BRANCH` in `example-manifests.ts` builds
+  the panel's URLs of the same files).
+- **Activating actions (import):** selecting a comment runs the `activating` annotations that target it, in
+  document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
+  with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. Other actions
+  (`enable`, `disable`, `start`, `stop`, `reset`) are skipped with a warning. The automatic selection of the first
+  comment after loading does not activate it. Imported scenes export their hidden models and lights
+  (`behavior: ["hidden"]`) and their show/hide steps again, one `activating` annotation per step (the 4.0
+  schema allows a single body). Kompakkt itself has no show/hide of its own.
+- **Not supported on import:** nested Scenes, `exclude` and several Scenes per manifest (only the first is
+  loaded) are skipped with a warning in the console; timelines and audio are ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
+
 ## Build
 
 Run `bun run build` to build the project. The build artifacts will be stored in the `dist/viewer/` directory.

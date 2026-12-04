@@ -6,6 +6,7 @@ import { EntityFeatureAnimationsComponent } from '../entity-feature-animations/e
 import { EntityFeatureSettingsComponent } from '../entity-feature-settings/entity-feature-settings.component';
 import { AnnotationsEditorComponent } from '../entity-feature-annotations/annotations-editor/annotations-editor.component';
 import { PointCloudSettingsComponent } from '../point-cloud-settings/point-cloud-settings.component';
+import { IiifManifestInfoComponent } from '../iiif-manifest-info/iiif-manifest-info.component';
 
 const SIDEBAR_WIDTH_STORAGE_KEY = 'sidebarWidth';
 const SIDEBAR_MIN_WIDTH = 320;
@@ -30,6 +31,7 @@ function readStoredWidth(): number | null {
     EntityFeatureAnimationsComponent,
     CompilationBrowserComponent,
     PointCloudSettingsComponent,
+    IiifManifestInfoComponent,
   ],
   host: {
     '[class.is-open]': 'isReady()',

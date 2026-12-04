@@ -23,6 +23,7 @@ import {
 import '@babylonjs/loaders';
 import { AudioSpectrogram } from '../audio-spectrogram';
 import { IAudioContainer, IImageContainer, IVideoContainer } from '../container.interfaces';
+import { rememberLoaderMatrices } from '../../../iiif/loaded-model-placement';
 
 let counter = 0;
 const createOrClonePBRMaterial = (
@@ -83,9 +84,7 @@ export const loadPointCloud = async (
   onProgress?: (progress: ISceneLoaderProgressEvent) => void,
 ) => {
   const filename = Tools.GetFilename(rootUrl);
-  const pluginExtension = filename.includes('.')
-    ? `.${filename.split('.').at(-1)!}`
-    : undefined;
+  const pluginExtension = filename.includes('.') ? `.${filename.split('.').at(-1)!}` : undefined;
 
   // TODO: Currently, point clouds do not have a mesh for mesh settings. Using the root node somehow breaks the scene.
   return ImportMeshAsync(rootUrl, scene, { onProgress, pluginExtension });
@@ -127,6 +126,8 @@ export const load3DEntity = async (
     onProgress,
   }).then(result => {
     console.log(result);
+    // Needed by the IIIF export to derive the model's effective placement later on.
+    rememberLoaderMatrices(result.meshes);
     if (isDefault) {
       // Ignore environment lighting
       result.meshes.forEach(mesh => {

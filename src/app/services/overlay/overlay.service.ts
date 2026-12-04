@@ -6,6 +6,7 @@ export type SidenavMode =
   | 'settings'
   | 'pointCloud'
   | 'animations'
+  | 'iiifInfo'
   | '';
 export type SidenavState = { mode: SidenavMode; open: boolean };
 

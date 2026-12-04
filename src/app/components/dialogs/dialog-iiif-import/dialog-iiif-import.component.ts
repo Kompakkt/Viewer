@@ -1,0 +1,109 @@
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatDialogRef } from '@angular/material/dialog';
+import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
+import { EXAMPLE_MANIFEST_GROUPS } from '../../../iiif/example-manifests';
+import { IIIFImportService } from '../../../iiif/import.service';
+import { MessageService } from '../../../services/message/message.service';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-dialog-iiif-import',
+  templateUrl: './dialog-iiif-import.component.html',
+  styleUrls: ['./dialog-iiif-import.component.scss'],
+  imports: [CommonModule, FormsModule, ButtonComponent, ButtonRowComponent],
+})
+export class DialogIiifImportComponent {
+  // Optional so the component also works when embedded outside a MatDialog
+  private dialogRef = inject(MatDialogRef, { optional: true });
+  private iiifImport = inject(IIIFImportService);
+  private message = inject(MessageService);
+
+  manifestUrl = '';
+  manifestJsonText = '';
+  isImportingUrl = false;
+  manifestFile: File | undefined;
+  isImportingFile = false;
+
+  exampleManifestGroups = EXAMPLE_MANIFEST_GROUPS;
+
+  async importExampleManifest(url: string) {
+    try {
+      await this.iiifImport.importFromUrl(url);
+      this.closeDialogIfPresent();
+    } catch (error) {
+      console.error(error);
+      this.message.error('Failed to load example manifest.');
+    }
+  }
+
+  onExampleManifestSelect(event: Event) {
+    const value = (event.target as HTMLSelectElement).value;
+    const selected = this.exampleManifestGroups
+      .flatMap(group => group.manifests)
+      .find(ex => ex.value === value);
+    if (selected?.url) {
+      void this.importExampleManifest(selected.url);
+    }
+  }
+
+  private closeDialogIfPresent() {
+    this.dialogRef?.close();
+  }
+
+  async importFromUrl() {
+    const manifestUrl = this.manifestUrl.trim().replace(/^['"]|['"]$/g, '');
+    if (!manifestUrl || this.isImportingUrl) return;
+    this.isImportingUrl = true;
+    try {
+      await this.iiifImport.importFromUrl(manifestUrl);
+      this.closeDialogIfPresent();
+    } catch (error) {
+      console.error(error);
+      this.message.error('Manifest could not be loaded from URL.');
+    } finally {
+      this.isImportingUrl = false;
+    }
+  }
+
+  onManifestFileSelected(event: Event) {
+    this.manifestFile = (event.target as HTMLInputElement).files?.[0];
+  }
+
+  async importFromFile(fileInput: HTMLInputElement) {
+    const file = this.manifestFile;
+    if (!file || this.isImportingFile) return;
+    this.isImportingFile = true;
+    try {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch (error) {
+        console.error(error);
+        this.message.error(`"${file.name}" is not a valid JSON file.`);
+        return;
+      }
+      await this.iiifImport.importJson(parsed as object);
+      this.manifestFile = undefined;
+      fileInput.value = '';
+      this.closeDialogIfPresent();
+    } catch (error) {
+      console.error(error);
+      this.message.error('Manifest file could not be imported.');
+    } finally {
+      this.isImportingFile = false;
+    }
+  }
+
+  async importFromJsonText() {
+    if (!this.manifestJsonText.trim()) return;
+    try {
+      const parsed = JSON.parse(this.manifestJsonText);
+      await this.iiifImport.importJson(parsed);
+      this.closeDialogIfPresent();
+    } catch (error) {
+      console.error(error);
+      this.message.error('Invalid JSON manifest.');
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { ButtonComponent, TooltipDirective } from '@kompakkt/komponents';
 import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { AnnotationService } from '../../../services/annotation/annotation.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
+import { IIIFExportService } from '../../../iiif/export.service';
 import { UserdataService } from '../../../services/userdata/userdata.service';
 import { AnnotationComponentForEditorComponent } from '../annotation/annotation-for-editor.component';
 import { AnnotationComponent } from '../annotation/annotation.component';
@@ -27,6 +28,7 @@ export class AnnotationsEditorComponent {
 
   annotationService = inject(AnnotationService);
   processing = inject(ProcessingService);
+  iiifExport = inject(IIIFExportService);
   userdata = inject(UserdataService);
 
   // external
@@ -45,6 +47,9 @@ export class AnnotationsEditorComponent {
     return !isInUpload && !hasAnnotationAllowance && !isCompilationLoaded && !isDefaultEntityLoaded;
   });
 
+  /** IIIF export is only offered for 3D models */
+  isIIIFExportable = this.iiifExport.isExportable;
+
   exportAnnotations() {
     const activeAnnotations = this.annotationService.activeAnnotations();
     saveAs(
@@ -62,5 +67,9 @@ export class AnnotationsEditorComponent {
 
   closeNote(note: string) {
     this.#dismissedNotes.update(notes => [...notes, note]);
+  }
+
+  exportIIIFManifest() {
+    return this.iiifExport.exportEntity();
   }
 }
