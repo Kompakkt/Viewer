@@ -952,3 +952,71 @@ describe('exportManifest – activating show/hide steps of an imported scene', (
     );
   });
 });
+
+describe('exportManifest – comment keys', () => {
+  const at = { x: 0, y: 0, z: 0 };
+
+  test('a URL id (imported comment) becomes the comment position; a plain id is kept', () => {
+    const scene = exportManifest(
+      makeInput({
+        annotations: [
+          makeAnnotation('https://example.org/iiif/3d/anno7', 1, 'Tooth', '', at),
+          makeAnnotation('65a1f0c2e4b0a1b2c3d4e5f6', 2, 'Kompakkt', '', at),
+          makeAnnotation('https://example.org/iiif/3d/anno5', 3, 'Hamulus', '', at),
+        ],
+      }),
+    ).manifest.items[0] as any;
+    expect(commentsOf(scene).map((c: any) => c.id)).toEqual([
+      `${SCENE}/comment/1`,
+      `${SCENE}/comment/65a1f0c2e4b0a1b2c3d4e5f6`,
+      `${SCENE}/comment/3`,
+    ]);
+    expect(scene.items[0].items.map((a: any) => a.id)).toContain(`${SCENE}/comment-camera/1`);
+    expect(activationsOf(scene).map((a: any) => a.target.id)).toContain(`${SCENE}/comment/3`);
+  });
+
+  test('a short key does not collide with a plain id of the same value', () => {
+    const scene = exportManifest(
+      makeInput({
+        annotations: [
+          makeAnnotation('2', 1, 'Plain', '', at),
+          makeAnnotation('https://example.org/anno', 2, 'Imported', '', at),
+        ],
+      }),
+    ).manifest.items[0] as any;
+    expect(commentsOf(scene).map((c: any) => c.id)).toEqual([
+      `${SCENE}/comment/2`,
+      `${SCENE}/comment/2-2`,
+    ]);
+  });
+
+  test('show/hide steps and languages still apply to comments with short keys', () => {
+    const { scene } = sceneOf(
+      makeInput({
+        modelUrl: undefined,
+        modelTransform: undefined,
+        models: [{ url: 'https://example.org/m.glb', sourceId: 'src/m' }],
+        annotations: [makeAnnotation('https://example.org/anno7', 1, 'Tooth', '', at)],
+        commentActivations: {
+          'https://example.org/anno7': [{ sourceId: 'src/m', actions: ['hide'] }],
+        },
+        commentSources: {
+          'https://example.org/anno7': {
+            title: 'Tooth',
+            description: '',
+            bodies: [{ value: 'Tooth', language: ['en'] }],
+          },
+        },
+      }),
+    );
+    expect(commentsOf(scene)[0].body).toEqual({
+      type: 'TextualBody',
+      value: 'Tooth',
+      language: ['en'],
+    });
+    expect(activationsOf(scene).map((a: any) => a.id)).toEqual([
+      `${SCENE}/activating/1`,
+      `${SCENE}/activating/1/step/1`,
+    ]);
+  });
+});

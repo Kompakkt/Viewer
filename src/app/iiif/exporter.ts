@@ -597,9 +597,16 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
       ? a.ranking
       : Number.MAX_SAFE_INTEGER;
   const usedKeys = new Set<string>();
-  const uniqueKey = (raw: unknown, index: number): string => {
+  /** Characters of an id that can stay in a URL path segment as they are */
+  const isPlainKey = (value: string) => /^[A-Za-z0-9._~-]+$/.test(value);
+  /**
+   * Key of a comment in the exported ids. A plain id (e.g. a Kompakkt ObjectId) is kept; an id that
+   * is itself a URL (an imported IIIF comment) becomes the comment's position (1, 2, …), so
+   * exported ids stay short and readable.
+   */
+  const uniqueKey = (raw: unknown, index: number, position: number): string => {
     const missing = raw === undefined || raw === null || String(raw) === '';
-    const base = missing ? `n${index}` : encodeURIComponent(String(raw));
+    const base = missing ? `n${index}` : isPlainKey(String(raw)) ? String(raw) : String(position);
     if (missing) warnings.push(`Annotation at position ${index}: missing id, using ${base}`);
     let key = base;
     for (let n = 2; usedKeys.has(key); n++) key = `${base}-${n}`;
@@ -615,7 +622,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   [...input.annotations]
     .map((annotation, index) => ({ annotation, index }))
     .sort((a, b) => rankOf(a.annotation) - rankOf(b.annotation) || a.index - b.index)
-    .forEach(({ annotation, index }) => {
+    .forEach(({ annotation, index }, position) => {
       const rawId = annotation._id;
       const label0 =
         rawId === undefined || rawId === null || String(rawId) === '' ? `n${index}` : String(rawId);
@@ -624,7 +631,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
         warnings.push(`Annotation ${label0}: no reference point, skipped`);
         return;
       }
-      const key = uniqueKey(rawId, index);
+      const key = uniqueKey(rawId, index, position + 1);
       const content = annotation.body?.content;
       const title = content?.title ?? '';
       const description = content?.description;

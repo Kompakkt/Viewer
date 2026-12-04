@@ -88,7 +88,8 @@ annotations editor).
   `src/assets/iiif-examples/` on every change to the IIIF code.
 - **IDs:** the exported manifest ID is the viewer URL of the entity (`…/viewer/?entity=<id>`); all other IDs
   live under `…/viewer/iiif/<id>/…`. These URLs are not served (yet), so exported manifests cannot be
-  dereferenced by their IDs.
+  dereferenced by their IDs. A comment keeps its Kompakkt id in its IDs (`…/comment/<id>`); comments of an
+  imported scene, whose ids are URLs, are numbered by their position instead (`…/comment/1`).
 - **Comments and cameras:** a comment points to its camera in two ways, both exported and both understood on
   import: a `scope` reference to the camera's painting annotation (as in the IIIF 3D examples; references to the
   camera resource are understood on import, too), and an `activating` annotation (target: the comment, body:
