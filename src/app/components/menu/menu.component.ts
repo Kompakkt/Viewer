@@ -11,9 +11,9 @@ import { ProcessingService, QualitySetting } from '../../services/processing/pro
 import { TranslateService } from '../../services/translate/translate.service';
 import { UserdataService } from '../../services/userdata/userdata.service';
 import { CameraSettingsComponent } from './camera-settings/camera-settings.component';
-import { languageNames } from 'src/app/app.fluent.sources';
 import { fromEvent, Subscription } from 'rxjs';
 import fscreen from 'fscreen';
+import { languageNames } from 'src/app/services/translate/translate.config';
 
 @Component({
   selector: 'app-menu',

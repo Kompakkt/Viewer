@@ -17,3 +17,12 @@ export const languageSources = {
   es: 'assets/i18n/es.ftl',
   mn: 'assets/i18n/mn.ftl',
 } as const satisfies Partial<Record<LanguageKey, `assets/i18n/${string}.ftl`>>;
+
+// Preload default locale to include it in the bundle. This way, we always have some translations available
+import { FluentBundle, FluentResource } from '@fluent/bundle';
+import enFtl from 'src/assets/i18n/en.ftl' with { loader: 'text' };
+
+export const defaultLocale: LanguageKey = 'en';
+export const defaultBundle = new FluentBundle(defaultLocale);
+const resource = new FluentResource(enFtl);
+defaultBundle.addResource(resource);
