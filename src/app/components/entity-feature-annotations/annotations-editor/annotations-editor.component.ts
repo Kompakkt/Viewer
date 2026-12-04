@@ -4,18 +4,11 @@ import { saveAs } from 'file-saver';
 import { ButtonComponent, TooltipDirective } from '@kompakkt/komponents';
 import { FluentPipe } from '../../../pipes/fluent.pipe';
 import { AnnotationService } from '../../../services/annotation/annotation.service';
-import { exportManifest, type ManifestExportInput as ExportInput } from '../../../iiif/exporter';
-import { getEffectiveModelTransform } from '../../../iiif/loaded-model-placement';
-import { MessageService } from '../../../services/message/message.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
-import { IIIFImportService } from '../../../iiif/import.service';
-import { EntityDescriptionService } from '../../../services/entity-description/entity-description.service';
+import { IIIFExportService } from '../../../iiif/export.service';
 import { UserdataService } from '../../../services/userdata/userdata.service';
 import { AnnotationComponentForEditorComponent } from '../annotation/annotation-for-editor.component';
 import { AnnotationComponent } from '../annotation/annotation.component';
-
-const isIIIFExportableMediaType = (mediaType: string | undefined) =>
-  mediaType === 'model' || mediaType === 'entity';
 
 @Component({
   selector: 'app-annotations-editor',
@@ -35,10 +28,8 @@ export class AnnotationsEditorComponent {
 
   annotationService = inject(AnnotationService);
   processing = inject(ProcessingService);
-  iiifImport = inject(IIIFImportService);
-  entityDescription = inject(EntityDescriptionService);
+  iiifExport = inject(IIIFExportService);
   userdata = inject(UserdataService);
-  message = inject(MessageService);
 
   // external
   isDefaultAnnotationMode = computed(() => {
@@ -57,7 +48,7 @@ export class AnnotationsEditorComponent {
   });
 
   /** IIIF export is only offered for 3D models */
-  isIIIFExportable = computed(() => isIIIFExportableMediaType(this.processing.mediaType()));
+  isIIIFExportable = this.iiifExport.isExportable;
 
   exportAnnotations() {
     const activeAnnotations = this.annotationService.activeAnnotations();
@@ -78,114 +69,7 @@ export class AnnotationsEditorComponent {
     this.#dismissedNotes.update(notes => [...notes, note]);
   }
 
-  async exportIIIFManifest() {
-    const entity = this.processing.entity();
-    if (!entity) return;
-    if (!isIIIFExportableMediaType(entity.mediaType)) {
-      this.message.error('IIIF export is only available for 3D models.');
-      return;
-    }
-    const annotations = this.annotationService.activeAnnotations();
-    const settings = this.processing.settings();
-
-    const toAbsolute = (url: string) => new URL(url, window.location.href).toString();
-    const placementWarnings: string[] = [];
-    let modelInput: Pick<
-      ExportInput,
-      | 'modelUrl'
-      | 'modelTransform'
-      | 'models'
-      | 'canvases'
-      | 'camera'
-      | 'cameraAlternatives'
-      | 'lights'
-      | 'labels'
-      | 'commentSources'
-      | 'commentActivations'
-    >;
-
-    const iiifScene = this.iiifImport.getScene(entity);
-    if (iiifScene && (iiifScene.models.length || iiifScene.canvases.length)) {
-      // Imported IIIF scene: export every model where it is displayed, the Canvases as placed
-      // in the manifest and the manifest's default camera (none: the importer places it).
-      modelInput = {
-        models: iiifScene.models.map(model => {
-          const placement = getEffectiveModelTransform(model.meshes);
-          placementWarnings.push(...placement.warnings);
-          return {
-            url: toAbsolute(model.url),
-            transform: placement.transform,
-            sourceId: model.annotationId,
-            ...(model.hidden ? { hidden: true } : {}),
-          };
-        }),
-        canvases: iiifScene.canvases.map(({ canvas, transforms, position, polygonZ }) => ({
-          canvas,
-          transforms,
-          position,
-          polygonZ,
-        })),
-        camera: iiifScene.describeCamera?.() ?? null,
-        cameraAlternatives: iiifScene.describeCameraAlternatives(),
-        lights: iiifScene.describeLights(),
-        // Languages of the imported manifest are kept while the texts are unchanged.
-        labels: entity.name === iiifScene.name ? iiifScene.labels : undefined,
-        // Show/hide steps of imported activating annotations, by comment.
-        commentActivations: Object.fromEntries(
-          iiifScene.comments
-            .filter(comment => comment.activationSteps?.length)
-            .map(comment => [
-              comment.annotationId,
-              comment.activationSteps!.map(step => ({
-                sourceId: step.annotationId,
-                actions: step.actions,
-              })),
-            ]),
-        ),
-        commentSources: Object.fromEntries(
-          iiifScene.comments.map(({ annotationId, title, description, bodies }) => [
-            annotationId,
-            { title, description, bodies: bodies ?? [] },
-          ]),
-        ),
-      };
-    } else {
-      const resolvedUrl = this.processing.resolveEntityModelUrl(entity);
-      if (!resolvedUrl) {
-        this.message.error('This object has no model file that could be exported.');
-        return;
-      }
-      // Kompakkt auto-places the model; export where it is actually displayed.
-      const placement = getEffectiveModelTransform(this.processing.meshes());
-      placementWarnings.push(...placement.warnings);
-      modelInput = { modelUrl: toAbsolute(resolvedUrl), modelTransform: placement.transform };
-    }
-
-    const viewerBase = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}`;
-    const entityId = encodeURIComponent(String(entity._id));
-
-    const descriptive = await this.entityDescription.descriptiveProperties(entity);
-    const { manifest, warnings: exportWarnings } = exportManifest({
-      entityId: String(entity._id),
-      entityName: entity.name,
-      descriptive,
-      ...modelInput,
-      settings: settings.localSettings,
-      annotations,
-      manifestId: `${viewerBase}?entity=${entityId}`,
-      baseId: `${viewerBase}iiif/${entityId}`,
-    });
-    const warnings = [...placementWarnings, ...exportWarnings];
-    warnings.forEach(warning => console.warn('[IIIF export]', warning));
-    if (warnings.length) {
-      const more = warnings.length > 1 ? ` (+${warnings.length - 1} more, see console)` : '';
-      this.message.info(`${warnings[0]}${more}`);
-    }
-
-    const fileName = `${entity.name.replace(/[^\w-]+/g, '_') || 'entity'}-iiif-manifest.json`;
-    saveAs(
-      new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/ld+json;charset=utf-8' }),
-      fileName,
-    );
+  exportIIIFManifest() {
+    return this.iiifExport.exportEntity();
   }
 }
