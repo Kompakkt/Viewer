@@ -244,6 +244,158 @@ const SUPPORTED_SELECTOR_TYPES = ['PointSelector', 'PolygonZSelector'];
 const ownId = (annotation: Json): string | undefined =>
   typeof annotation?.['id'] === 'string' && annotation['id'] !== '' ? annotation['id'] : undefined;
 
+/** What the parts of a painting annotation need: the annotation, where it paints, and the result. */
+interface PaintingContext {
+  annotation: Json;
+  manifest: Json;
+  model: IIIFSceneModel;
+  id: string;
+  languages: string[];
+  /** PointSelector of the target */
+  position?: Vec3;
+  /** behavior: ["hidden"] on the annotation */
+  hidden: boolean;
+}
+
+interface CameraOptions {
+  annotationId: string;
+  hidden: boolean;
+  choiceGroup?: string;
+}
+
+type UnwrappedBody = ReturnType<typeof unwrapBody>;
+
+const isCameraType = (type: string) =>
+  type === 'perspectivecamera' || type === 'orthographiccamera';
+
+/** A Choice: the first item is the default; alternative cameras become hidden, switchable cameras. */
+const addChoice = (ctx: PaintingContext, { source }: UnwrappedBody) => {
+  const { id, model } = ctx;
+  const items = asArray<Json>(source['items']);
+  if (!items.length) {
+    model.warnings.push(`Annotation ${id}: empty Choice was skipped`);
+    return;
+  }
+  const isCamera = (item: Json) => isCameraType(unwrapBody(item).type);
+  const choiceGroup = items.filter(isCamera).length > 1 ? id : undefined;
+  addBody(ctx, items[0], { annotationId: id, hidden: ctx.hidden, choiceGroup });
+  items.slice(1).forEach((item, index) => {
+    if (choiceGroup && isCamera(item)) {
+      addBody(ctx, item, { annotationId: `${id}#choice-${index + 2}`, hidden: true, choiceGroup });
+    } else {
+      model.warnings.push(
+        `Annotation ${id}: only the first item of the Choice is used, a "${unwrapBody(item).type}" alternative was ignored`,
+      );
+    }
+  });
+};
+
+const addModel = (ctx: PaintingContext, { source, transforms }: UnwrappedBody) => {
+  if (typeof source['id'] !== 'string') {
+    ctx.model.warnings.push(`Annotation ${ctx.id}: Model without id was skipped`);
+    return;
+  }
+  ctx.model.models.push({
+    annotationId: ctx.id,
+    ...(ctx.hidden ? { hidden: true } : {}),
+    url: source['id'],
+    format: typeof source['format'] === 'string' ? source['format'] : undefined,
+    transforms,
+    position: ctx.position,
+  });
+};
+
+const addCamera = (
+  ctx: PaintingContext,
+  { source, transforms, type }: UnwrappedBody,
+  rawBody: Json,
+  options: CameraOptions,
+) => {
+  ctx.model.cameras.push({
+    annotationId: options.annotationId,
+    ...(options.choiceGroup ? { choiceGroup: options.choiceGroup } : {}),
+    projection: type === 'perspectivecamera' ? 'perspective' : 'orthographic',
+    label: labelInLanguage(source['label'], ctx.languages),
+    ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
+    position: ctx.position,
+    transforms,
+    resourceId: typeof source['id'] === 'string' ? source['id'] : undefined,
+    fieldOfView: toNumber(source['fieldOfView']),
+    near: toNumber(source['near']),
+    far: toNumber(source['far']),
+    viewHeight: toNumber(source['viewHeight']),
+    hidden: options.hidden,
+    ...parseLookAt(source['lookAt'] ?? rawBody['lookAt']),
+  });
+};
+
+const addLight = (
+  ctx: PaintingContext,
+  { source, transforms, type }: UnwrappedBody,
+  rawBody: Json,
+) => {
+  ctx.model.lights.push({
+    annotationId: ctx.id,
+    ...(ctx.hidden ? { hidden: true } : {}),
+    kind: LIGHT_KINDS[type],
+    ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
+    color: typeof source['color'] === 'string' ? hexToRgb(source['color']) : undefined,
+    intensity: toNumber(source['intensity'] ?? rawBody['intensity']),
+    angle: toNumber(source['angle']),
+    position: ctx.position,
+    transforms,
+    ...parseLookAt(source['lookAt'] ?? rawBody['lookAt']),
+  });
+};
+
+/** A Canvas of the Manifest painted into the Scene: at a point (with its size), or by PolygonZ. */
+const addCanvas = (ctx: PaintingContext, { source, transforms }: UnwrappedBody) => {
+  const { id, model } = ctx;
+  const canvas = asArray<Json>(ctx.manifest['items']).find(
+    item => item?.['type'] === 'Canvas' && item?.['id'] === source['id'],
+  );
+  if (!canvas) {
+    model.warnings.push(`Annotation ${id}: Canvas not found in the Manifest`);
+    return;
+  }
+  const polygon = targetSelectors(ctx.annotation).find(s => s?.['type'] === 'PolygonZSelector');
+  if (typeof polygon?.['value'] === 'string') {
+    model.canvases.push({ annotationId: id, canvas, polygonZ: polygon['value'] });
+    return;
+  }
+  const width = toNumber(canvas['width']);
+  const height = toNumber(canvas['height']);
+  if (!width || !height || width <= 0 || height <= 0) {
+    model.warnings.push(`Annotation ${id}: Canvas has no usable width and height`);
+    return;
+  }
+  model.canvases.push({
+    annotationId: id,
+    canvas,
+    corners: canvasCorners(width, height, transforms, ctx.position),
+    transforms,
+    position: ctx.position,
+  });
+};
+
+/** One body of a painting annotation, by its type. */
+function addBody(
+  ctx: PaintingContext,
+  rawBody: Json,
+  cameraOptions: CameraOptions = { annotationId: ctx.id, hidden: ctx.hidden },
+) {
+  const body = unwrapBody(rawBody);
+  const { type } = body;
+  if (type === 'choice') addChoice(ctx, body);
+  else if (type === 'model') addModel(ctx, body);
+  else if (isCameraType(type)) addCamera(ctx, body, rawBody, cameraOptions);
+  else if (LIGHT_KINDS[type]) addLight(ctx, body, rawBody);
+  else if (type === 'canvas') addCanvas(ctx, body);
+  else if (type === 'scene')
+    ctx.model.warnings.push(`Annotation ${ctx.id}: nested Scenes are not supported`);
+  else ctx.model.warnings.push(`Annotation ${ctx.id}: Unsupported body type "${type}"`);
+}
+
 const parsePainting = (
   annotation: Json,
   manifest: Json,
@@ -251,118 +403,16 @@ const parsePainting = (
   id: string = ownId(annotation) ?? 'unknown',
   languages: string[] = [],
 ) => {
-  const position = targetPoint(annotation);
-  const annotationHidden = asArray(annotation['behavior']).includes('hidden');
-
-  const addBody = (
-    rawBody: Json,
-    cameraOptions: { annotationId: string; hidden: boolean; choiceGroup?: string } = {
-      annotationId: id,
-      hidden: annotationHidden,
-    },
-  ) => {
-    const { source, transforms, type } = unwrapBody(rawBody);
-
-    if (type === 'choice') {
-      // The first item is the default; alternative cameras become hidden, switchable cameras.
-      const items = asArray<Json>(source['items']);
-      if (!items.length) {
-        model.warnings.push(`Annotation ${id}: empty Choice was skipped`);
-        return;
-      }
-      const isCamera = (item: Json) =>
-        ['perspectivecamera', 'orthographiccamera'].includes(unwrapBody(item).type);
-      const choiceGroup = items.filter(isCamera).length > 1 ? id : undefined;
-      addBody(items[0], { annotationId: id, hidden: annotationHidden, choiceGroup });
-      items.slice(1).forEach((item, index) => {
-        if (choiceGroup && isCamera(item)) {
-          addBody(item, { annotationId: `${id}#choice-${index + 2}`, hidden: true, choiceGroup });
-        } else {
-          model.warnings.push(
-            `Annotation ${id}: only the first item of the Choice is used, a "${unwrapBody(item).type}" alternative was ignored`,
-          );
-        }
-      });
-      return;
-    }
-
-    if (type === 'model') {
-      if (typeof source['id'] !== 'string') {
-        model.warnings.push(`Annotation ${id}: Model without id was skipped`);
-        return;
-      }
-      model.models.push({
-        annotationId: id,
-        ...(annotationHidden ? { hidden: true } : {}),
-        url: source['id'],
-        format: typeof source['format'] === 'string' ? source['format'] : undefined,
-        transforms,
-        position,
-      });
-    } else if (type === 'perspectivecamera' || type === 'orthographiccamera') {
-      model.cameras.push({
-        annotationId: cameraOptions.annotationId,
-        ...(cameraOptions.choiceGroup ? { choiceGroup: cameraOptions.choiceGroup } : {}),
-        projection: type === 'perspectivecamera' ? 'perspective' : 'orthographic',
-        label: labelInLanguage(source['label'], languages),
-        ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
-        position,
-        transforms,
-        resourceId: typeof source['id'] === 'string' ? source['id'] : undefined,
-        fieldOfView: toNumber(source['fieldOfView']),
-        near: toNumber(source['near']),
-        far: toNumber(source['far']),
-        viewHeight: toNumber(source['viewHeight']),
-        hidden: cameraOptions.hidden,
-        ...parseLookAt(source['lookAt'] ?? rawBody['lookAt']),
-      });
-    } else if (LIGHT_KINDS[type]) {
-      model.lights.push({
-        annotationId: id,
-        ...(annotationHidden ? { hidden: true } : {}),
-        kind: LIGHT_KINDS[type],
-        ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
-        color: typeof source['color'] === 'string' ? hexToRgb(source['color']) : undefined,
-        intensity: toNumber(source['intensity'] ?? rawBody['intensity']),
-        angle: toNumber(source['angle']),
-        position,
-        transforms,
-        ...parseLookAt(source['lookAt'] ?? rawBody['lookAt']),
-      });
-    } else if (type === 'canvas') {
-      const canvas = asArray<Json>(manifest['items']).find(
-        item => item?.['type'] === 'Canvas' && item?.['id'] === source['id'],
-      );
-      if (!canvas) {
-        model.warnings.push(`Annotation ${id}: Canvas not found in the Manifest`);
-        return;
-      }
-      const polygon = targetSelectors(annotation).find(s => s?.['type'] === 'PolygonZSelector');
-      if (typeof polygon?.['value'] === 'string') {
-        model.canvases.push({ annotationId: id, canvas, polygonZ: polygon['value'] });
-        return;
-      }
-      const width = toNumber(canvas['width']);
-      const height = toNumber(canvas['height']);
-      if (!width || !height || width <= 0 || height <= 0) {
-        model.warnings.push(`Annotation ${id}: Canvas has no usable width and height`);
-        return;
-      }
-      model.canvases.push({
-        annotationId: id,
-        canvas,
-        corners: canvasCorners(width, height, transforms, position),
-        transforms,
-        position,
-      });
-    } else if (type === 'scene') {
-      model.warnings.push(`Annotation ${id}: nested Scenes are not supported`);
-    } else {
-      model.warnings.push(`Annotation ${id}: Unsupported body type "${type}"`);
-    }
+  const ctx: PaintingContext = {
+    annotation,
+    manifest,
+    model,
+    id,
+    languages,
+    position: targetPoint(annotation),
+    hidden: asArray(annotation['behavior']).includes('hidden'),
   };
-
-  asArray<Json>(annotation['body']).forEach(rawBody => addBody(rawBody));
+  asArray<Json>(annotation['body']).forEach(rawBody => addBody(ctx, rawBody));
 };
 
 export interface ParseOptions {
@@ -370,8 +420,20 @@ export interface ParseOptions {
   languages?: string[];
 }
 
-export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFSceneModel => {
-  const languages = options.languages ?? [];
+/** A comment and the camera references of its scope, resolved after all pages are parsed. */
+interface PendingScope {
+  comment: IIIFComment;
+  refs: ScopeRef[];
+}
+
+interface Activation {
+  id: string;
+  targets: string[];
+  steps: Array<{ source: string; actions: string[] }>;
+}
+
+/** The Manifest (from JSON text or an object) and its Scenes; throws if it is no usable Manifest. */
+const readManifest = (input: unknown) => {
   let json: unknown = input;
   if (typeof input === 'string') {
     try {
@@ -380,137 +442,116 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
       throw new IIIFParseError('Invalid JSON');
     }
   }
-
   const manifest = json as Json;
   if (!manifest || typeof manifest !== 'object' || manifest['type'] !== 'Manifest') {
     throw new IIIFParseError('Not a IIIF Manifest');
   }
-
   const scenes = asArray<Json>(manifest['items']).filter(item => item?.['type'] === 'Scene');
-  const scene = scenes[0];
-  if (!scene) throw new IIIFParseError('No Scene found in IIIF Manifest');
+  if (!scenes[0]) throw new IIIFParseError('No Scene found in IIIF Manifest');
+  return { manifest, scenes };
+};
 
-  const model: IIIFSceneModel = {
-    manifestId: String(manifest['id'] ?? ''),
-    label:
-      labelInLanguage(manifest['label'], languages) ??
-      labelInLanguage(scene['label'], languages) ??
-      'IIIF Manifest',
-    ...(toLanguageMap(manifest['label']) ? { labelMap: toLanguageMap(manifest['label']) } : {}),
-    ...(toLanguageMap(scene['label']) ? { sceneLabelMap: toLanguageMap(scene['label']) } : {}),
-    ...(Object.keys(pickDescriptive(manifest)).length
-      ? { descriptive: pickDescriptive(manifest) }
-      : {}),
-    sceneId: String(scene['id'] ?? ''),
-    backgroundColor:
-      typeof scene['backgroundColor'] === 'string' ? hexToRgb(scene['backgroundColor']) : undefined,
-    models: [],
-    canvases: [],
-    cameras: [],
-    lights: [],
-    comments: [],
-    warnings: [],
-  };
+/** The model with the Manifest's and Scene's own properties, before any annotation is parsed. */
+const sceneModel = (manifest: Json, scene: Json, languages: string[]): IIIFSceneModel => ({
+  manifestId: String(manifest['id'] ?? ''),
+  label:
+    labelInLanguage(manifest['label'], languages) ??
+    labelInLanguage(scene['label'], languages) ??
+    'IIIF Manifest',
+  ...(toLanguageMap(manifest['label']) ? { labelMap: toLanguageMap(manifest['label']) } : {}),
+  ...(toLanguageMap(scene['label']) ? { sceneLabelMap: toLanguageMap(scene['label']) } : {}),
+  ...(Object.keys(pickDescriptive(manifest)).length
+    ? { descriptive: pickDescriptive(manifest) }
+    : {}),
+  sceneId: String(scene['id'] ?? ''),
+  backgroundColor:
+    typeof scene['backgroundColor'] === 'string' ? hexToRgb(scene['backgroundColor']) : undefined,
+  models: [],
+  canvases: [],
+  cameras: [],
+  lights: [],
+  comments: [],
+  warnings: [],
+});
 
-  if (scenes.length > 1) {
-    model.warnings.push(`Manifest has ${scenes.length} Scenes, only the first one is loaded`);
+/** Warns about `exclude` and about target selectors the viewer does not support. */
+const warnUnsupportedTargets = (annotation: Json, id: string, warnings: string[]) => {
+  if (asArray(annotation['exclude']).length) {
+    warnings.push(`Annotation ${id}: "exclude" is not supported and was ignored`);
   }
-
-  const pages = [
-    ...asArray<Json>(scene['items']),
-    ...asArray<Json>(scene['annotations']),
-    ...asArray<Json>(manifest['annotations']),
-  ];
-
-  const pendingScopes: Array<{ comment: IIIFComment; refs: ScopeRef[] }> = [];
-  const activations: Array<{
-    id: string;
-    targets: string[];
-    steps: Array<{ source: string; actions: string[] }>;
-  }> = [];
-  let annotationCount = 0;
-
-  for (const page of pages) {
-    if (page?.['type'] !== 'AnnotationPage') continue;
-    if (!Array.isArray(page['items'])) {
-      model.warnings.push(`External AnnotationPage ${page['id']} was not loaded`);
-      continue;
-    }
-    for (const annotation of page['items'] as Json[]) {
-      if (annotation?.['type'] !== 'Annotation') continue;
-      annotationCount++;
-      let id = ownId(annotation);
-      if (id === undefined) {
-        // Stable per document position, so comments, cameras and models stay distinct.
-        id = `${model.sceneId}#annotation-${annotationCount}`;
-        model.warnings.push(`Annotation has no id, using ${id}`);
-      }
-      if (asArray(annotation['exclude']).length) {
-        model.warnings.push(`Annotation ${id}: "exclude" is not supported and was ignored`);
-      }
-      // Comments also accept WKT shapes (anchored at their centre, see parseComment).
-      const supportedSelectors = isComment(annotation)
-        ? [...SUPPORTED_SELECTOR_TYPES, ...SHAPE_SELECTOR_TYPES]
-        : SUPPORTED_SELECTOR_TYPES;
-      for (const selector of targetSelectors(annotation)) {
-        if (!supportedSelectors.includes(selector?.['type'])) {
-          model.warnings.push(
-            `Annotation ${id}: Unsupported selector type "${selector?.['type']}" was ignored`,
-          );
-        }
-      }
-      if (isActivating(annotation)) {
-        activations.push({
-          id,
-          targets: asArray(annotation['target'])
-            .map(refId)
-            .filter((t): t is string => t !== undefined),
-          steps: activationSteps(annotation),
-        });
-      } else if (isComment(annotation)) {
-        const comment = parseComment(annotation, id, model.warnings, languages);
-        if (comment) {
-          model.comments.push(comment);
-          const refs: ScopeRef[] = [];
-          for (const entry of scopeRefs(annotation)) {
-            const ref = typeof entry === 'string' ? { id: entry } : entry;
-            const embedded = embeddedPaintingAnnotations(ref);
-            if (embedded.length) {
-              const scratch = emptyModel();
-              embedded.forEach((painting, index) =>
-                parsePainting(
-                  painting,
-                  manifest,
-                  scratch,
-                  ownId(painting) ?? `${comment.annotationId}#scope-${index + 1}`,
-                  languages,
-                ),
-              );
-              if (scratch.models.length || scratch.lights.length || scratch.canvases.length) {
-                model.warnings.push(
-                  `Comment ${comment.annotationId}: scope contains a non-camera resource that was ignored`,
-                );
-              }
-              refs.push({ embedded: scratch.cameras[0] });
-            } else if (typeof ref?.['id'] === 'string') {
-              refs.push({ id: ref['id'] });
-            } else {
-              model.warnings.push(`Comment ${comment.annotationId}: unusable scope entry ignored`);
-            }
-          }
-          pendingScopes.push({ comment, refs });
-        }
-      } else {
-        parsePainting(annotation, manifest, model, id, languages);
-      }
+  // Comments also accept WKT shapes (anchored at their centre, see parseComment).
+  const supportedSelectors = isComment(annotation)
+    ? [...SUPPORTED_SELECTOR_TYPES, ...SHAPE_SELECTOR_TYPES]
+    : SUPPORTED_SELECTOR_TYPES;
+  for (const selector of targetSelectors(annotation)) {
+    if (!supportedSelectors.includes(selector?.['type'])) {
+      warnings.push(
+        `Annotation ${id}: Unsupported selector type "${selector?.['type']}" was ignored`,
+      );
     }
   }
+};
 
-  // Activating annotations act on resources when a comment (their target) is activated. A step on
-  // a camera links the camera to the comment (appended after the comment's own scope references, so
-  // an explicit scope wins); a step on a model or light shows or hides it.
+/**
+ * Camera references of a comment's scope: an id, or a camera embedded in the scope (whose other
+ * resources are ignored).
+ */
+const commentScopeRefs = (
+  annotation: Json,
+  comment: IIIFComment,
+  manifest: Json,
+  model: IIIFSceneModel,
+  languages: string[],
+): ScopeRef[] => {
+  const refs: ScopeRef[] = [];
+  for (const entry of scopeRefs(annotation)) {
+    const ref = typeof entry === 'string' ? { id: entry } : entry;
+    const embedded = embeddedPaintingAnnotations(ref);
+    if (embedded.length) {
+      const scratch = emptyModel();
+      embedded.forEach((painting, index) =>
+        parsePainting(
+          painting,
+          manifest,
+          scratch,
+          ownId(painting) ?? `${comment.annotationId}#scope-${index + 1}`,
+          languages,
+        ),
+      );
+      if (scratch.models.length || scratch.lights.length || scratch.canvases.length) {
+        model.warnings.push(
+          `Comment ${comment.annotationId}: scope contains a non-camera resource that was ignored`,
+        );
+      }
+      refs.push({ embedded: scratch.cameras[0] });
+    } else if (typeof ref?.['id'] === 'string') {
+      refs.push({ id: ref['id'] });
+    } else {
+      model.warnings.push(`Comment ${comment.annotationId}: unusable scope entry ignored`);
+    }
+  }
+  return refs;
+};
+
+/**
+ * Activating annotations act on resources when a comment (their target) is activated. A step on
+ * a camera links the camera to the comment (appended after the comment's own scope references, so
+ * an explicit scope wins); a step on a model or light shows or hides it.
+ */
+const applyActivations = (
+  model: IIIFSceneModel,
+  activations: Activation[],
+  pendingScopes: PendingScope[],
+) => {
   const isModelOrLight = (id: string) =>
     model.models.some(m => m.annotationId === id) || model.lights.some(l => l.annotationId === id);
+  const warnIgnored = (activation: Activation, source: string, ignored: string[]) => {
+    if (ignored.length) {
+      model.warnings.push(
+        `Activating annotation ${activation.id}: action(s) ${ignored.join(', ')} on ${source} are not supported`,
+      );
+    }
+  };
   for (const activation of activations) {
     const pending = pendingScopes.filter(p => activation.targets.includes(p.comment.annotationId));
     if (!pending.length) {
@@ -522,30 +563,33 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
         const actions = step.actions.filter(
           (a): a is 'show' | 'hide' => a === 'show' || a === 'hide',
         );
-        const ignored = step.actions.filter(a => a !== 'show' && a !== 'hide');
-        if (ignored.length) {
-          model.warnings.push(
-            `Activating annotation ${activation.id}: action(s) ${ignored.join(', ')} on ${step.source} are not supported`,
-          );
-        }
+        warnIgnored(
+          activation,
+          step.source,
+          step.actions.filter(a => a !== 'show' && a !== 'hide'),
+        );
         if (!actions.length) continue;
         for (const p of pending) {
           (p.comment.activationSteps ??= []).push({ annotationId: step.source, actions });
         }
       } else {
-        // A camera (or an unknown resource, reported when the scope is resolved below).
-        const ignored = step.actions.filter(a => !['show', 'enable', 'select'].includes(a));
-        if (ignored.length) {
-          model.warnings.push(
-            `Activating annotation ${activation.id}: action(s) ${ignored.join(', ')} on ${step.source} are not supported`,
-          );
-        }
+        // A camera (or an unknown resource, reported when the scope is resolved).
+        warnIgnored(
+          activation,
+          step.source,
+          step.actions.filter(a => !['show', 'enable', 'select'].includes(a)),
+        );
         pending.forEach(p => p.refs.push({ id: step.source }));
       }
     }
   }
+};
 
-  // Resolved after all pages are parsed, so a camera may appear after the comment referencing it.
+/**
+ * The camera of each comment: the first scope reference that names a known (or embedded) camera.
+ * Resolved after all pages are parsed, so a camera may appear after the comment referencing it.
+ */
+const resolveCommentCameras = (model: IIIFSceneModel, pendingScopes: PendingScope[]) => {
   for (const { comment, refs } of pendingScopes) {
     const resolved: IIIFCameraItem[] = [];
     for (const ref of refs) {
@@ -575,6 +619,64 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
       );
     }
   }
+};
 
+export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFSceneModel => {
+  const languages = options.languages ?? [];
+  const { manifest, scenes } = readManifest(input);
+  const scene = scenes[0];
+  const model = sceneModel(manifest, scene, languages);
+  if (scenes.length > 1) {
+    model.warnings.push(`Manifest has ${scenes.length} Scenes, only the first one is loaded`);
+  }
+
+  const pages = [
+    ...asArray<Json>(scene['items']),
+    ...asArray<Json>(scene['annotations']),
+    ...asArray<Json>(manifest['annotations']),
+  ];
+  const pendingScopes: PendingScope[] = [];
+  const activations: Activation[] = [];
+  let annotationCount = 0;
+
+  for (const page of pages) {
+    if (page?.['type'] !== 'AnnotationPage') continue;
+    if (!Array.isArray(page['items'])) {
+      model.warnings.push(`External AnnotationPage ${page['id']} was not loaded`);
+      continue;
+    }
+    for (const annotation of page['items'] as Json[]) {
+      if (annotation?.['type'] !== 'Annotation') continue;
+      annotationCount++;
+      let id = ownId(annotation);
+      if (id === undefined) {
+        // Stable per document position, so comments, cameras and models stay distinct.
+        id = `${model.sceneId}#annotation-${annotationCount}`;
+        model.warnings.push(`Annotation has no id, using ${id}`);
+      }
+      warnUnsupportedTargets(annotation, id, model.warnings);
+      if (isActivating(annotation)) {
+        activations.push({
+          id,
+          targets: asArray(annotation['target'])
+            .map(refId)
+            .filter((t): t is string => t !== undefined),
+          steps: activationSteps(annotation),
+        });
+      } else if (isComment(annotation)) {
+        const comment = parseComment(annotation, id, model.warnings, languages);
+        if (comment) {
+          model.comments.push(comment);
+          const refs = commentScopeRefs(annotation, comment, manifest, model, languages);
+          pendingScopes.push({ comment, refs });
+        }
+      } else {
+        parsePainting(annotation, manifest, model, id, languages);
+      }
+    }
+  }
+
+  applyActivations(model, activations, pendingScopes);
+  resolveCommentCameras(model, pendingScopes);
   return model;
 };
