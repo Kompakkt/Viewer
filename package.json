@@ -55,11 +55,11 @@
     "@babylonjs/materials": "9.32.1",
     "@babylonjs/serializers": "9.32.1",
     "@fluent/bundle": "^0.19.1",
-    "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
+    "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4",
     "@kompakkt/fragments": "git+https://github.com/Kompakkt/engine_fragment#a58a35a1cc530c4d0589df197e99da82eae6d1fa",
     "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
-    "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#d7cac8a3bb8305e65939cd53291b1b330718ffd9",
-    "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#57bdd605e8426173afedc8ffbac6adb1186bfc64",
+    "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#9f3e6eadaedafa2f9603f317df20ddf867762d65",
+    "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#640cad0e7b28191c924c4b7eab8d4e2296f85172",
     "bson-objectid": "^2.0.4",
     "copc": "^0.0.8",
     "fast-deep-equal": "^3.1.3",
@@ -98,7 +98,7 @@
     },
     "@kompakkt/plugins": {
       "@angular/core": "22.2.3",
-      "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
+      "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4",
       "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b"
     }
   },

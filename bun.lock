@@ -23,11 +23,11 @@
         "@babylonjs/materials": "9.32.1",
         "@babylonjs/serializers": "9.32.1",
         "@fluent/bundle": "^0.19.1",
-        "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
+        "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4",
         "@kompakkt/fragments": "git+https://github.com/Kompakkt/engine_fragment#a58a35a1cc530c4d0589df197e99da82eae6d1fa",
         "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
-        "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#d7cac8a3bb8305e65939cd53291b1b330718ffd9",
-        "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#57bdd605e8426173afedc8ffbac6adb1186bfc64",
+        "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#9f3e6eadaedafa2f9603f317df20ddf867762d65",
+        "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#640cad0e7b28191c924c4b7eab8d4e2296f85172",
         "bson-objectid": "^2.0.4",
         "copc": "^0.0.8",
         "fast-deep-equal": "^3.1.3",
@@ -72,7 +72,7 @@
     },
     "@kompakkt/plugins": {
       "@angular/core": "22.2.3",
-      "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0",
+      "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4",
       "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
     },
   },
@@ -439,15 +439,15 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@kompakkt/common": ["@kompakkt/common@github:Kompakkt/Common#780d60f", { "dependencies": { "elysia": "^1.4.28" }, "hasInstallScript": true }, "Kompakkt-Common-780d60f", "sha512-ivepXbsag6DygxsuwCZF1H4anKC/r2JW1n3bu/Jh59FWqP58pmJNvTENB6islqpFp61G7H2pLdc1qT1cmh6QoQ=="],
+    "@kompakkt/common": ["@kompakkt/common@github:Kompakkt/Common#7b5ea90", { "dependencies": { "elysia": "^1.4.28" }, "hasInstallScript": true }, "Kompakkt-Common-7b5ea90", "sha512-q1ArwMquo1kMOq/E2BKXHxu+XFhjxbeNP3AClAwIfYW0Sh93A1wrLPNLxpRJen9eHQwnbj2MtzOlPvMey0cJ1A=="],
 
     "@kompakkt/fragments": ["@kompakkt/fragments@github:Kompakkt/engine_fragment#a58a35a", { "dependencies": { "flatbuffers": "25.2.10" } }, "Kompakkt-engine_fragment-a58a35a", "sha512-ohIlv9YMi/nkJ1gYLdoqLqTCtOW5LCDQsQgujgqa7X90QbaaXmp/f4atCVM0Wv1nQ9tPTb+72w059Z5ssMTi2w=="],
 
     "@kompakkt/komponents": ["@kompakkt/komponents@github:Kompakkt/Komponents#2368fff", { "dependencies": { "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/platform-browser": "22.2.3", "rxjs": "7.8.2", "tslib": "^2.8.1", "zone.js": "0.16.1" } }, "Kompakkt-Komponents-2368fff", "sha512-0CcflU9kCMZtP3zJtxhbeT+C6Zr9QIzvMXhYeKujnqHXe+ZWBGsqK+aWCxeh6XGvI2QORPtGtGsQwsP8Pl0rQQ=="],
 
-    "@kompakkt/plugins": ["@kompakkt/plugins@github:Kompakkt/Plugins#d7cac8a", { "dependencies": { "@angular/animations": "22.2.3", "@angular/cdk": "22.2.4", "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/material": "22.2.4", "@angular/platform-browser": "22.2.3", "@angular/platform-browser-dynamic": "22.2.3", "@angular/router": "22.2.3", "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#780d60f7f02b574a61acc81cd203d887e02716b0", "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b", "bson": "^7.2.0", "bson-objectid": "^2.0.4", "fast-is-equal": "^1.3.3", "rxjs": "7.8.2", "slugify": "^1.6.6", "tslib": "^2.3.0", "uuid": "^14.0.0", "zone.js": "0.16.1" }, "hasInstallScript": true }, "Kompakkt-Plugins-d7cac8a", "sha512-DTWRfOiob4utjAo562dgiPbNddonYn/60+IP+Pws3WpTy8CbC8P5JkUGjgzVXNA0M01uc/ppFdI0OH9KoDMtGw=="],
+    "@kompakkt/plugins": ["@kompakkt/plugins@github:Kompakkt/Plugins#9f3e6ea", { "dependencies": { "@angular/animations": "22.2.3", "@angular/cdk": "22.2.4", "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/material": "22.2.4", "@angular/platform-browser": "22.2.3", "@angular/platform-browser-dynamic": "22.2.3", "@angular/router": "22.2.3", "@fluent/bundle": "^0.19.1", "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4", "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b", "bson": "^7.2.0", "bson-objectid": "^2.0.4", "fast-is-equal": "^1.3.3", "rxjs": "7.8.2", "slugify": "^1.6.6", "tslib": "^2.3.0", "uuid": "^14.0.0", "zone.js": "0.16.1" }, "hasInstallScript": true }, "Kompakkt-Plugins-9f3e6ea", "sha512-MqS6YzdDvP6X1cmBLAXmDMu5Qa/2MwSV4zG7BJ13Gy6TbjXmRj8fhtl/XRJQX5YSS9uObQ7FqEaB22wrsUehOA=="],
 
-    "@kompakkt/server-openapi": ["@kompakkt/server-openapi@github:Kompakkt/Server#57bdd60", {}, "Kompakkt-Server-57bdd60", "sha512-0OoNc/DFCROlGS8/YStbDa7L6TTXgN3nwjE/5g5XEjP7bBtCxJwXSnan2ypTRZj1eycboY16O9P9E29VrNJfsw=="],
+    "@kompakkt/server-openapi": ["@kompakkt/server-openapi@github:Kompakkt/Server#640cad0", {}, "Kompakkt-Server-640cad0", "sha512-GLJW0Peb8B7hpN7M9kU102MLlMlRvEnOzTZN4CVbA+z/10WdP8gWq6hpj+qPTmHBV70JZ4+YW95efOqStlbqjw=="],
 
     "@listr2/prompt-adapter-inquirer": ["@listr2/prompt-adapter-inquirer@4.2.7", "", { "dependencies": { "@inquirer/type": "^4.0.7" }, "peerDependencies": { "@inquirer/prompts": ">= 3 < 9", "listr2": "11.1.0" } }, "sha512-k180vxSv2KqmnDxoato6pCqEJsov4U5C0EVmldZkAdNeVBxY48A/LM6TCNPGIzDK/iZSfsZP0Mw+gbWc5hXLyA=="],
 
