@@ -185,7 +185,15 @@ export class ProcessingService {
     this.mode.set(request.mode);
 
     // Injected lazily: StandaloneService itself depends on this service.
-    if (request.isStandalone) return this.#injector.get(StandaloneService).load(params);
+    if (request.isStandalone) {
+      await this.#injector.get(StandaloneService).load(params);
+      // An imported IIIF manifest is laid out by its mode, too (e.g. `mode=annotation` shows the
+      // annotation editor with the IIIF export); a standalone model sets its own layout.
+      if (request.mode && (params['manifest'] ?? params['document'])) {
+        this.#applyLayout(request.mode, false);
+      }
+      return;
+    }
 
     if (request.transparent) this.babylon.isTransparent.set(true);
 
@@ -210,14 +218,18 @@ export class ProcessingService {
       void this.loadDefaultEntityData();
     }
 
-    const layout = viewerLayout(request.mode, !!compilationId);
+    this.#applyLayout(request.mode, !!compilationId);
+    this.bootstrapped.set(true);
+  }
+
+  /** Shows the menu, sidenav panel and editors of the mode (see viewerLayout). */
+  #applyLayout(mode: Mode, hasCompilation: boolean) {
+    const layout = viewerLayout(mode, hasCompilation);
     this.showMenu.set(layout.showMenu);
     if (!layout.keepSidenav) this.showSidenav.set(false);
     this.showAnnotationEditor.set(layout.showAnnotationEditor);
     this.showSettingsEditor.set(layout.showSettingsEditor);
     if (layout.openPanel) this.overlay.toggleSidenav(layout.openPanel, true);
-
-    this.bootstrapped.set(true);
   }
 
   public async loadDefaultEntityData() {
