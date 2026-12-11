@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [64-feature-iiif-support-for-kompakkt-3d-viewer]
+    branches: [feature-iiif-sequences-animations]
 
 permissions:
   contents: read
