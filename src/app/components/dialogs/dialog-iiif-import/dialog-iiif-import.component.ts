@@ -1,10 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
 import { EXAMPLE_MANIFEST_GROUPS } from '../../../iiif/example-manifests';
+import { IIIFExportService } from '../../../iiif/export.service';
 import { IIIFImportService } from '../../../iiif/import.service';
 import { MessageService } from '../../../services/message/message.service';
+import { ProcessingService } from '../../../services/processing/processing.service';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -18,6 +20,17 @@ export class DialogIiifImportComponent {
   private dialogRef = inject(MatDialogRef, { optional: true });
   private iiifImport = inject(IIIFImportService);
   private message = inject(MessageService);
+  private iiifExport = inject(IIIFExportService);
+  private processing = inject(ProcessingService);
+
+  /**
+   * An imported scene is loaded: it can be exported again (with the changes made in Kompakkt),
+   * e.g. in the demo mode, which shows no annotation editor with its export button.
+   */
+  canExport = computed(
+    () => this.iiifExport.isExportable() && !!this.iiifImport.getScene(this.processing.entity()),
+  );
+  isExporting = false;
 
   manifestUrl = '';
   manifestJsonText = '';
@@ -44,6 +57,16 @@ export class DialogIiifImportComponent {
       .find(ex => ex.value === value);
     if (selected?.url) {
       void this.importExampleManifest(selected.url);
+    }
+  }
+
+  async exportManifest() {
+    if (this.isExporting) return;
+    this.isExporting = true;
+    try {
+      await this.iiifExport.exportEntity();
+    } finally {
+      this.isExporting = false;
     }
   }
 

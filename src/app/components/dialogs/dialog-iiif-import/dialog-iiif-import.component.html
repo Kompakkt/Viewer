@@ -1,6 +1,20 @@
 <div class="iiif-import-dialog">
   <h1>Import IIIF 3D</h1>
 
+  @if (canExport()) {
+    <section>
+      <h2>Export</h2>
+      <p class="hint">
+        Download the loaded scene as a IIIF 4.0 manifest, with its comments and interactions.
+      </p>
+      <k-button-row>
+        <k-button type="solid-primary" (click)="exportManifest()" [disabled]="isExporting">
+          {{ isExporting ? 'Exporting...' : 'Export IIIF Manifest' }}
+        </k-button>
+      </k-button-row>
+    </section>
+  }
+
   <section>
     <h2>Examples</h2>
     <select (change)="onExampleManifestSelect($event)">

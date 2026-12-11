@@ -188,8 +188,10 @@ export class ProcessingService {
     if (request.isStandalone) {
       await this.#injector.get(StandaloneService).load(params);
       // An imported IIIF manifest is laid out by its mode, too (e.g. `mode=annotation` shows the
-      // annotation editor with the IIIF export); a standalone model sets its own layout.
-      if (request.mode && (params['manifest'] ?? params['document'])) {
+      // annotation editor with the IIIF export); a standalone model sets its own layout, and the
+      // demo mode keeps its plain view (its import panel offers the export).
+      const isManifest = !!(params['manifest'] ?? params['document']);
+      if (isManifest && request.mode && request.mode !== 'iiif-demo') {
         this.#applyLayout(request.mode, false);
       }
       return;
