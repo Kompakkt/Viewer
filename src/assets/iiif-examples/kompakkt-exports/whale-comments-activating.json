@@ -1,0 +1,250 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Whale Cranium and Mandible with Dynamic Commenting Annotations and Custom Per-Anno Views"
+    ]
+  },
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+      "type": "Scene",
+      "label": {
+        "en": ["A Scene Containing a Whale Cranium and Mandible"]
+      },
+      "items": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_mandible.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0,
+                    "y": 0.03,
+                    "z": 0.05
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/1/target"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_cranium.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0,
+                    "y": 0.18,
+                    "z": 0
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/anno/model/2/target"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/1",
+                "type": "PerspectiveCamera",
+                "lookAt": {
+                  "type": "PointSelector",
+                  "x": 0.011,
+                  "y": 0.069,
+                  "z": 0.231
+                }
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": -1.734723475976807e-17,
+                    "y": 0.15,
+                    "z": 0.75
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1/target"
+              },
+              "behavior": ["hidden"]
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/camera/comment/2",
+                "type": "PerspectiveCamera",
+                "lookAt": {
+                  "type": "PointSelector",
+                  "x": 0.020235885669773246,
+                  "y": -0.12624208866001627,
+                  "z": -0.11406315853052346
+                }
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": -0.25,
+                    "y": 0,
+                    "z": -0.5
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2/target"
+              },
+              "behavior": ["hidden"]
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#7F7F7F",
+      "annotations": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comments",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1",
+              "type": "Annotation",
+              "motivation": ["commenting"],
+              "body": {
+                "type": "TextualBody",
+                "value": "Mandibular tooth"
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0.011,
+                    "y": 0.069,
+                    "z": 0.231
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1/target"
+              },
+              "scope": [
+                {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
+                  "type": "Annotation"
+                }
+              ]
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2",
+              "type": "Annotation",
+              "motivation": ["commenting"],
+              "body": {
+                "type": "TextualBody",
+                "value": "Right pterygoid hamulus"
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0.04,
+                    "y": 0.063,
+                    "z": -0.066
+                  }
+                ],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2/target"
+              },
+              "scope": [
+                {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
+                  "type": "Annotation"
+                }
+              ]
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/1",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/1",
+                "type": "Annotation"
+              },
+              "body": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/1",
+                  "type": "Annotation"
+                },
+                "action": ["show", "enable", "select"],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/1/body"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/2",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment/2",
+                "type": "Annotation"
+              },
+              "body": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/comment-camera/2",
+                  "type": "Annotation"
+                },
+                "action": ["show", "enable", "select"],
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/kompakkt-exports/whale-comments-activating/scene/1/activating/2/body"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

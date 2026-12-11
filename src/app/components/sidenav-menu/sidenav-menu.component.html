@@ -65,6 +65,20 @@
       </k-button>
     </div>
   }
+  @if (entityDescription.description()) {
+    <div class="button-wrapper" [class.selected]="mode() === 'iiifInfo' && isOpen()">
+      <k-button
+        icon-button
+        (click)="overlay.toggleSidenav('iiifInfo')"
+        [tooltip]="'k_sidenav-menu-iiif-info-tooltip' | fluent"
+        tooltipPosition="right"
+      >
+        <mat-icon [attr.aria-label]="'k_sidenav-menu-iiif-info-toggle-tooltip' | fluent"
+          >info</mat-icon
+        >
+      </k-button>
+    </div>
+  }
   @if (processing.mediaType() === 'cloud') {
     <div class="button-wrapper" [class.selected]="mode() === 'pointCloud' && isOpen()">
       <k-button

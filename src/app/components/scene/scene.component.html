@@ -13,6 +13,29 @@
     <app-menu />
   }
 
+  <!-- IIIF -->
+  @if (showIiifImportPanel) {
+    <aside class="iiif-import-panel" aria-label="IIIF import">
+      <app-dialog-iiif-import />
+    </aside>
+  }
+
+  @if (iiifImport.cameraChoices(); as cameraChoices) {
+    @if (cameraChoices.length > 1) {
+      <label class="iiif-camera-choice">
+        <span>Camera</span>
+        <select (change)="selectIIIFCamera($event)">
+          @for (choice of cameraChoices; track choice.id) {
+            <option [value]="choice.id" [selected]="choice.id === iiifImport.activeCameraChoice()">
+              {{ choice.label }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+  }
+  <!-- /IIIF -->
+
   @if (processing.mediaType(); as mediaType) {
     @if (mediaType === 'video' || mediaType === 'audio') {
       <app-media-player-menu />

@@ -1,0 +1,49 @@
+name: IIIF Validation
+
+# Validates the IIIF Presentation 4.0 manifests the viewer exports (sample exports written by
+# src/app/iiif/__fixtures__/write-sample-exports.ts) and the own examples in src/assets/iiif-examples
+# with the official IIIF Presentation Validator.
+
+on:
+  pull_request:
+    paths:
+      - 'src/app/iiif/**'
+      - 'src/assets/iiif-examples/**'
+      - '.github/workflows/iiif-validate.yml'
+  push:
+    paths:
+      - 'src/app/iiif/**'
+      - 'src/assets/iiif-examples/**'
+      - '.github/workflows/iiif-validate.yml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: IIIF Presentation 4.0
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Write sample exports
+        run: bun run iiif:sample-exports tmp/iiif-exports
+
+      - name: Validate sample exports
+        uses: IIIF/presentation-validator@main
+        with:
+          directory: tmp/iiif-exports
+          version: '4.0'
+
+      - name: Validate own examples
+        uses: IIIF/presentation-validator@main
+        with:
+          directory: src/assets/iiif-examples
+          version: '4.0'

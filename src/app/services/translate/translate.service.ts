@@ -37,6 +37,16 @@ export class TranslateService {
     void untracked(() => this.#loadFromSources(map));
   });
 
+  constructor() {
+    // ?locale=de (or a regional tag such as de-DE) sets the initial UI language.
+    const requested = new URLSearchParams(location.search).get('locale')?.trim().toLowerCase();
+    if (requested) {
+      const sources = this.sourceMap();
+      const locale = sources[requested] ? requested : requested.split(/[-_]/)[0];
+      this.requestLanguage(locale);
+    }
+  }
+
   async #loadFromSources(sources: Record<string, string>) {
     const defaultLocale = this.defaultLocale();
     await this.#loadLocale(defaultLocale);

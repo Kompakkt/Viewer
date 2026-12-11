@@ -16,6 +16,11 @@ k_sidenav-menu-collections-tooltip = Collections
 k_sidenav-menu-collection-browser-toggle-tooltip = Toggle collection browser
 k_sidenav-menu-point-cloud-tooltip = Point cloud settings
 k_sidenav-menu-point-cloud-toggle-tooltip = Toggle point cloud settings
+k_sidenav-menu-iiif-info-tooltip = About this object
+k_sidenav-menu-iiif-info-toggle-tooltip = Toggle information about this object
+k_iiif-info-rights = Rights
+k_iiif-info-provider = Provider
+k_iiif-info-links = Links
 
 # src/app/components/menu/camera-settings/camera-settings.component.html
 k_camera-settings-title = Camera settings

@@ -1,0 +1,50 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": ["Single Model with an External Comment Page"]
+  },
+  "summary": {
+    "en": [
+      "The commenting annotations are not embedded: their AnnotationPage is referenced by its id only and loaded by the viewer. (IIIF 4.0 only allows referenced pages in annotations, not in items.)"
+    ]
+  },
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
+      "type": "Scene",
+      "label": {
+        "en": ["Astronaut"]
+      },
+      "items": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/painting-page.json",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/anno/model",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/astronaut/astronaut.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/scene",
+                "type": "Scene"
+              }
+            }
+          ]
+        }
+      ],
+      "annotations": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/external-annotation-pages/comment-page.json",
+          "type": "AnnotationPage"
+        }
+      ]
+    }
+  ]
+}

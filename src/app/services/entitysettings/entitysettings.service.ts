@@ -231,26 +231,31 @@ export class EntitySettingsService {
     // rotation to zero
     this.center.rotationQuaternion = this.rotationQuaternion();
 
-    // position model to origin of the world coordinate system
-    if (this.min.x > 0) {
-      this.center.position.x = -this.min.x;
+    // case iiif position set -> set to position
+    // else case position model to origin of the world coordinate system
+    const iiifPosition = this.entitySettings().position;
+    if (iiifPosition) {
+      this.center.position = new Vector3(iiifPosition.x, iiifPosition.y, iiifPosition.z);
+    } else {
+      if (this.min.x > 0) {
+        this.center.position.x = -this.min.x;
+      }
+      if (this.min.x < 0) {
+        this.center.position.x = Math.abs(this.min.x);
+      }
+      if (this.min.y > 0) {
+        this.center.position.y = -this.min.y;
+      }
+      if (this.min.y < 0) {
+        this.center.position.y = Math.abs(this.min.y);
+      }
+      if (this.min.z > 0) {
+        this.center.position.z = -this.min.z;
+      }
+      if (this.min.z < 0) {
+        this.center.position.z = Math.abs(this.min.z);
+      }
     }
-    if (this.min.x < 0) {
-      this.center.position.x = Math.abs(this.min.x);
-    }
-    if (this.min.y > 0) {
-      this.center.position.y = -this.min.y;
-    }
-    if (this.min.y < 0) {
-      this.center.position.y = Math.abs(this.min.y);
-    }
-    if (this.min.z > 0) {
-      this.center.position.z = -this.min.z;
-    }
-    if (this.min.z < 0) {
-      this.center.position.z = Math.abs(this.min.z);
-    }
-
     this.currentCenterPoint = new Vector3(
       this.initialSize.x / 2,
       this.initialSize.y / 2,
@@ -271,14 +276,19 @@ export class EntitySettingsService {
   }
 
   private loadSettings() {
+    const mediaType = this.processing.mediaType();
     const hasMeshSettings = this.processing.hasMeshSettings();
     this.initialiseCamera();
-    this.loadCameraInititalPosition();
+    // Imported IIIF scenes position the camera themselves and set this flag
+    if (!(this.entitySettings() as { skipInitialCameraSetup?: boolean }).skipInitialCameraSetup) {
+      this.loadCameraInititalPosition();
+    }
     this.loadBackgroundSettings();
     this.initialiseLights();
-    if (hasMeshSettings) {
+    if (hasMeshSettings || mediaType === 'audio') {
       this.loadRotation();
       this.loadScaling();
+      this.loadTranslation();
     }
   }
 
@@ -560,6 +570,14 @@ export class EntitySettingsService {
       width: (this.initialSize.x * scale.x).toFixed(2),
       depth: (this.initialSize.z * scale.z).toFixed(2),
     });
+  }
+
+  public loadTranslation() {
+    if (!this.center) return;
+    const translate = this.entitySettings().translate;
+    this.center.position = this.center.position.add(
+      new Vector3(translate?.x, translate?.y, translate?.z),
+    );
   }
 
   public createVisualUIMeshSettingsHelper() {

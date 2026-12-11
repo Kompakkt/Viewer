@@ -1,0 +1,299 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": ["Whale with Comments that Show and Hide Parts (Activating Actions)"]
+  },
+  "summary": {
+    "en": [
+      "Activating the comment \"Right pterygoid hamulus\" hides the mandible so the hamulus is visible; activating \"Mandibular tooth\" shows the mandible again and switches on a red spot light that is hidden at first."
+    ]
+  },
+  "metadata": [
+    {
+      "label": {
+        "en": ["Models"],
+        "de": ["Modelle"]
+      },
+      "value": {
+        "en": ["Whale cranium and mandible"],
+        "de": ["Sch\u00e4del und Unterkiefer eines Wals"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Models from"],
+        "de": ["Modelle aus"]
+      },
+      "value": {
+        "en": ["IIIF 3D Technical Specification Group examples"],
+        "de": ["Beispielen der IIIF 3D Technical Specification Group"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Demonstrates"],
+        "de": ["Zeigt"]
+      },
+      "value": {
+        "en": ["Activating annotations with show and hide actions"],
+        "de": ["Activating-Annotationen mit den Aktionen show und hide"]
+      }
+    }
+  ],
+  "provider": [
+    {
+      "id": "https://github.com/Kompakkt",
+      "type": "Agent",
+      "label": {
+        "en": ["Kompakkt"]
+      },
+      "homepage": [
+        {
+          "id": "https://kompakkt.de",
+          "type": "Text",
+          "label": {
+            "en": ["Kompakkt"]
+          },
+          "format": "text/html"
+        }
+      ]
+    }
+  ],
+  "seeAlso": [
+    {
+      "id": "https://github.com/IIIF/3d",
+      "type": "Text",
+      "label": {
+        "en": ["IIIF 3D examples on GitHub"],
+        "de": ["IIIF-3D-Beispiele auf GitHub"]
+      },
+      "format": "text/html"
+    }
+  ],
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
+      "type": "Scene",
+      "label": {
+        "en": ["Whale cranium and mandible"]
+      },
+      "items": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_mandible.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0.0,
+                    "y": 0.03,
+                    "z": 0.05
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/cranium",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/IIIF/3d/main/assets/whale/whale_cranium.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/cranium/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0.0,
+                    "y": 0.18,
+                    "z": 0.0
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/spot-light",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "behavior": ["hidden"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/lights/spot",
+                "type": "SpotLight",
+                "color": "#FF4040",
+                "angle": 20,
+                "intensity": {
+                  "type": "Quantity",
+                  "quantityValue": 1,
+                  "unit": "relative"
+                },
+                "lookAt": {
+                  "type": "PointSelector",
+                  "x": 0.011,
+                  "y": 0.069,
+                  "z": 0.231
+                }
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/spot-light/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0.0,
+                    "y": 0.6,
+                    "z": 0.6
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "annotations": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comments",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/hamulus",
+              "type": "Annotation",
+              "motivation": ["commenting"],
+              "body": {
+                "type": "TextualBody",
+                "value": "Right pterygoid hamulus",
+                "format": "text/plain",
+                "language": ["en"]
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/hamulus/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0.04,
+                    "y": 0.063,
+                    "z": -0.066
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth",
+              "type": "Annotation",
+              "motivation": ["commenting"],
+              "body": {
+                "type": "TextualBody",
+                "value": "Mandibular tooth",
+                "format": "text/plain",
+                "language": ["en"]
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/scene",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0.011,
+                    "y": 0.069,
+                    "z": 0.231
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/hamulus",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/hamulus",
+                "type": "Annotation"
+              },
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/hamulus/body",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible",
+                  "type": "Annotation"
+                },
+                "action": ["hide"]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/1",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth",
+                "type": "Annotation"
+              },
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/1/body",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/mandible",
+                  "type": "Annotation"
+                },
+                "action": ["show"]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/2",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/comment/tooth",
+                "type": "Annotation"
+              },
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/activating/tooth/2/body",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-examples/activating-show-hide/anno/spot-light",
+                  "type": "Annotation"
+                },
+                "action": ["show"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+@if (display(); as info) {
+  <h1>{{ title() }}</h1>
+
+  @if (info.thumbnail) {
+    <img class="thumbnail" [src]="info.thumbnail" [alt]="title()" />
+  }
+
+  @if (info.summary) {
+    <p class="summary">{{ info.summary }}</p>
+  }
+
+  @if (info.metadata.length) {
+    <dl class="metadata">
+      @for (entry of info.metadata; track $index) {
+        <dt>{{ entry.label }}</dt>
+        @for (value of entry.values; track $index) {
+          <dd>{{ value }}</dd>
+        }
+      }
+    </dl>
+  }
+
+  @if (info.requiredStatement; as statement) {
+    <h3>{{ statement.label }}</h3>
+    @for (value of statement.values; track $index) {
+      <p>{{ value }}</p>
+    }
+  }
+
+  @if (info.rights; as rights) {
+    <h3>{{ 'k_iiif-info-rights' | fluent }}</h3>
+    <p>
+      <a [href]="rights.url" target="_blank" rel="noopener noreferrer">{{ rights.label }}</a>
+    </p>
+  }
+
+  @if (info.providers.length) {
+    <h3>{{ 'k_iiif-info-provider' | fluent }}</h3>
+    @for (provider of info.providers; track $index) {
+      <p>
+        {{ provider.label }}
+        @for (link of provider.homepages; track link.url) {
+          <br />
+          <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+        }
+      </p>
+    }
+  }
+
+  @if (info.homepages.length || info.seeAlso.length) {
+    <h3>{{ 'k_iiif-info-links' | fluent }}</h3>
+    <ul class="links">
+      @for (link of info.homepages; track link.url) {
+        <li>
+          <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+        </li>
+      }
+      @for (link of info.seeAlso; track link.url) {
+        <li>
+          <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+        </li>
+      }
+    </ul>
+  }
+}

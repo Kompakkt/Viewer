@@ -1,6 +1,6 @@
 /* tslint:disable:max-line-length */
 import {
-    ElementRef,
+  ElementRef,
   EnvironmentInjector,
   Service,
   ViewContainerRef,
@@ -29,9 +29,10 @@ import {
   ISceneLoaderAsyncResult,
   AbstractMesh,
   WebGPUEngine,
+  AxesViewer,
+  CreateGround,
   RegisterSceneLoaderPlugin,
   ISceneLoaderProgressEvent,
-  CreateGround,
   StandardMaterial,
   Color3,
   DirectionalLight,
@@ -93,8 +94,12 @@ export class BabylonService {
     return this.canvasRefs.main;
   }
   private canvases = {
-    main: (this.canvasRefs.main.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
-    gizmo: (this.canvasRefs.gizmo.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(0) as HTMLCanvasElement,
+    main: (this.canvasRefs.main.location as ElementRef<HTMLElement>).nativeElement.childNodes.item(
+      0,
+    ) as HTMLCanvasElement,
+    gizmo: (
+      this.canvasRefs.gizmo.location as ElementRef<HTMLElement>
+    ).nativeElement.childNodes.item(0) as HTMLCanvasElement,
   };
   get canvas() {
     return this.canvases.main;
@@ -503,7 +508,12 @@ export class BabylonService {
     this.scene.getMeshesByTags(tag, mesh => (mesh.isVisible = visibility));
   }
 
-  private clearScene() {
+  public hideBackgroundHelpers() {
+    const names = ['BackgroundPlane', 'BackgroundSkybox'];
+    this.scene.meshes.filter(m => names.includes(m.name)).forEach(m => (m.isVisible = false));
+  }
+
+  public clearScene() {
     // Audio & Video, before the meshes so the spectrogram can dispose its own plane
     const audio = this.containers.audio();
     const video = this.containers.video();
@@ -593,6 +603,10 @@ export class BabylonService {
           return result.meshes;
         });
     }
+  }
+
+  public async addEntityToScene(entityUrl: string) {
+    return this.loadEntity(false, entityUrl, 'entity', false);
   }
 
   public async createScreenshot() {

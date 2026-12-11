@@ -29,6 +29,7 @@ import { BabylonService } from '../babylon/babylon.service';
 import { BackendService } from '../backend/backend.service';
 import { MessageService } from '../message/message.service';
 import { ProcessingService } from '../processing/processing.service';
+import { IIIFImportService } from '../../iiif/import.service';
 import { UserdataService } from '../userdata/userdata.service';
 import { createMarker, createMarkerName } from './visual3DElements';
 import { ReorderMovement } from 'src/app/components/entity-feature-annotations/annotation/annotation.component';
@@ -62,6 +63,7 @@ export class AnnotationService {
   private backend = inject(BackendService);
   private message = inject(MessageService);
   private processing = inject(ProcessingService);
+  private iiifImport = inject(IIIFImportService);
   private dialog = inject(MatDialog);
   private userdata = inject(UserdataService);
   private overlay = inject(OverlayService);
@@ -118,10 +120,19 @@ export class AnnotationService {
 
   // loadAnnotations() resets the selection and the whole annotation list, so it
   // is keyed on the identity of the entity and compilation it last ran for.
-  #previousLoaded = signal<{ entity: undefined | string; compilation: undefined | string }>({
+  // Standalone entities (IIIF imports, standalone models) all share the id
+  // 'standalone_entity', so for them the entity object itself is compared too.
+  #previousLoaded = signal<{
+    entity: undefined | string;
+    compilation: undefined | string;
+    standaloneEntity?: object;
+  }>({
     entity: undefined,
     compilation: undefined,
   });
+
+  /** Comment selected automatically after loading, whose activation is skipped once */
+  #skipActivationFor: string | undefined;
 
   public partialPick = signal<PartialPick | undefined>(undefined);
   public debouncedPick = computed(() => {
@@ -132,6 +143,18 @@ export class AnnotationService {
   });
 
   constructor() {
+    // Imported IIIF scenes: selecting a comment runs the activating annotations that target it
+    // (e.g. showing or hiding models and lights).
+    effect(() => {
+      const id = this.selectedAnnotation()?._id;
+      if (!id) return;
+      if (id === this.#skipActivationFor) {
+        this.#skipActivationFor = undefined;
+        return;
+      }
+      untracked(() => this.iiifImport.activateComment(id));
+    });
+
     effect(() => {
       const debouncedPick = this.debouncedPick();
       if (!debouncedPick) return;
@@ -140,13 +163,25 @@ export class AnnotationService {
     });
 
     effect(() => {
-      const entityId = this.processing.entity()?._id.toString();
+      const currentEntity = this.processing.entity();
+      const entityId = currentEntity?._id.toString();
       const compilationId = this.processing.compilation()?._id.toString();
-      const { entity, compilation } = this.#previousLoaded();
-      if (entityId === entity && compilationId === compilation) return; // Don't reload if same
+      const standaloneEntity = this.processing.isStandalone() ? currentEntity : undefined;
+      const previous = this.#previousLoaded();
+      if (
+        entityId === previous.entity &&
+        compilationId === previous.compilation &&
+        standaloneEntity === previous.standaloneEntity
+      ) {
+        return; // Don't reload if same
+      }
       if (!entityId) return; // Need at least an entity to load annotations
       untracked(() => {
-        this.#previousLoaded.set({ entity: entityId, compilation: compilationId });
+        this.#previousLoaded.set({
+          entity: entityId,
+          compilation: compilationId,
+          standaloneEntity,
+        });
         void this.loadAnnotations();
       });
     });
@@ -238,7 +273,11 @@ export class AnnotationService {
         this.annotations.set(Object.values(entity.annotations) as IAnnotation[]);
       }
       const annotations = this.annotations();
-      this.setSelectedAnnotation(annotations.at(0)?._id ?? '');
+      const firstId = annotations.at(0)?._id?.toString() ?? '';
+      // The automatic selection after loading is not a user interaction: it must not run the
+      // comment's IIIF activating annotations, so the scene starts as the manifest defines it.
+      this.#skipActivationFor = firstId || undefined;
+      this.setSelectedAnnotation(firstId);
     }
   }
 

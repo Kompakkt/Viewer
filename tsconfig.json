@@ -42,5 +42,5 @@
     "./node_modules/@kompakkt/fragments/packages/fragments/src/headless/index.ts"
   ],
   "include": ["./src/**/*.ts", "./src/**/*.d.ts", "./node_modules/@kompakkt/**/*.ts"],
-  "exclude": ["**/*.spec.ts", "./node_modules/@kompakkt/fragments/**"]
+  "exclude": ["**/*.spec.ts", "**/*.test.ts", "./node_modules/@kompakkt/fragments/**"]
 }

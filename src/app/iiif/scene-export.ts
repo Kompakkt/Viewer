@@ -1,0 +1,96 @@
+/**
+ * Pure steps of the IIIF export around `exportManifest`: what an imported IIIF scene contributes
+ * to the export, the manifest ids and the file name. Babylon-dependent parts (the effective
+ * placement of loaded models) are passed in, so these functions can be tested on their own.
+ */
+import type { AbstractMesh } from '@babylonjs/core';
+import type { ManifestExportInput } from './exporter';
+import type { IIIFSceneExport } from './import.service';
+import type { IIIFModelTransform } from './placement';
+
+/** Effective placement of a loaded model in IIIF space (see loaded-model-placement.ts). */
+export type PlacementOf = (meshes: AbstractMesh[]) => {
+  transform?: IIIFModelTransform;
+  warnings: string[];
+};
+
+export type SceneExportInput = Pick<
+  ManifestExportInput,
+  | 'models'
+  | 'canvases'
+  | 'camera'
+  | 'cameraAlternatives'
+  | 'lights'
+  | 'labels'
+  | 'commentSources'
+  | 'commentActivations'
+>;
+
+/**
+ * Export input of an imported IIIF scene: every model where it is displayed, the Canvases as
+ * placed in the manifest, the manifest's default camera (none: the importer places it), its
+ * lights, and the labels, comment texts and activations of the manifest. Labels apply only while
+ * the entity name is unchanged.
+ */
+export const importedSceneExportInput = (
+  scene: IIIFSceneExport,
+  entityName: string,
+  { toAbsolute, placementOf }: { toAbsolute: (url: string) => string; placementOf: PlacementOf },
+): { input: SceneExportInput; warnings: string[] } => {
+  const warnings: string[] = [];
+  const input: SceneExportInput = {
+    models: scene.models.map(model => {
+      const placement = placementOf(model.meshes);
+      warnings.push(...placement.warnings);
+      return {
+        url: toAbsolute(model.url),
+        transform: placement.transform,
+        sourceId: model.annotationId,
+        ...(model.hidden ? { hidden: true } : {}),
+      };
+    }),
+    canvases: scene.canvases.map(({ canvas, transforms, position, polygonZ }) => ({
+      canvas,
+      transforms,
+      position,
+      polygonZ,
+    })),
+    camera: scene.describeCamera?.() ?? null,
+    cameraAlternatives: scene.describeCameraAlternatives(),
+    lights: scene.describeLights(),
+    labels: entityName === scene.name ? scene.labels : undefined,
+    commentActivations: Object.fromEntries(
+      scene.comments
+        .filter(comment => comment.activationSteps?.length)
+        .map(comment => [
+          comment.annotationId,
+          comment.activationSteps!.map(step => ({
+            sourceId: step.annotationId,
+            actions: step.actions,
+          })),
+        ]),
+    ),
+    commentSources: Object.fromEntries(
+      scene.comments.map(({ annotationId, title, description, bodies }) => [
+        annotationId,
+        { title, description, bodies: bodies ?? [] },
+      ]),
+    ),
+  };
+  return { input, warnings };
+};
+
+/**
+ * Manifest id (the viewer URL of the entity) and the prefix of all other ids, from the URL of
+ * the page the viewer runs on.
+ */
+export const manifestIds = (pageUrl: string, entityId: string) => {
+  const url = new URL(pageUrl);
+  const viewerBase = `${url.origin}${url.pathname.replace(/[^/]*$/, '')}`;
+  const id = encodeURIComponent(entityId);
+  return { manifestId: `${viewerBase}?entity=${id}`, baseId: `${viewerBase}iiif/${id}` };
+};
+
+/** File name of the exported manifest, from the entity name. */
+export const manifestFileName = (entityName: string) =>
+  `${entityName.replace(/[^\w-]+/g, '_') || 'entity'}-iiif-manifest.json`;
