@@ -12,6 +12,7 @@ import type {
   IIIFTextBody,
   IIIFSceneModel,
   IIIFTransform,
+  AudioKind,
   LightKind,
 } from './model';
 
@@ -271,6 +272,12 @@ const emptyModel = (): IIIFSceneModel => ({
   warnings: [],
 });
 
+const AUDIO_KINDS: Record<string, AudioKind> = {
+  ambientaudio: 'ambient',
+  pointaudio: 'point',
+  spotaudio: 'spot',
+};
+
 const LIGHT_KINDS: Record<string, LightKind> = {
   ambientlight: 'ambient',
   directionallight: 'directional',
@@ -388,6 +395,77 @@ const addLight = (
   });
 };
 
+/**
+ * An audio emitter. Its position is the target's PointSelector, or the spatial part of a Scene URL
+ * fragment (`scene#x,y,z`, the specification's alternative). Placing it in time (a `t=` fragment,
+ * which needs a Scene `duration`) is not supported yet: the audio plays when the scene is shown.
+ */
+const addAudio = (ctx: PaintingContext, { source, transforms, type }: UnwrappedBody) => {
+  const audio = asArray<Json>(source['source'])[0];
+  if (typeof audio?.['id'] !== 'string') {
+    ctx.model.warnings.push(`Annotation ${ctx.id}: audio emitter without an Audio source`);
+    return;
+  }
+  const kind = AUDIO_KINDS[type];
+  const fragment = targetFragment(ctx.annotation);
+  if (fragment.time || targetSelectors(ctx.annotation).some(isTimeSelector)) {
+    ctx.model.warnings.push(
+      `Annotation ${ctx.id}: audio placed in time (t=) is not supported yet and plays when the scene is shown`,
+    );
+  }
+  const duration = toNumber(audio['duration']);
+  const volume = toNumber(source['volume']);
+  const angle = toNumber(source['angle']);
+  const position = kind === 'ambient' ? undefined : (ctx.position ?? fragment.point);
+  (ctx.model.audio ??= []).push({
+    annotationId: ctx.id,
+    kind,
+    ...(ctx.hidden ? { hidden: true } : {}),
+    ...(toLanguageMap(source['label']) ? { labelMap: toLanguageMap(source['label']) } : {}),
+    source: {
+      id: audio['id'],
+      ...(typeof audio['format'] === 'string' ? { format: audio['format'] } : {}),
+      ...(duration !== undefined ? { duration } : {}),
+      ...(toLanguageMap(audio['label']) ? { label: toLanguageMap(audio['label']) } : {}),
+    },
+    ...(volume !== undefined ? { volume } : {}),
+    ...(kind === 'spot' && angle !== undefined ? { angle } : {}),
+    ...(position ? { position } : {}),
+    transforms,
+    ...(typeof ctx.annotation['timeMode'] === 'string'
+      ? { timeMode: ctx.annotation['timeMode'] }
+      : {}),
+    ...(kind === 'spot' ? parseLookAt(source['lookAt']) : {}),
+  });
+};
+
+/** A temporal FragmentSelector (`t=…`), e.g. refining a PointSelector. */
+const isTimeSelector = (selector: Json): boolean =>
+  (selector?.['type'] === 'FragmentSelector' && /(^|&)t=/.test(String(selector['value']))) ||
+  asArray<Json>(selector?.['refinedBy']).some(isTimeSelector);
+
+/** Point (`#x,y,z`) and time (`t=…`) of a Scene URL fragment in the target, if any. */
+const targetFragment = (annotation: Json): { point?: Vec3; time?: string } => {
+  for (const target of asArray<Json | string>(annotation['target'])) {
+    const id = typeof target === 'string' ? target : target?.['id'];
+    const hash = typeof id === 'string' ? id.indexOf('#') : -1;
+    if (hash < 0) continue;
+    const result: { point?: Vec3; time?: string } = {};
+    for (const part of (id as string).slice(hash + 1).split('&')) {
+      if (part.startsWith('t=')) {
+        result.time = part.slice(2);
+        continue;
+      }
+      const values = part.split(',').map(Number);
+      if (values.length === 3 && values.every(Number.isFinite)) {
+        result.point = { x: values[0], y: values[1], z: values[2] };
+      }
+    }
+    return result;
+  }
+  return {};
+};
+
 /** A Canvas of the Manifest painted into the Scene: at a point (with its size), or by PolygonZ. */
 const addCanvas = (ctx: PaintingContext, { source, transforms }: UnwrappedBody) => {
   const { id, model } = ctx;
@@ -430,6 +508,7 @@ function addBody(
   else if (type === 'model') addModel(ctx, body);
   else if (isCameraType(type)) addCamera(ctx, body, rawBody, cameraOptions);
   else if (LIGHT_KINDS[type]) addLight(ctx, body, rawBody);
+  else if (AUDIO_KINDS[type]) addAudio(ctx, body);
   else if (type === 'canvas') addCanvas(ctx, body);
   else if (type === 'scene')
     ctx.model.warnings.push(`Annotation ${ctx.id}: nested Scenes are not supported`);
@@ -576,9 +655,10 @@ const commentScopeRefs = (
 };
 
 /** Actions a step of an interactive activating annotation can run, by the kind of its source. */
-const STEP_ACTIONS: Record<'model' | 'light' | 'activation', readonly IIIFAction[]> = {
+const STEP_ACTIONS: Record<'model' | 'light' | 'audio' | 'activation', readonly IIIFAction[]> = {
   model: ['show', 'hide', 'start', 'stop', 'reset'],
   light: ['show', 'hide'],
+  audio: ['show', 'hide', 'start', 'stop', 'reset'],
   activation: ['enable', 'disable'],
 };
 /** Actions that make an activating annotation interactive (see IIIFInteraction). */
@@ -605,15 +685,18 @@ const applyActivations = (
 ) => {
   const isModel = (id: string) => model.models.some(m => m.annotationId === id);
   const isLight = (id: string) => model.lights.some(l => l.annotationId === id);
+  const isAudio = (id: string) => (model.audio ?? []).some(a => a.annotationId === id);
   const activationIds = new Set(activations.map(a => a.id));
   const sourceKind = (id: string) =>
     isModel(id)
       ? 'model'
       : isLight(id)
         ? 'light'
-        : activationIds.has(id)
-          ? 'activation'
-          : undefined;
+        : isAudio(id)
+          ? 'audio'
+          : activationIds.has(id)
+            ? 'activation'
+            : undefined;
   const warnIgnored = (activation: Activation, source: string, ignored: string[]) => {
     if (ignored.length) {
       model.warnings.push(
@@ -671,7 +754,7 @@ const applyActivations = (
         const animationActions: IIIFAction[] = actions.filter(
           a => a === 'start' || a === 'stop' || a === 'reset',
         );
-        if (animationActions.length && !step.animation) {
+        if (kind === 'model' && animationActions.length && !step.animation) {
           model.warnings.push(
             `Activating annotation ${activation.id}: action(s) ${animationActions.join(', ')} on ${step.source} need an AnimationSelector and were ignored`,
           );
@@ -698,7 +781,7 @@ const applyActivations = (
       continue;
     }
     for (const step of activation.steps) {
-      if (isModel(step.source) || isLight(step.source)) {
+      if (isModel(step.source) || isLight(step.source) || isAudio(step.source)) {
         const actions = step.actions.filter(
           (a): a is 'show' | 'hide' => a === 'show' || a === 'hide',
         );

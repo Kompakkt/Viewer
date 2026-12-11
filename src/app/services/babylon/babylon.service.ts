@@ -37,6 +37,7 @@ import {
   Color3,
   DirectionalLight,
   ShadowGenerator,
+  Observable,
 } from '@babylonjs/core';
 import '@babylonjs/core/Debug/debugLayer';
 import '@babylonjs/inspector';
@@ -513,7 +514,11 @@ export class BabylonService {
     this.scene.meshes.filter(m => names.includes(m.name)).forEach(m => (m.isVisible = false));
   }
 
+  /** Notified when the scene is cleared, before the meshes go: for what else the loaded scene owns. */
+  public readonly onClearSceneObservable = new Observable<void>();
+
   public clearScene() {
+    this.onClearSceneObservable.notifyObservers();
     // Audio & Video, before the meshes so the spectrogram can dispose its own plane
     const audio = this.containers.audio();
     const video = this.containers.video();

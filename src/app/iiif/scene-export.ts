@@ -21,6 +21,7 @@ export type SceneExportInput = Pick<
   | 'camera'
   | 'cameraAlternatives'
   | 'lights'
+  | 'audio'
   | 'labels'
   | 'commentSources'
   | 'commentActivations'
@@ -59,6 +60,7 @@ export const importedSceneExportInput = (
     camera: scene.describeCamera?.() ?? null,
     cameraAlternatives: scene.describeCameraAlternatives(),
     lights: scene.describeLights(),
+    audio: scene.describeAudio(),
     labels: entityName === scene.name ? scene.labels : undefined,
     commentActivations: Object.fromEntries(
       scene.comments

@@ -22,6 +22,9 @@ const recording = (interactions: IIIFInteraction[]) => {
     startAnimation: (id, name, speed) => log.push(`start ${id} ${name} ${speed}`),
     stopAnimation: (id, name) => log.push(`stop ${id} ${name}`),
     resetAnimation: (id, name) => log.push(`reset ${id} ${name}`),
+    startAudio: id => log.push(`start audio ${id}`),
+    stopAudio: id => log.push(`stop audio ${id}`),
+    resetAudio: id => log.push(`reset audio ${id}`),
   });
   return { log, runner };
 };
@@ -181,6 +184,16 @@ describe('light switch round trip: import → export → import', () => {
           ...(l.hidden ? { hidden: true } : {}),
           position: l.position,
         })),
+      describeAudio: () =>
+        (original.audio ?? []).map(a => ({
+          kind: a.kind,
+          sourceId: a.annotationId,
+          source: a.source,
+          ...(a.hidden ? { hidden: true } : {}),
+          ...(a.position ? { position: a.position } : {}),
+          ...(a.volume !== undefined ? { volume: a.volume } : {}),
+          ...(a.timeMode ? { timeMode: a.timeMode } : {}),
+        })),
       activateComment: () => {},
     };
     const { input } = importedSceneExportInput(scene, original.label, {
@@ -259,6 +272,7 @@ describe('light switch round trip: import → export → import', () => {
         name: original.label,
         describeCameraAlternatives: () => [],
         describeLights: () => [],
+        describeAudio: () => [],
         activateComment: () => {},
       },
       original.label,

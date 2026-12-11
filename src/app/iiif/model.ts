@@ -81,6 +81,40 @@ export interface IIIFLightItem {
   transforms: IIIFTransform[];
 }
 
+export type AudioKind = 'ambient' | 'point' | 'spot';
+
+/** The Audio content resource an audio emitter plays (its `source`). */
+export interface IIIFAudioSource {
+  id: string;
+  format?: string;
+  /** seconds */
+  duration?: number;
+  label?: LanguageMap;
+}
+
+/**
+ * An audio emitter painted into the Scene: AmbientAudio (everywhere), PointAudio (from a point)
+ * or SpotAudio (from a point towards `lookAt`, within `angle`).
+ */
+export interface IIIFAudioItem {
+  annotationId: string;
+  kind: AudioKind;
+  /** behavior: ["hidden"] – muted until an activating annotation shows it */
+  hidden?: boolean;
+  labelMap?: LanguageMap;
+  source: IIIFAudioSource;
+  /** relative volume, 0..1 */
+  volume?: number;
+  /** degrees (SpotAudio only), the half angle of its cone as for a SpotLight */
+  angle?: number;
+  position?: Vec3;
+  lookAtAnnotationId?: string;
+  lookAtPoint?: Vec3;
+  transforms: IIIFTransform[];
+  /** what happens when the audio is shorter than its time in the Scene, e.g. "loop" or "trim" */
+  timeMode?: string;
+}
+
 /** A TextualBody of a comment */
 export interface IIIFTextBody {
   value: string;
@@ -120,7 +154,7 @@ export type IIIFAction = 'show' | 'hide' | 'enable' | 'disable' | 'start' | 'sto
 
 /** One body of an interactive activating annotation: actions on one annotation. */
 export interface IIIFInteractionStep {
-  /** a model or light painting annotation, or an activating annotation (enable/disable) */
+  /** a model, light or audio painting annotation, or an activating annotation (enable/disable) */
   annotationId: string;
   actions: IIIFAction[];
   /**
@@ -159,6 +193,8 @@ export interface IIIFSceneModel {
   canvases: IIIFCanvasItem[];
   cameras: IIIFCameraItem[];
   lights: IIIFLightItem[];
+  /** audio emitters (AmbientAudio, PointAudio, SpotAudio), in document order */
+  audio?: IIIFAudioItem[];
   /** in document order = Kompakkt ranking */
   comments: IIIFComment[];
   /** interactive activating annotations (see IIIFInteraction), in document order */

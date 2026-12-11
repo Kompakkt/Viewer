@@ -25,9 +25,11 @@ import type { RGB } from './color';
 import { hexToRgb } from './color';
 import { commentToAnnotation, perspectiveAlongNormal, perspectiveFromCamera } from './comments';
 import { pointToBabylon, pointToIIIF, type Vec3 } from './coordinates';
-import type { ExportCamera, ExportLight } from './exporter';
+import { createAudioEmitter, type AudioEmitter } from './audio-emitters';
+import type { ExportAudio, ExportCamera, ExportLight } from './exporter';
 import { createInteractionRunner, type InteractionEffects } from './interactions';
 import type {
+  IIIFAudioItem,
   IIIFCameraItem,
   IIIFCanvasItem,
   IIIFLightItem,
@@ -60,6 +62,8 @@ export interface IIIFBuildResult {
   activateComment: (commentAnnotationId: string) => void;
   /** The manifest's lights (for the IIIF export), with lookAt annotations resolved to points */
   describeLights: () => ExportLight[];
+  /** The manifest's audio emitters (for the IIIF export), with lookAt annotations resolved */
+  describeAudio: () => ExportAudio[];
 }
 
 export interface IIIFLoadedModel {
@@ -283,10 +287,12 @@ export class IIIFSceneBuilderService {
     }
 
     const builtLights = model.lights.map(light => this.buildLight(light, annotationPositions));
+    const audio = this.buildAudio(model, annotationPositions);
     // behavior: ["hidden"]: off until an activating annotation shows it (lights are named by id).
     const setVisible = (annotationId: string, visible: boolean) => {
       modelNodes.get(annotationId)?.setEnabled(visible);
       scene.getLightByName(annotationId)?.setEnabled(visible);
+      audio.get(annotationId)?.setHidden(!visible);
     };
     model.models.filter(m => m.hidden).forEach(m => setVisible(m.annotationId, false));
     model.lights.filter(l => l.hidden).forEach(l => setVisible(l.annotationId, false));
@@ -301,7 +307,13 @@ export class IIIFSceneBuilderService {
       });
     }
 
-    const interactions = this.setUpInteractions(model, setVisible, modelAnimations, loadedModels);
+    const interactions = this.setUpInteractions(
+      model,
+      setVisible,
+      modelAnimations,
+      loadedModels,
+      audio,
+    );
 
     const defaultCamera = model.cameras.find(camera => !camera.hidden);
     const applyCamera = defaultCamera
@@ -354,6 +366,61 @@ export class IIIFSceneBuilderService {
         model.lights
           .filter((_, index) => builtLights[index])
           .map(light => this.describeLight(light, annotationPositions)),
+      describeAudio: () =>
+        (model.audio ?? []).map(item => this.describeAudio(item, annotationPositions)),
+    };
+  }
+
+  /**
+   * The audio emitters of the scene. Audio an interaction starts waits for it; other audio plays
+   * when the scene is shown (as far as the browser allows, see createAudioEmitter). Hidden audio
+   * plays muted until shown. The emitters stop when the scene is cleared.
+   */
+  private buildAudio(
+    model: IIIFSceneModel,
+    positions: Map<string, Vector3>,
+  ): Map<string, AudioEmitter> {
+    const items = model.audio ?? [];
+    const emitters = new Map<string, AudioEmitter>();
+    if (!items.length) return emitters;
+    const startedByInteraction = new Set(
+      (model.interactions ?? [])
+        .flatMap(interaction => interaction.steps)
+        .filter(step => !step.animation && step.actions.includes('start'))
+        .map(step => step.annotationId),
+    );
+    const scene = this.babylon.getScene();
+    for (const item of items) {
+      emitters.set(
+        item.annotationId,
+        createAudioEmitter(item, scene, {
+          position: item.position ? toBabylonVector(item.position) : undefined,
+          lookAt: item.kind === 'spot' ? this.resolveLookAt(item, positions) : undefined,
+          autoplay: !startedByInteraction.has(item.annotationId),
+        }),
+      );
+    }
+    this.babylon.onClearSceneObservable.addOnce(() =>
+      emitters.forEach(emitter => emitter.dispose()),
+    );
+    return emitters;
+  }
+
+  /** An audio emitter as in the manifest, with a lookAt annotation resolved to its position. */
+  private describeAudio(item: IIIFAudioItem, positions: Map<string, Vector3>): ExportAudio {
+    const lookAt = item.kind === 'spot' ? this.resolveLookAt(item, positions) : undefined;
+    return {
+      kind: item.kind,
+      sourceId: item.annotationId,
+      source: item.source,
+      ...(item.hidden ? { hidden: true } : {}),
+      ...(item.labelMap ? { label: item.labelMap } : {}),
+      ...(item.position ? { position: item.position } : {}),
+      ...(lookAt ? { lookAt: pointToIIIF({ x: lookAt.x, y: lookAt.y, z: lookAt.z }) } : {}),
+      ...(item.transforms.length ? { transforms: item.transforms } : {}),
+      ...(item.volume !== undefined ? { volume: item.volume } : {}),
+      ...(item.angle !== undefined ? { angle: item.angle } : {}),
+      ...(item.timeMode ? { timeMode: item.timeMode } : {}),
     };
   }
 
@@ -470,6 +537,7 @@ export class IIIFSceneBuilderService {
     setVisible: (annotationId: string, visible: boolean) => void,
     modelAnimations: Map<string, AnimationGroup[]>,
     loadedModels: IIIFLoadedModel[],
+    audio: Map<string, AudioEmitter>,
   ) {
     const interactions = model.interactions ?? [];
     const findGroup = (annotationId: string, name: string) => {
@@ -497,6 +565,9 @@ export class IIIFSceneBuilderService {
         group?.stop();
         group?.reset();
       },
+      startAudio: annotationId => audio.get(annotationId)?.start(),
+      stopAudio: annotationId => audio.get(annotationId)?.stop(),
+      resetAudio: annotationId => audio.get(annotationId)?.reset(),
     };
     const runner = createInteractionRunner(interactions, effects);
 

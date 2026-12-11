@@ -7,7 +7,7 @@ import { LoadingScreenService } from '../services/babylon/loadingscreen';
 import { MessageService } from '../services/message/message.service';
 import { ProcessingService } from '../services/processing/processing.service';
 import { TranslateService } from '../services/translate/translate.service';
-import type { ExportCamera, ExportLight } from './exporter';
+import type { ExportAudio, ExportCamera, ExportLight } from './exporter';
 import { resolveExternalAnnotationPages } from './external-pages';
 import type { IIIFCanvasItem, IIIFComment, IIIFInteraction, IIIFSceneModel } from './model';
 import { IIIFParseError, parseManifest } from './parser';
@@ -39,6 +39,8 @@ export interface IIIFSceneExport {
   describeCameraAlternatives: () => ExportCamera[];
   /** The manifest's lights */
   describeLights: () => ExportLight[];
+  /** The manifest's audio emitters */
+  describeAudio: () => ExportAudio[];
   /** Applies the show/hide steps of activating annotations targeting a comment */
   activateComment: (commentAnnotationId: string) => void;
 }
@@ -201,6 +203,7 @@ export class IIIFImportService {
         describeCamera: result.describeCamera,
         describeCameraAlternatives: result.describeCameraAlternatives,
         describeLights: result.describeLights,
+        describeAudio: result.describeAudio,
         activateComment: result.activateComment,
       };
       // Settings must be in place before updateActiveEntity: the

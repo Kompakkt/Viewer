@@ -10,7 +10,14 @@ import {
 import { NO_LANGUAGE } from './language';
 import type { RGB } from './color';
 import type { DescriptiveProperties } from './metadata';
-import type { CameraProjection, IIIFTextBody, IIIFTransform, LightKind } from './model';
+import type {
+  AudioKind,
+  CameraProjection,
+  IIIFAudioSource,
+  IIIFTextBody,
+  IIIFTransform,
+  LightKind,
+} from './model';
 import {
   kompakktLightDirection,
   modelTransformToIIIFTransforms,
@@ -107,6 +114,28 @@ export interface ExportLight {
   angle?: number;
 }
 
+/** An audio emitter of an imported IIIF scene, IIIF space. */
+export interface ExportAudio {
+  kind: AudioKind;
+  /** id of the painting annotation in the imported manifest, for activating annotations */
+  sourceId?: string;
+  /** the Audio content resource */
+  source: IIIFAudioSource;
+  /** behavior: ["hidden"] */
+  hidden?: boolean;
+  label?: LanguageMap;
+  /** PointSelector of the target (PointAudio, SpotAudio) */
+  position?: Vec3;
+  /** SpotAudio: the point it is directed at */
+  lookAt?: Vec3;
+  transforms?: IIIFTransform[];
+  /** relative, 0..1 */
+  volume?: number;
+  /** SpotAudio: half angle in degrees */
+  angle?: number;
+  timeMode?: string;
+}
+
 /** A comment as imported from a manifest, to export it again with its languages. */
 export interface CommentSource {
   /** title and description shown in Kompakkt for this comment */
@@ -152,6 +181,8 @@ export interface ManifestExportInput {
   cameraAlternatives?: ExportCamera[];
   /** Lights of an imported scene, exported before `settings.lights` (lights added in Kompakkt) */
   lights?: ExportLight[];
+  /** Audio emitters of an imported scene */
+  audio?: ExportAudio[];
   annotations: IAnnotation[];
   /**
    * Descriptive properties of the Manifest: summary, metadata, requiredStatement, rights, … (from
@@ -587,6 +618,67 @@ const exportImportedLights = (ctx: ExportContext): Annotation[] =>
     };
   });
 
+const IIIF_AUDIO_TYPES: Record<AudioKind, string> = {
+  ambient: 'AmbientAudio',
+  point: 'PointAudio',
+  spot: 'SpotAudio',
+};
+
+/**
+ * An imported scene's audio emitters, as in the manifest: AmbientAudio targets the Scene,
+ * PointAudio and SpotAudio a point of it.
+ */
+const exportAudio = (ctx: ExportContext): Annotation[] =>
+  (ctx.input.audio ?? []).map((audio, index) => {
+    const annotationId = `${ctx.sceneId}/anno/audio/${index + 1}`;
+    if (audio.sourceId) ctx.exportedIds.set(audio.sourceId, annotationId);
+    const { id, format, duration, label } = audio.source;
+    const volume =
+      audio.volume !== undefined && Number.isFinite(audio.volume)
+        ? Math.min(1, Math.max(0, audio.volume))
+        : undefined;
+    const resource = {
+      id: `${annotationId}/emitter`,
+      type: IIIF_AUDIO_TYPES[audio.kind],
+      ...(audio.label ? { label: audio.label } : {}),
+      source: {
+        id,
+        type: 'Audio',
+        ...(format ? { format } : {}),
+        ...(duration !== undefined ? { duration } : {}),
+        ...(label ? { label } : {}),
+      },
+      ...(volume !== undefined
+        ? {
+            volume: {
+              type: 'Quantity',
+              quantityValue: volume,
+              unit: 'relative',
+            } satisfies Quantity,
+          }
+        : {}),
+      ...(audio.kind === 'spot' && audio.angle !== undefined ? { angle: audio.angle } : {}),
+      ...(audio.kind === 'spot' && audio.lookAt
+        ? { lookAt: pointSelector(round6Vec(audio.lookAt)) }
+        : {}),
+    };
+    const transforms = iiifTransforms(audio.transforms);
+    return {
+      id: annotationId,
+      type: 'Annotation',
+      motivation: ['painting'],
+      ...(audio.hidden ? { behavior: ['hidden'] } : {}),
+      ...(audio.timeMode ? { timeMode: audio.timeMode } : {}),
+      body: transforms.length
+        ? { type: 'SpecificResource', source: resource, transform: transforms }
+        : resource,
+      target:
+        audio.kind !== 'ambient' && audio.position
+          ? placedAt(ctx, round6Vec(audio.position))
+          : ctx.sceneRef,
+    };
+  });
+
 /** Kompakkt's lights (settings), numbered after the imported ones. */
 const exportSettingsLights = (ctx: ExportContext): Annotation[] => {
   const importedLightCount = ctx.input.lights?.length ?? 0;
@@ -878,6 +970,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   const camera = exportDefaultCamera(ctx);
   const importedLights = exportImportedLights(ctx);
   const settingsLights = exportSettingsLights(ctx);
+  const audio = exportAudio(ctx);
   const { cameras, comments, activations } = exportComments(ctx);
   const interactions = exportInteractions(ctx);
   const painting = [
@@ -886,6 +979,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     ...(camera ? [camera] : []),
     ...importedLights,
     ...settingsLights,
+    ...audio,
     ...cameras,
   ];
 

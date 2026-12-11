@@ -2,7 +2,7 @@ import type { IIIFInteraction } from './model';
 
 /** What running an interaction does in the scene. */
 export interface InteractionEffects {
-  /** shows or hides a model or light (by painting annotation id) */
+  /** shows or hides a model or light, or unmutes or mutes audio (by painting annotation id) */
   setVisible: (annotationId: string, visible: boolean) => void;
   /** plays an animation of a model once; a negative speed plays it backwards */
   startAnimation: (annotationId: string, name: string, speed: number) => void;
@@ -10,6 +10,12 @@ export interface InteractionEffects {
   stopAnimation: (annotationId: string, name: string) => void;
   /** stops an animation of a model and returns it to its first frame */
   resetAnimation: (annotationId: string, name: string) => void;
+  /** plays audio (an audio emitter) from where it was stopped, or from its beginning */
+  startAudio: (annotationId: string) => void;
+  /** pauses audio where it is */
+  stopAudio: (annotationId: string) => void;
+  /** stops audio and returns it to its beginning */
+  resetAudio: (annotationId: string) => void;
 }
 
 export interface InteractionRunner {
@@ -54,6 +60,7 @@ export const createInteractionRunner = (
             case 'disable':
               enabled.delete(step.annotationId);
               break;
+            // A step with an animation acts on a model, one without on audio (see the parser).
             case 'start':
               if (step.animation) {
                 effects.startAnimation(
@@ -61,13 +68,15 @@ export const createInteractionRunner = (
                   step.animation.name,
                   step.animation.speed ?? 1,
                 );
-              }
+              } else effects.startAudio(step.annotationId);
               break;
             case 'stop':
               if (step.animation) effects.stopAnimation(step.annotationId, step.animation.name);
+              else effects.stopAudio(step.annotationId);
               break;
             case 'reset':
               if (step.animation) effects.resetAnimation(step.annotationId, step.animation.name);
+              else effects.resetAudio(step.annotationId);
               break;
           }
         }

@@ -267,8 +267,8 @@ export const EXAMPLE_MANIFEST_GROUPS: ExampleManifestGroup[] = [
   },
   {
     // Light switch manifests of the IIIF 3D TSG and Smithsonian Voyager (src/assets/iiif-external-examples/lightswitch/),
-    // kept as received: they use features the viewer does not support yet (enable/disable, start with an
-    // AnimationSelector) and do not pass the IIIF Presentation Validator.
+    // kept as received, and Kompakkt's light switch with sound (src/assets/iiif-interaction-examples/). Their
+    // activating annotations have List bodies, which the IIIF Presentation Validator does not accept yet.
     label: 'Interactions: Light Switch',
     manifests: [
       {
@@ -295,6 +295,11 @@ export const EXAMPLE_MANIFEST_GROUPS: ExampleManifestGroup[] = [
         label: 'Animated light switch (Voyager Story export)',
         value: 'voyager_lightswitch_anim',
         url: kompakkt('iiif-external-examples/lightswitch/voyager_iiif_lightswitch_anim.json'),
+      },
+      {
+        label: 'Light switch with sound: it clicks, and the lamp hums while it is on',
+        value: 'kompakkt_lightswitch_audio',
+        url: kompakkt('iiif-interaction-examples/lightswitch-audio/manifest.json'),
       },
     ],
   },

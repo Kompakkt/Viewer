@@ -89,6 +89,8 @@ export interface Annotation {
   scope?: Reference | Reference[];
   behavior?: string[];
   exclude?: string[];
+  /** time-based content shorter or longer than its time in the Scene: "trim", "loop", … */
+  timeMode?: string;
   label?: LanguageMap;
 }
 

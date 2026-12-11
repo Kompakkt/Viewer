@@ -28,6 +28,7 @@ const scene = (overrides: Partial<IIIFSceneExport> = {}): IIIFSceneExport => ({
   interactions: [],
   describeCameraAlternatives: () => [],
   describeLights: () => [],
+  describeAudio: () => [],
   activateComment: () => {},
   ...overrides,
 });
