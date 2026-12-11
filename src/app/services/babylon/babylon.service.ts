@@ -533,6 +533,8 @@ export class BabylonService {
     // Lights
     this.scene.lights.forEach(light => light.dispose());
     this.scene.lights = [];
+    // Animations of the loaded models (they would keep animating the disposed meshes' nodes)
+    [...this.scene.animationGroups].forEach(group => group.dispose());
     // Unregister renderers
     const preObservers = this.scene.onBeforeRenderObservable['_observers'];
     const postObservers = this.scene.onAfterRenderObservable['_observers'];

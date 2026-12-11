@@ -24,6 +24,7 @@ export type SceneExportInput = Pick<
   | 'labels'
   | 'commentSources'
   | 'commentActivations'
+  | 'interactions'
 >;
 
 /**
@@ -71,11 +72,28 @@ export const importedSceneExportInput = (
         ]),
     ),
     commentSources: Object.fromEntries(
-      scene.comments.map(({ annotationId, title, description, bodies }) => [
-        annotationId,
-        { title, description, bodies: bodies ?? [] },
-      ]),
+      scene.comments.map(
+        ({ annotationId, title, description, bodies, anchorAnnotationId, point }) => [
+          annotationId,
+          {
+            title,
+            description,
+            bodies: bodies ?? [],
+            ...(anchorAnnotationId ? { anchor: { sourceId: anchorAnnotationId, point } } : {}),
+          },
+        ],
+      ),
     ),
+    interactions: scene.interactions.map(({ annotationId, targets, disabled, steps }) => ({
+      sourceId: annotationId,
+      targets,
+      disabled,
+      steps: steps.map(({ annotationId: sourceId, actions, animation }) => ({
+        sourceId,
+        actions,
+        ...(animation ? { animation } : {}),
+      })),
+    })),
   };
   return { input, warnings };
 };

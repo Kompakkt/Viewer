@@ -150,9 +150,13 @@ annotations editor).
   an `AnimationSelector` (`value`); its `speed` (not in the 4.0 specification) plays it faster, or backwards if
   negative, from the current frame if it is running. Animations that are started this way do not autoplay on
   load. The body of an `activating` annotation may be a `List` of SpecificResources. The cursor is a pointer
-  over models that trigger interactions. Interactions are not exported (yet).
+  over models that trigger interactions. Imported scenes export their interactions again in the specification's
+  form: one `activating` annotation per interaction, targeting its models and comments, with a `List` of steps
+  as its body (including `behavior: ["disabled"]` and the `AnimationSelector`). The IIIF Presentation Validator
+  does not accept `List` bodies yet, so exports with interactions fail validation on that point only.
 - **Comments on a model:** a comment whose target is a painting annotation (instead of a point) is anchored on
-  the model's surface seen from the front, at the centre of its bounding box, and viewed from the front. Comment
+  the model's surface seen from the front, at the centre of its bounding box, and viewed from the front. It is
+  exported targeting the model again, unless it was moved in Kompakkt. Comment
   bodies may be a `List` (e.g. of a `Choice`, as written by Voyager). A comment's view keeps at least 1 unit of
   distance only for scenes of human size; small objects are viewed closer.
 - **Default camera:** without a camera in the manifest, the scene is viewed from the front (+z), far enough

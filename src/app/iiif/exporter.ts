@@ -47,6 +47,18 @@ export interface ExportActivationStep {
   actions: string[];
 }
 
+/**
+ * An interactive activating annotation of an imported scene (see IIIFInteraction). All ids are
+ * those of the imported manifest: `sourceId` the activating annotation itself, `targets` models or
+ * comments, the steps' `sourceId` models, lights or other interactions.
+ */
+export interface ExportInteraction {
+  sourceId: string;
+  targets: string[];
+  disabled: boolean;
+  steps: Array<ExportActivationStep & { animation?: { name: string; speed?: number } }>;
+}
+
 /** A Canvas painted into the Scene (from an imported IIIF scene). All vectors in IIIF space. */
 export interface ExportCanvas {
   /** Canvas JSON as in the imported manifest; added to the Manifest's items. */
@@ -102,6 +114,11 @@ export interface CommentSource {
   description: string;
   /** TextualBodies as in the imported manifest */
   bodies: IIIFTextBody[];
+  /**
+   * The comment targeted a painting annotation (`sourceId`, a model) and was anchored at `point`
+   * (IIIF space): while it stays there, it is exported targeting the model again.
+   */
+  anchor?: { sourceId: string; point: Vec3 };
 }
 
 export interface ManifestExportInput {
@@ -155,6 +172,11 @@ export interface ManifestExportInput {
    * Each step is exported as an activating annotation targeting the comment.
    */
   commentActivations?: Record<string, ExportActivationStep[]>;
+  /**
+   * Interactive activating annotations of an imported scene, exported as in the specification's
+   * light switch: one activating annotation per interaction with a List of steps as its body.
+   */
+  interactions?: ExportInteraction[];
   /** HTTP(S) viewer URL of the entity, used as manifest id */
   manifestId: string;
   /** HTTP(S) prefix for all other ids */
@@ -297,7 +319,10 @@ interface ExportContext {
   sceneId: string;
   sceneRef: Reference;
   warnings: string[];
-  /** Imported painting annotation id → id of the exported painting annotation (for activations) */
+  /**
+   * Imported annotation id → id of the exported annotation (painting annotations, comments and
+   * interactions), for activating annotations
+   */
   exportedIds: Map<string, string>;
 }
 
@@ -663,6 +688,7 @@ const exportComments = (ctx: ExportContext) => {
       }
       const key = uniqueKey(rawId, index, position + 1);
       const commentId = `${sceneId}/comment/${key}`;
+      if (rawId !== undefined && rawId !== null) ctx.exportedIds.set(String(rawId), commentId);
       const content = annotation.body?.content;
       const title = content?.title ?? '';
       const description = content?.description;
@@ -733,6 +759,11 @@ const exportComments = (ctx: ExportContext) => {
         !!source?.bodies.length &&
         source.title === title &&
         source.description === (description ?? '');
+      const point = pointToIIIF(toVec3(referencePoint));
+      const anchorId =
+        source?.anchor && samePoint(source.anchor.point, point)
+          ? ctx.exportedIds.get(source.anchor.sourceId)
+          : undefined;
       comments.push({
         id: commentId,
         type: 'Annotation',
@@ -745,11 +776,84 @@ const exportComments = (ctx: ExportContext) => {
               format: 'text/markdown',
               label: { [NO_LANGUAGE]: [title] },
             },
-        target: placedAt(ctx, pointToIIIF(toVec3(referencePoint))),
+        target: anchorId ? { id: anchorId, type: 'Annotation' } : placedAt(ctx, point),
         ...(scope ? { scope } : {}),
       });
     });
   return { cameras, comments, activations };
+};
+
+/** Points closer than this (in Scene units) count as the same, e.g. an unmoved comment. */
+const POINT_TOLERANCE = 1e-6;
+const samePoint = (a: Vec3, b: Vec3) =>
+  Math.abs(a.x - b.x) <= POINT_TOLERANCE &&
+  Math.abs(a.y - b.y) <= POINT_TOLERANCE &&
+  Math.abs(a.z - b.z) <= POINT_TOLERANCE;
+
+/**
+ * Interactive activating annotations, as in the specification's light switch: one per interaction,
+ * targeting its models and comments, with a List of steps (SpecificResources with `action` and, for
+ * animations, an AnimationSelector) as body. Steps and targets on resources that were not exported
+ * are skipped with a warning. Run after the models, lights and comments got their ids.
+ */
+const exportInteractions = (ctx: ExportContext): Annotation[] => {
+  const interactions = ctx.input.interactions ?? [];
+  // Ids first: interactions enable and disable each other (and themselves).
+  interactions.forEach((interaction, index) =>
+    ctx.exportedIds.set(interaction.sourceId, `${ctx.sceneId}/interaction/${index + 1}`),
+  );
+  return interactions.flatMap(interaction => {
+    const id = ctx.exportedIds.get(interaction.sourceId)!;
+    const exported = (sourceId: string, what: string) => {
+      const exportedId = ctx.exportedIds.get(sourceId);
+      if (!exportedId) {
+        ctx.warnings.push(
+          `Interaction ${interaction.sourceId}: ${what} ${sourceId} was not exported, skipped`,
+        );
+      }
+      return exportedId;
+    };
+    const targets = interaction.targets
+      .map(target => exported(target, 'target'))
+      .filter((target): target is string => target !== undefined);
+    if (!targets.length) {
+      ctx.warnings.push(`Interaction ${interaction.sourceId}: no exported target, skipped`);
+      return [];
+    }
+    const items = interaction.steps.flatMap((step, index) => {
+      const source = exported(step.sourceId, 'step on');
+      if (!source) return [];
+      return [
+        {
+          id: `${id}/body/${index + 1}`,
+          type: 'SpecificResource' as const,
+          source: { id: source, type: 'Annotation' },
+          ...(step.animation
+            ? {
+                selector: [
+                  {
+                    type: 'AnimationSelector',
+                    value: step.animation.name,
+                    ...(step.animation.speed !== undefined ? { speed: step.animation.speed } : {}),
+                  },
+                ],
+              }
+            : {}),
+          action: step.actions,
+        },
+      ];
+    });
+    const annotation: Annotation = {
+      id,
+      type: 'Annotation',
+      motivation: ['activating'],
+      ...(interaction.disabled ? { behavior: ['disabled'] } : {}),
+      target: targets.map(target => ({ id: target, type: 'Annotation' })),
+      body: { id: `${id}/body`, type: 'List', items },
+    };
+    if (targets.length === 1) annotation.target = (annotation.target as Reference[])[0];
+    return [annotation];
+  });
 };
 
 export const exportManifest = (input: ManifestExportInput): ManifestExportResult => {
@@ -775,6 +879,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   const importedLights = exportImportedLights(ctx);
   const settingsLights = exportSettingsLights(ctx);
   const { cameras, comments, activations } = exportComments(ctx);
+  const interactions = exportInteractions(ctx);
   const painting = [
     ...models,
     ...canvases.painting,
@@ -785,7 +890,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   ];
 
   // The 4.0 schema requires an id on every SpecificResource (as in the IIIF 3D examples).
-  [...painting, ...comments, ...activations].forEach(withSpecificResourceIds);
+  [...painting, ...comments, ...activations, ...interactions].forEach(withSpecificResourceIds);
 
   const label = { [NO_LANGUAGE]: [input.entityName] };
   const scene: Scene = {
@@ -795,9 +900,13 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     items: [{ id: `${sceneId}/page/1`, type: 'AnnotationPage', items: painting }],
   };
   if (settings.background?.color) scene.backgroundColor = rgbToHex(settings.background.color);
-  if (comments.length) {
+  if (comments.length || interactions.length) {
     scene.annotations = [
-      { id: `${sceneId}/comments`, type: 'AnnotationPage', items: [...comments, ...activations] },
+      {
+        id: `${sceneId}/comments`,
+        type: 'AnnotationPage',
+        items: [...comments, ...activations, ...interactions],
+      },
     ];
   }
 

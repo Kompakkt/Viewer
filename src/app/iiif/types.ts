@@ -69,7 +69,14 @@ export interface TextualBody {
   label?: LanguageMap;
 }
 
-export type AnnotationBody = Resource | SpecificResource | TextualBody;
+/** An ordered list of bodies, e.g. the steps of an activating annotation (IIIF Presentation 4.0) */
+export interface ListBody {
+  id?: string;
+  type: 'List';
+  items: SpecificResource[];
+}
+
+export type AnnotationBody = Resource | SpecificResource | TextualBody | ListBody;
 export type AnnotationTarget = Reference | SpecificResource;
 
 export interface Annotation {

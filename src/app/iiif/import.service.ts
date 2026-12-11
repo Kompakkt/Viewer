@@ -9,7 +9,7 @@ import { ProcessingService } from '../services/processing/processing.service';
 import { TranslateService } from '../services/translate/translate.service';
 import type { ExportCamera, ExportLight } from './exporter';
 import { resolveExternalAnnotationPages } from './external-pages';
-import type { IIIFCanvasItem, IIIFComment, IIIFSceneModel } from './model';
+import type { IIIFCanvasItem, IIIFComment, IIIFInteraction, IIIFSceneModel } from './model';
 import { IIIFParseError, parseManifest } from './parser';
 import {
   IIIFSceneBuilderService,
@@ -27,6 +27,8 @@ export interface IIIFSceneExport {
   canvases: IIIFCanvasItem[];
   /** Imported comments (with their TextualBodies in all languages) */
   comments: IIIFComment[];
+  /** Interactive activating annotations of the manifest */
+  interactions: IIIFInteraction[];
   /** Labels of the Manifest and the Scene in all languages, if the manifest has them */
   labels: { manifest?: LanguageMap; scene?: LanguageMap };
   /** Entity name created from the manifest label (labels only apply while it is unchanged) */
@@ -193,6 +195,7 @@ export class IIIFImportService {
         models: result.models,
         canvases: model.canvases,
         comments: model.comments,
+        interactions: model.interactions ?? [],
         labels: { manifest: model.labelMap, scene: model.sceneLabelMap },
         name: model.label,
         describeCamera: result.describeCamera,

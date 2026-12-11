@@ -1,9 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { makeInput } from './__fixtures__/export-input';
+import { commentToAnnotation } from './comments';
+import { exportManifest } from './exporter';
+import type { IIIFSceneExport } from './import.service';
 import { createInteractionRunner } from './interactions';
 import type { IIIFInteraction } from './model';
 import { parseManifest } from './parser';
+import { importedSceneExportInput } from './scene-export';
 
 const LIGHTSWITCH_DIR = join(import.meta.dir, '../../assets/iiif-external-examples/lightswitch');
 const readLightswitch = (file: string) =>
@@ -150,5 +155,125 @@ describe('light switch examples', () => {
       'show https://example.org/iiif/3d/anno2',
       'start https://example.org/iiif/3d/anno4 SwitchAction 1',
     ]);
+  });
+});
+
+describe('light switch round trip: import → export → import', () => {
+  /** What the IIIF export gets for an imported scene (as importedSceneExportInput builds it). */
+  const roundTrip = (file: string) => {
+    const original = readLightswitch(file);
+    // The scene builder anchors comments on a model at a surface point.
+    for (const comment of original.comments) {
+      if (comment.anchorAnnotationId) comment.point = { x: 0.01, y: 0.02, z: 0.03 };
+    }
+    const scene: IIIFSceneExport = {
+      models: original.models.map(m => ({ url: m.url, meshes: [], annotationId: m.annotationId })),
+      canvases: [],
+      comments: original.comments,
+      interactions: original.interactions ?? [],
+      labels: {},
+      name: original.label,
+      describeCameraAlternatives: () => [],
+      describeLights: () =>
+        original.lights.map(l => ({
+          kind: l.kind,
+          sourceId: l.annotationId,
+          ...(l.hidden ? { hidden: true } : {}),
+          position: l.position,
+        })),
+      activateComment: () => {},
+    };
+    const { input } = importedSceneExportInput(scene, original.label, {
+      toAbsolute: url => url,
+      placementOf: () => ({ warnings: [] }),
+    });
+    const annotations = original.comments.map((comment, index) =>
+      commentToAnnotation(
+        comment,
+        index + 1,
+        { position: { x: 0, y: 0, z: 1 }, target: comment.point } as any,
+        { x: 0, y: 0, z: 1 },
+      ),
+    );
+    const { manifest, warnings } = exportManifest(
+      makeInput({ modelUrl: undefined, modelTransform: undefined, annotations, ...input }),
+    );
+    const json = JSON.parse(JSON.stringify(manifest));
+    // Placements come from the loaded meshes, which this test has none of.
+    const relevant = warnings.filter(w => !w.startsWith('Effective model placement unavailable'));
+    return { original, json, warnings: relevant, reimported: parseManifest(json) };
+  };
+
+  test('lightswitch-animated.json: the switch keeps working after the export', () => {
+    const { json, warnings, reimported } = roundTrip('lightswitch-animated.json');
+    expect(warnings).toEqual([]);
+    expect(reimported.warnings).toEqual([]);
+    const [model] = reimported.models;
+    const [light] = reimported.lights.filter(l => l.hidden);
+    expect(reimported.comments[0].anchorAnnotationId).toBe(model.annotationId);
+    const { log, runner } = recording(reimported.interactions!);
+    runner.trigger(model.annotationId);
+    runner.trigger(model.annotationId);
+    expect(log).toEqual([
+      `show ${light.annotationId}`,
+      `start ${model.annotationId} SwitchAction 1`,
+      `hide ${light.annotationId}`,
+      `start ${model.annotationId} SwitchAction -1`,
+    ]);
+    // Spec form: one activating annotation per interaction, with a List body
+    const page = json.items[0].annotations[0].items;
+    const interaction = page.find((a: any) => a.id.endsWith('/interaction/2'));
+    expect(interaction.behavior).toEqual(['disabled']);
+    expect(interaction.target).toEqual({ id: model.annotationId, type: 'Annotation' });
+    expect(interaction.body.type).toBe('List');
+    expect(interaction.body.items[2].selector).toEqual([
+      { type: 'AnimationSelector', value: 'SwitchAction', speed: -1 },
+    ]);
+  });
+
+  test('lightswitch-animated-anno.json: the comment stays the switch', () => {
+    const { warnings, reimported } = roundTrip('lightswitch-animated-anno.json');
+    expect(warnings).toEqual([]);
+    expect(reimported.warnings).toEqual([]);
+    const comment = reimported.comments[0];
+    const { log, runner } = recording(reimported.interactions!);
+    expect(runner.trigger(reimported.models[0].annotationId)).toBe(0);
+    runner.trigger(comment.annotationId);
+    expect(log).toHaveLength(2);
+  });
+
+  test('a moved comment is exported at its point', () => {
+    const original = readLightswitch('lightswitch.json');
+    const comment = original.comments[0];
+    const { input } = importedSceneExportInput(
+      {
+        models: original.models.map(m => ({
+          url: m.url,
+          meshes: [],
+          annotationId: m.annotationId,
+        })),
+        canvases: [],
+        comments: original.comments,
+        interactions: [],
+        labels: {},
+        name: original.label,
+        describeCameraAlternatives: () => [],
+        describeLights: () => [],
+        activateComment: () => {},
+      },
+      original.label,
+      { toAbsolute: url => url, placementOf: () => ({ warnings: [] }) },
+    );
+    const moved = commentToAnnotation(
+      { ...comment, point: { x: 1, y: 2, z: 3 } },
+      1,
+      { position: { x: 0, y: 0, z: 1 }, target: { x: 1, y: 2, z: 3 } } as any,
+      { x: 0, y: 0, z: 1 },
+    );
+    const { manifest } = exportManifest(
+      makeInput({ modelUrl: undefined, modelTransform: undefined, annotations: [moved], ...input }),
+    );
+    const exported = (manifest.items[0] as any).annotations[0].items[0];
+    expect(exported.target.selector).toEqual([{ type: 'PointSelector', x: 1, y: 2, z: 3 }]);
   });
 });

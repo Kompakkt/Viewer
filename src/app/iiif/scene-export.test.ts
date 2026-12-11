@@ -25,6 +25,7 @@ const scene = (overrides: Partial<IIIFSceneExport> = {}): IIIFSceneExport => ({
     },
     { annotationId: 'c2', title: 'Tooth', description: '', point: { x: 1, y: 0, z: 0 } },
   ],
+  interactions: [],
   describeCameraAlternatives: () => [],
   describeLights: () => [],
   activateComment: () => {},
