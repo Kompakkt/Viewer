@@ -1023,18 +1023,86 @@ describe('parseManifest – activating actions on models and lights', () => {
     expect(model.warnings).toEqual([]);
   });
 
-  test('warns about unsupported actions and keeps the supported ones', () => {
+  test('warns about unsupported actions of simple activations and keeps the supported ones', () => {
+    const model = parseManifest(
+      manifest([
+        comment('https://example.org/comment/x'),
+        activating('https://example.org/act/3', 'https://example.org/comment/x', [
+          ['https://example.org/anno/mandible', ['select', 'hide']],
+        ]),
+      ]),
+    );
+    expect(model.comments[0].activationSteps).toEqual([
+      { annotationId: 'https://example.org/anno/mandible', actions: ['hide'] },
+    ]);
+    expect(model.warnings).toEqual([
+      'Activating annotation https://example.org/act/3: action(s) select on https://example.org/anno/mandible are not supported',
+    ]);
+  });
+
+  test('a model as target makes an activation interactive; animations need a selector', () => {
+    const model = parseManifest(
+      manifest([
+        activating('https://example.org/act/4', 'https://example.org/anno/mandible', [
+          ['https://example.org/anno/mandible', ['start']],
+          ['https://example.org/anno/lamp', ['show']],
+        ]),
+      ]),
+    );
+    expect(model.interactions).toEqual([
+      {
+        annotationId: 'https://example.org/act/4',
+        targets: ['https://example.org/anno/mandible'],
+        disabled: false,
+        steps: [{ annotationId: 'https://example.org/anno/lamp', actions: ['show'] }],
+      },
+    ]);
+    expect(model.warnings).toEqual([
+      'Activating annotation https://example.org/act/4: action(s) start on https://example.org/anno/mandible need an AnimationSelector and were ignored',
+    ]);
+  });
+
+  test('a comment on an annotation is anchored on a model, or skipped', () => {
+    const onAnnotation = (id: string, target: string) => ({
+      ...comment(id),
+      target: { id: target, type: 'Annotation' },
+    });
+    const model = parseManifest(
+      manifest([
+        onAnnotation('https://example.org/comment/jaw', 'https://example.org/anno/mandible'),
+        onAnnotation('https://example.org/comment/lamp', 'https://example.org/anno/lamp'),
+      ]),
+    );
+    expect(model.comments.map(c => [c.annotationId, c.anchorAnnotationId])).toEqual([
+      ['https://example.org/comment/jaw', 'https://example.org/anno/mandible'],
+    ]);
+    expect(model.warnings).toEqual([
+      'Comment https://example.org/comment/lamp targets https://example.org/anno/lamp, which is no model, and was skipped',
+    ]);
+  });
+
+  test('enable, disable and animation actions make an activation interactive', () => {
     const model = parseManifest(
       manifest([
         comment('https://example.org/comment/x'),
         activating('https://example.org/act/3', 'https://example.org/comment/x', [
           ['https://example.org/anno/mandible', ['disable', 'hide']],
           ['https://example.org/anno/lamp', ['start']],
+          ['https://example.org/act/3', ['disable']],
         ]),
       ]),
     );
-    expect(model.comments[0].activationSteps).toEqual([
-      { annotationId: 'https://example.org/anno/mandible', actions: ['hide'] },
+    expect(model.comments[0].activationSteps).toBeUndefined();
+    expect(model.interactions).toEqual([
+      {
+        annotationId: 'https://example.org/act/3',
+        targets: ['https://example.org/comment/x'],
+        disabled: false,
+        steps: [
+          { annotationId: 'https://example.org/anno/mandible', actions: ['hide'] },
+          { annotationId: 'https://example.org/act/3', actions: ['disable'] },
+        ],
+      },
     ]);
     expect(model.warnings).toEqual([
       'Activating annotation https://example.org/act/3: action(s) disable on https://example.org/anno/mandible are not supported',

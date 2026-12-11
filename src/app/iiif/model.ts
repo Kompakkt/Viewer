@@ -97,6 +97,11 @@ export interface IIIFComment {
   /** All TextualBodies as in the manifest (e.g. the languages of a Choice), for the export */
   bodies?: IIIFTextBody[];
   point: Vec3;
+  /**
+   * The comment targets a painting annotation (a model) instead of a point: the annotation's id.
+   * `point` is a placeholder until the scene is built, which anchors the comment on the model.
+   */
+  anchorAnnotationId?: string;
   /** ID of the camera annotation in `cameras` referenced by `scope`, resolved after parsing */
   cameraAnnotationId?: string;
   /** show/hide steps of activating annotations targeting this comment, in document order */
@@ -108,6 +113,35 @@ export interface IIIFActivationStep {
   annotationId: string;
   /** the supported actions in their order; the last one decides */
   actions: Array<'show' | 'hide'>;
+}
+
+/** Actions of an activating annotation's body (IIIF Presentation 4.0) that the viewer runs. */
+export type IIIFAction = 'show' | 'hide' | 'enable' | 'disable' | 'start' | 'stop' | 'reset';
+
+/** One body of an interactive activating annotation: actions on one annotation. */
+export interface IIIFInteractionStep {
+  /** a model or light painting annotation, or an activating annotation (enable/disable) */
+  annotationId: string;
+  actions: IIIFAction[];
+  /**
+   * AnimationSelector of a model step: the animation (glTF animation name) that start, stop and
+   * reset act on; `speed` (not in the 4.0 specification) plays it faster, or backwards if negative.
+   */
+  animation?: { name: string; speed?: number };
+}
+
+/**
+ * An activating annotation that runs when its target is clicked: a model (painting annotation) or a
+ * comment. Unlike the show/hide steps of a comment (`activationSteps`), it can be enabled and
+ * disabled by other activating annotations (e.g. the two states of a switch) and start animations.
+ */
+export interface IIIFInteraction {
+  annotationId: string;
+  /** annotation ids of the models and comments that trigger it */
+  targets: string[];
+  /** behavior: ["disabled"] – does not run until enabled by another activating annotation */
+  disabled: boolean;
+  steps: IIIFInteractionStep[];
 }
 
 export interface IIIFSceneModel {
@@ -127,5 +161,7 @@ export interface IIIFSceneModel {
   lights: IIIFLightItem[];
   /** in document order = Kompakkt ranking */
   comments: IIIFComment[];
+  /** interactive activating annotations (see IIIFInteraction), in document order */
+  interactions?: IIIFInteraction[];
   warnings: string[];
 }

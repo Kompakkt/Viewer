@@ -5,8 +5,10 @@ import { pickDescriptive } from './metadata';
 import { wktAnchorPoint } from './wkt';
 import type { Vec3 } from './coordinates';
 import type {
+  IIIFAction,
   IIIFCameraItem,
   IIIFComment,
+  IIIFInteractionStep,
   IIIFTextBody,
   IIIFSceneModel,
   IIIFTransform,
@@ -117,9 +119,13 @@ const targetShapeAnchor = (annotation: Json): { type: string; point: Vec3 } | un
   return undefined;
 };
 
-/** TextualBodies of a comment, including the alternatives of a Choice (e.g. one per language). */
+/**
+ * TextualBodies of a comment, including the alternatives of a Choice (e.g. one per language) and
+ * the items of a List (as written by Voyager: a List of one Choice).
+ */
 const textualBodies = (annotation: Json): IIIFTextBody[] =>
   asArray<Json>(annotation['body'])
+    .flatMap(body => (body?.['type'] === 'List' ? asArray<Json>(body['items']) : [body]))
     .flatMap(body => (body?.['type'] === 'Choice' ? asArray<Json>(body['items']) : [body]))
     .filter(body => body?.['type'] === 'TextualBody' && body['value'] !== undefined)
     .map(body => ({
@@ -131,6 +137,14 @@ const textualBodies = (annotation: Json): IIIFTextBody[] =>
       ...(toLanguageMap(body['label']) ? { label: toLanguageMap(body['label']) } : {}),
     }));
 
+/** The id of the first target that is an Annotation, referenced by id (e.g. a painting annotation). */
+const targetAnnotationId = (annotation: Json): string | undefined =>
+  asArray<Json>(annotation['target'])
+    .map(target =>
+      target?.['type'] === 'SpecificResource' ? asArray<Json>(target['source'])[0] : target,
+    )
+    .find(target => target?.['type'] === 'Annotation' && typeof target['id'] === 'string')?.['id'];
+
 const parseComment = (
   annotation: Json,
   id: string,
@@ -138,7 +152,11 @@ const parseComment = (
   languages: string[] = [],
 ): IIIFComment | undefined => {
   let point = targetPoint(annotation);
-  if (!point) {
+  // A comment on an annotation (e.g. a model): anchored on it when the scene is built.
+  const anchorAnnotationId = point ? undefined : targetAnnotationId(annotation);
+  if (anchorAnnotationId) {
+    point = { x: 0, y: 0, z: 0 };
+  } else if (!point) {
     // Kompakkt anchors annotations at a point: fall back to the centre of a shape selector.
     const anchor = targetShapeAnchor(annotation);
     if (!anchor) {
@@ -159,6 +177,7 @@ const parseComment = (
     title,
     description: value === title ? '' : value,
     point,
+    ...(anchorAnnotationId ? { anchorAnnotationId } : {}),
     cameraAnnotationId: undefined,
     ...(bodies.length ? { bodies } : {}),
   };
@@ -198,19 +217,40 @@ const refId = (ref: unknown): string | undefined =>
       ? (ref as Json)['id']
       : undefined;
 
+interface ActivationStep {
+  source: string;
+  actions: string[];
+  /** AnimationSelector of the body: the animation start, stop and reset act on */
+  animation?: { name: string; speed?: number };
+}
+
+/** The AnimationSelector of an activating annotation's body, if any. */
+const animationSelector = (body: Json): ActivationStep['animation'] => {
+  const selector = asArray<Json>(body?.['selector']).find(
+    s => s?.['type'] === 'AnimationSelector' && typeof s['value'] === 'string',
+  );
+  if (!selector) return undefined;
+  const speed = toNumber(selector['speed']);
+  return { name: selector['value'], ...(speed !== undefined ? { speed } : {}) };
+};
+
 /**
  * The steps of an activating annotation, in order: the resource each body acts on (the source of a
  * SpecificResource body, or the body itself when it is a plain reference) and its `action` list.
+ * A body of type List (as in the specification's light switch example) contributes its items.
  */
-const activationSteps = (annotation: Json): Array<{ source: string; actions: string[] }> =>
-  asArray<Json>(annotation['body']).flatMap(body => {
-    const source = body?.['type'] === 'SpecificResource' ? refId(body['source']) : refId(body);
-    if (source === undefined) return [];
-    const actions = asArray<unknown>(body?.['action']).filter(
-      (a): a is string => typeof a === 'string',
-    );
-    return [{ source, actions }];
-  });
+const activationSteps = (annotation: Json): ActivationStep[] =>
+  asArray<Json>(annotation['body'])
+    .flatMap(body => (body?.['type'] === 'List' ? asArray<Json>(body['items']) : [body]))
+    .flatMap(body => {
+      const source = body?.['type'] === 'SpecificResource' ? refId(body['source']) : refId(body);
+      if (source === undefined) return [];
+      const actions = asArray<unknown>(body?.['action']).filter(
+        (a): a is string => typeof a === 'string',
+      );
+      const animation = animationSelector(body);
+      return [{ source, actions, ...(animation ? { animation } : {}) }];
+    });
 
 const findCamera = (cameras: IIIFCameraItem[], id?: string, resourceId?: string) =>
   cameras.find(
@@ -429,7 +469,9 @@ interface PendingScope {
 interface Activation {
   id: string;
   targets: string[];
-  steps: Array<{ source: string; actions: string[] }>;
+  /** behavior: ["disabled"] */
+  disabled: boolean;
+  steps: ActivationStep[];
 }
 
 /** The Manifest (from JSON text or an object) and its Scenes; throws if it is no usable Manifest. */
@@ -533,18 +575,45 @@ const commentScopeRefs = (
   return refs;
 };
 
+/** Actions a step of an interactive activating annotation can run, by the kind of its source. */
+const STEP_ACTIONS: Record<'model' | 'light' | 'activation', readonly IIIFAction[]> = {
+  model: ['show', 'hide', 'start', 'stop', 'reset'],
+  light: ['show', 'hide'],
+  activation: ['enable', 'disable'],
+};
+/** Actions that make an activating annotation interactive (see IIIFInteraction). */
+const INTERACTIVE_ACTIONS = ['enable', 'disable', 'start', 'stop', 'reset'];
+/** Actions on a camera that link it to a comment */
+const CAMERA_ACTIONS = ['show', 'enable', 'select'];
+
 /**
- * Activating annotations act on resources when a comment (their target) is activated. A step on
- * a camera links the camera to the comment (appended after the comment's own scope references, so
- * an explicit scope wins); a step on a model or light shows or hides it.
+ * Activating annotations act on resources when their target is activated.
+ *
+ * Simple ones target a comment and show or hide models and lights, or link a camera to the comment
+ * (appended after the comment's own scope references, so an explicit scope wins): their steps are
+ * kept on the comment (`activationSteps`) and are exported again.
+ *
+ * Interactive ones (see IIIFInteraction) are triggered by a model or a comment, may be disabled and
+ * enabled by each other, and may start, stop or reset an animation of a model: they are kept in
+ * `model.interactions`. Camera steps of interactive annotations targeting a comment still link the
+ * camera to the comment.
  */
 const applyActivations = (
   model: IIIFSceneModel,
   activations: Activation[],
   pendingScopes: PendingScope[],
 ) => {
-  const isModelOrLight = (id: string) =>
-    model.models.some(m => m.annotationId === id) || model.lights.some(l => l.annotationId === id);
+  const isModel = (id: string) => model.models.some(m => m.annotationId === id);
+  const isLight = (id: string) => model.lights.some(l => l.annotationId === id);
+  const activationIds = new Set(activations.map(a => a.id));
+  const sourceKind = (id: string) =>
+    isModel(id)
+      ? 'model'
+      : isLight(id)
+        ? 'light'
+        : activationIds.has(id)
+          ? 'activation'
+          : undefined;
   const warnIgnored = (activation: Activation, source: string, ignored: string[]) => {
     if (ignored.length) {
       model.warnings.push(
@@ -552,14 +621,84 @@ const applyActivations = (
       );
     }
   };
+  const isInteractive = (activation: Activation) =>
+    activation.disabled ||
+    activation.targets.some(isModel) ||
+    activation.steps.some(
+      step =>
+        sourceKind(step.source) !== undefined &&
+        step.actions.some(action => INTERACTIVE_ACTIONS.includes(action)),
+    );
+
   for (const activation of activations) {
     const pending = pendingScopes.filter(p => activation.targets.includes(p.comment.annotationId));
+    if (isInteractive(activation)) {
+      const models = activation.targets.filter(isModel);
+      if (!pending.length && !models.length) {
+        model.warnings.push(
+          `Activating annotation ${activation.id} does not target a known comment or model`,
+        );
+        continue;
+      }
+      const steps: IIIFInteractionStep[] = [];
+      for (const step of activation.steps) {
+        const kind = sourceKind(step.source);
+        if (!kind) {
+          // A camera (or an unknown resource, reported when the scope is resolved).
+          if (pending.length) {
+            warnIgnored(
+              activation,
+              step.source,
+              step.actions.filter(a => !CAMERA_ACTIONS.includes(a)),
+            );
+            pending.forEach(p => p.refs.push({ id: step.source }));
+          } else {
+            model.warnings.push(
+              `Activating annotation ${activation.id}: ${step.source} is no known model, light or activating annotation`,
+            );
+          }
+          continue;
+        }
+        const supported = STEP_ACTIONS[kind];
+        let actions = step.actions.filter((a): a is IIIFAction =>
+          supported.includes(a as IIIFAction),
+        );
+        warnIgnored(
+          activation,
+          step.source,
+          step.actions.filter(a => !supported.includes(a as IIIFAction)),
+        );
+        const animationActions: IIIFAction[] = actions.filter(
+          a => a === 'start' || a === 'stop' || a === 'reset',
+        );
+        if (animationActions.length && !step.animation) {
+          model.warnings.push(
+            `Activating annotation ${activation.id}: action(s) ${animationActions.join(', ')} on ${step.source} need an AnimationSelector and were ignored`,
+          );
+          actions = actions.filter(a => !animationActions.includes(a));
+        }
+        if (!actions.length) continue;
+        steps.push({
+          annotationId: step.source,
+          actions,
+          ...(step.animation && kind === 'model' ? { animation: step.animation } : {}),
+        });
+      }
+      (model.interactions ??= []).push({
+        annotationId: activation.id,
+        targets: [...pending.map(p => p.comment.annotationId), ...models],
+        disabled: activation.disabled,
+        steps,
+      });
+      continue;
+    }
+
     if (!pending.length) {
       model.warnings.push(`Activating annotation ${activation.id} does not target a known comment`);
       continue;
     }
     for (const step of activation.steps) {
-      if (isModelOrLight(step.source)) {
+      if (isModel(step.source) || isLight(step.source)) {
         const actions = step.actions.filter(
           (a): a is 'show' | 'hide' => a === 'show' || a === 'hide',
         );
@@ -577,12 +716,30 @@ const applyActivations = (
         warnIgnored(
           activation,
           step.source,
-          step.actions.filter(a => !['show', 'enable', 'select'].includes(a)),
+          step.actions.filter(a => !CAMERA_ACTIONS.includes(a)),
         );
         pending.forEach(p => p.refs.push({ id: step.source }));
       }
     }
   }
+};
+
+/**
+ * Comments on an annotation (`anchorAnnotationId`) need a model to be anchored on: others are
+ * dropped with a warning (also from the pending scopes, so activations cannot target them).
+ */
+const dropUnanchoredComments = (model: IIIFSceneModel, pendingScopes: PendingScope[]) => {
+  const unanchored = model.comments.filter(
+    c => c.anchorAnnotationId && !model.models.some(m => m.annotationId === c.anchorAnnotationId),
+  );
+  for (const comment of unanchored) {
+    model.warnings.push(
+      `Comment ${comment.annotationId} targets ${comment.anchorAnnotationId}, which is no model, and was skipped`,
+    );
+  }
+  model.comments = model.comments.filter(c => !unanchored.includes(c));
+  const kept = pendingScopes.filter(p => !unanchored.includes(p.comment));
+  pendingScopes.splice(0, pendingScopes.length, ...kept);
 };
 
 /**
@@ -661,6 +818,7 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
           targets: asArray(annotation['target'])
             .map(refId)
             .filter((t): t is string => t !== undefined),
+          disabled: asArray(annotation['behavior']).includes('disabled'),
           steps: activationSteps(annotation),
         });
       } else if (isComment(annotation)) {
@@ -676,6 +834,7 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
     }
   }
 
+  dropUnanchoredComments(model, pendingScopes);
   applyActivations(model, activations, pendingScopes);
   resolveCommentCameras(model, pendingScopes);
   return model;

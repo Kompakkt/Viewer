@@ -137,11 +137,26 @@ annotations editor).
   validated in CI (see the folder's README).
 - **Activating actions (import):** selecting a comment runs the `activating` annotations that target it, in
   document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
-  with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. Other actions
-  (`enable`, `disable`, `start`, `stop`, `reset`) are skipped with a warning. The automatic selection of the first
-  comment after loading does not activate it. Imported scenes export their hidden models and lights
-  (`behavior: ["hidden"]`) and their show/hide steps again, one `activating` annotation per step (the 4.0
-  schema allows a single body). Kompakkt itself has no show/hide of its own.
+  with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. The automatic
+  selection of the first comment after loading does not activate it. Imported scenes export their hidden models
+  and lights (`behavior: ["hidden"]`) and these show/hide steps again, one `activating` annotation per step (the
+  4.0 schema allows a single body). Kompakkt itself has no show/hide of its own.
+- **Interactions (import):** an `activating` annotation that targets a model (clicking the model triggers it),
+  has `behavior: ["disabled"]`, or uses `enable`, `disable`, `start`, `stop` or `reset` is interactive, as in the
+  specification's light switch (`src/assets/iiif-external-examples/lightswitch/`). Interactions targeting a
+  comment run when the comment is selected (also when it is selected again). `enable`/`disable` act on other
+  activating annotations; the interactions a click runs are chosen before any of them runs, so two annotations
+  that enable each other toggle on successive clicks. `start`/`stop`/`reset` act on the glTF animation named by
+  an `AnimationSelector` (`value`); its `speed` (not in the 4.0 specification) plays it faster, or backwards if
+  negative, from the current frame if it is running. Animations that are started this way do not autoplay on
+  load. The body of an `activating` annotation may be a `List` of SpecificResources. The cursor is a pointer
+  over models that trigger interactions. Interactions are not exported (yet).
+- **Comments on a model:** a comment whose target is a painting annotation (instead of a point) is anchored on
+  the model's surface seen from the front, at the centre of its bounding box, and viewed from the front. Comment
+  bodies may be a `List` (e.g. of a `Choice`, as written by Voyager). A comment's view keeps at least 1 unit of
+  distance only for scenes of human size; small objects are viewed closer.
+- **Default camera:** without a camera in the manifest, the scene is viewed from the front (+z), far enough
+  away for its bounding sphere to fit.
 - **Not supported on import:** nested Scenes, `exclude` and several Scenes per manifest (only the first is
   loaded) are skipped with a warning in the console; timelines and audio are ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
 

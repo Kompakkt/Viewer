@@ -1,6 +1,7 @@
 import { Service, inject } from '@angular/core';
 import {
   AbstractMesh,
+  AnimationGroup,
   Camera,
   Color3,
   DirectionalLight,
@@ -8,6 +9,7 @@ import {
   Mesh,
   PBRMaterial,
   PointLight,
+  PointerEventTypes,
   Ray,
   SpotLight,
   StandardMaterial,
@@ -24,6 +26,7 @@ import { hexToRgb } from './color';
 import { commentToAnnotation, perspectiveAlongNormal, perspectiveFromCamera } from './comments';
 import { pointToBabylon, pointToIIIF, type Vec3 } from './coordinates';
 import type { ExportCamera, ExportLight } from './exporter';
+import { createInteractionRunner, type InteractionEffects } from './interactions';
 import type {
   IIIFCameraItem,
   IIIFCanvasItem,
@@ -50,7 +53,10 @@ export interface IIIFBuildResult {
   describeCamera?: () => ExportCamera;
   /** The other cameras of the default camera's Choice, as displayed (for the IIIF export) */
   describeCameraAlternatives: () => ExportCamera[];
-  /** Applies the show/hide steps of the activating annotations that target this comment */
+  /**
+   * Applies the show/hide steps of the activating annotations that target this comment and runs
+   * the enabled interactions it triggers
+   */
   activateComment: (commentAnnotationId: string) => void;
   /** The manifest's lights (for the IIIF export), with lookAt annotations resolved to points */
   describeLights: () => ExportLight[];
@@ -196,6 +202,22 @@ const orthoHalfHeightToFit = (
   return Math.max(half * 1.1, 0.01);
 };
 
+/** Current frame of a playing or paused animation group, undefined if it is not running. */
+const currentFrame = (group: AnimationGroup) =>
+  group.animatables.length ? group.animatables[0].masterFrame : undefined;
+
+/**
+ * Plays an animation group once, forwards or (negative speed) backwards. A running animation
+ * continues from its current frame, so reversing it halfway turns it around smoothly; otherwise it
+ * starts from its first (forwards) or last (backwards) frame.
+ */
+const playAnimation = (group: AnimationGroup, speed: number) => {
+  const backwards = speed < 0;
+  const from = currentFrame(group) ?? (backwards ? group.to : group.from);
+  group.stop();
+  group.start(false, Math.abs(speed) || 1, from, backwards ? group.from : group.to);
+};
+
 /** Placeholder preview for imported IIIF scenes (they have no Kompakkt preview image). */
 export const IIIF_SCENE_PREVIEW = 'assets/image-not-found.png';
 
@@ -228,10 +250,13 @@ export class IIIFSceneBuilderService {
 
     const loadedModels: IIIFLoadedModel[] = [];
     const modelNodes = new Map<string, TransformNode>();
+    const modelAnimations = new Map<string, AnimationGroup[]>();
     for (const item of model.models) {
       const firstMesh = meshes.length;
-      const node = await this.buildModel(item, meshes);
-      if (!node) continue;
+      const built = await this.buildModel(item, meshes);
+      if (!built) continue;
+      const { node, animationGroups } = built;
+      modelAnimations.set(item.annotationId, animationGroups);
       loadedModels.push({
         url: item.url,
         meshes: meshes.slice(firstMesh),
@@ -245,6 +270,12 @@ export class IIIFSceneBuilderService {
     for (const item of model.canvases) {
       const node = this.buildCanvas(item, meshes);
       if (node) transformNodes.push(node);
+    }
+    // Comments on a model are anchored on its surface.
+    for (const comment of model.comments) {
+      const anchor = comment.anchorAnnotationId;
+      const anchorMeshes = loadedModels.find(m => m.annotationId === anchor)?.meshes;
+      if (anchorMeshes) comment.point = this.anchorPoint(anchorMeshes);
     }
     // Comments can be looked at, too (lookAt referencing a commenting annotation).
     for (const comment of model.comments) {
@@ -269,6 +300,8 @@ export class IIIFSceneBuilderService {
         if (mesh.material instanceof PBRMaterial) mesh.material.environmentIntensity = 0;
       });
     }
+
+    const interactions = this.setUpInteractions(model, setVisible, modelAnimations, loadedModels);
 
     const defaultCamera = model.cameras.find(camera => !camera.hidden);
     const applyCamera = defaultCamera
@@ -315,6 +348,7 @@ export class IIIFSceneBuilderService {
         for (const step of comment?.activationSteps ?? []) {
           for (const action of step.actions) setVisible(step.annotationId, action === 'show');
         }
+        interactions.trigger(commentId);
       },
       describeLights: () =>
         model.lights
@@ -329,11 +363,16 @@ export class IIIFSceneBuilderService {
     positions: Map<string, Vector3> = new Map(),
   ): IAnnotation[] {
     const bounds = getMeshBounds(meshes);
-    const viewDistance = bounds ? Math.max(bounds.size.length() * 0.75, 1) : 3;
+    // At least 1 for scenes of human size, closer for small objects (e.g. a light switch of a few cm).
+    const size = bounds?.size.length();
+    const viewDistance = size ? Math.max(size * 0.75, Math.min(1, size * 2)) : 3;
 
     return model.comments.map((comment, index) => {
       const target = pointToBabylon(comment.point);
-      const normal = this.surfaceNormal(target, meshes, bounds);
+      // A comment on a model is anchored and viewed from the front (see anchorPoint).
+      const normal = comment.anchorAnnotationId
+        ? { x: 0, y: 0, z: 1 }
+        : this.surfaceNormal(target, meshes, bounds);
       const camera = this.withResolvedLookAt(
         model.cameras.find(c => c.annotationId === comment.cameraAnnotationId),
         positions,
@@ -392,12 +431,123 @@ export class IIIFSceneBuilderService {
       console.warn('[IIIF] Model could not be loaded', item.url);
       return undefined;
     }
+    // The loader result of this model (set by addEntityToScene) holds its animations.
+    const animationGroups = this.babylon.containers.entity()?.animationGroups ?? [];
     meshes.push(...loaded);
     const node = new TransformNode(`transformNode-${item.url}`, this.babylon.getScene());
     loaded.filter(mesh => !mesh.parent).forEach(mesh => mesh.setParent(node));
     applyTransforms(node, item.transforms);
     if (item.position) node.position.addInPlace(toBabylonVector(item.position));
-    return node;
+    return { node, animationGroups };
+  }
+
+  /**
+   * Where a comment on a model is anchored (IIIF space): the surface point seen from the front
+   * (+z, as by the default camera, see automoveCamera) in the centre of the model's bounding box,
+   * or the front centre of the box if the ray misses.
+   */
+  private anchorPoint(meshes: AbstractMesh[]): Vec3 {
+    const bounds = getMeshBounds(meshes);
+    if (!bounds) return { x: 0, y: 0, z: 0 };
+    const reach = Math.max(bounds.size.length(), 1e-3);
+    const origin = new Vector3(bounds.center.x, bounds.center.y, bounds.max.z + reach);
+    const ray = new Ray(origin, Vector3.Backward(), reach * 3);
+    const pick = this.babylon.getScene().pickWithRay(ray, mesh => meshes.includes(mesh));
+    const point =
+      pick?.hit && pick.pickedPoint
+        ? pick.pickedPoint
+        : new Vector3(bounds.center.x, bounds.center.y, bounds.max.z);
+    return pointToIIIF({ x: point.x, y: point.y, z: point.z });
+  }
+
+  /**
+   * Interactive activating annotations: animations they act on start paused at their first frame
+   * (the glTF loader starts the first animation of a model), and clicking a model that triggers an
+   * interaction runs it.
+   */
+  private setUpInteractions(
+    model: IIIFSceneModel,
+    setVisible: (annotationId: string, visible: boolean) => void,
+    modelAnimations: Map<string, AnimationGroup[]>,
+    loadedModels: IIIFLoadedModel[],
+  ) {
+    const interactions = model.interactions ?? [];
+    const findGroup = (annotationId: string, name: string) => {
+      const group = modelAnimations.get(annotationId)?.find(g => g.name === name);
+      if (!group) console.warn(`[IIIF] Animation "${name}" not found in model ${annotationId}`);
+      return group;
+    };
+    for (const step of interactions.flatMap(i => i.steps)) {
+      const group = step.animation && findGroup(step.annotationId, step.animation.name);
+      if (group) {
+        group.stop();
+        group.reset();
+      }
+    }
+
+    const effects: InteractionEffects = {
+      setVisible,
+      startAnimation: (annotationId, name, speed) => {
+        const group = findGroup(annotationId, name);
+        if (group) playAnimation(group, speed);
+      },
+      stopAnimation: (annotationId, name) => findGroup(annotationId, name)?.pause(),
+      resetAnimation: (annotationId, name) => {
+        const group = findGroup(annotationId, name);
+        group?.stop();
+        group?.reset();
+      },
+    };
+    const runner = createInteractionRunner(interactions, effects);
+
+    this.listenForModelClicks(
+      new Map(
+        loadedModels
+          .filter(loaded => runner.triggers.has(loaded.annotationId))
+          .flatMap(loaded => loaded.meshes.map(mesh => [mesh, loaded.annotationId] as const)),
+      ),
+      annotationId => runner.trigger(annotationId),
+    );
+    return runner;
+  }
+
+  /**
+   * Clicking (tapping, not dragging) a mesh of a trigger model calls `onClick` with the model's
+   * annotation id; the cursor is a pointer over them. Kompakkt keeps models unpickable while
+   * viewing, so the trigger meshes are picked by their own predicate; other pickable meshes in
+   * front of them (e.g. comment markers) take precedence. The listeners end with the meshes.
+   */
+  private listenForModelClicks(
+    triggerMeshes: Map<AbstractMesh, string>,
+    onClick: (annotationId: string) => void,
+  ) {
+    if (!triggerMeshes.size) return;
+    const scene = this.babylon.getScene();
+    const pickTrigger = () => {
+      const pick = scene.pick(
+        scene.pointerX,
+        scene.pointerY,
+        mesh => mesh.isEnabled() && mesh.isVisible && (triggerMeshes.has(mesh) || mesh.isPickable),
+      );
+      return pick?.pickedMesh ? triggerMeshes.get(pick.pickedMesh) : undefined;
+    };
+    const canvas = scene.getEngine().getRenderingCanvas();
+    let hovering = false;
+    const observer = scene.onPointerObservable.add(info => {
+      if (info.type === PointerEventTypes.POINTERTAP) {
+        const annotationId = pickTrigger();
+        if (annotationId) onClick(annotationId);
+      } else if (info.type === PointerEventTypes.POINTERMOVE && canvas) {
+        const over = pickTrigger() !== undefined;
+        if (over !== hovering) canvas.style.cursor = over ? 'pointer' : '';
+        hovering = over;
+      }
+    });
+    const [firstMesh] = triggerMeshes.keys();
+    firstMesh.onDisposeObservable.addOnce(() => {
+      scene.onPointerObservable.remove(observer);
+      if (hovering && canvas) canvas.style.cursor = '';
+    });
   }
 
   private buildCanvas(item: IIIFCanvasItem, meshes: AbstractMesh[]) {
@@ -654,31 +804,27 @@ export class IIIFSceneBuilderService {
     active.maxZ = camera.far !== undefined && camera.far > active.minZ ? camera.far : defaults.maxZ;
   }
 
+  /**
+   * Without a camera in the manifest: looks at the front of the scene (from +z, which is +z in
+   * both IIIF and Babylon space), far enough away for its bounding sphere to fit the view.
+   */
   private automoveCamera(transformNodes: TransformNode[]) {
-    const boxes = transformNodes
-      .flatMap(node => {
-        node.computeWorldMatrix(true);
-        return node.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh);
-      })
-      .map(mesh => {
-        mesh.computeWorldMatrix(true);
-        return mesh.getBoundingInfo().boundingBox;
-      })
-      .filter(box => box.extendSizeWorld.asArray().some(v => v > 0));
-    if (!boxes.length) return;
-
-    const center = boxes
-      .reduce((sum, box) => sum.add(box.centerWorld), Vector3.Zero())
-      .scale(1 / boxes.length);
-    const maxExtend = Math.max(
-      ...boxes.flatMap(box =>
-        [...box.maximumWorld.asArray(), ...box.minimumWorld.asArray()].map(Math.abs),
-      ),
-    );
-
-    this.babylon.cameraManager.setActiveCameraTarget(center);
-    this.babylon.cameraManager.moveActiveCameraToPosition(
-      new Vector3(Math.PI / 2, Math.PI / 2, maxExtend * 2.5),
-    );
+    const meshes = transformNodes.flatMap(node => {
+      node.computeWorldMatrix(true);
+      return node.getChildMeshes(false).filter(mesh => mesh.getTotalVertices() > 0);
+    });
+    const bounds = getMeshBounds(meshes);
+    if (!bounds) return;
+    const camera = this.babylon.cameraManager.getActiveCamera();
+    const fov = camera?.fov || 0.8;
+    const radius = Math.max(bounds.size.length() / 2 / Math.sin(fov / 2), 0.1);
+    this.babylon.cameraManager.smoothCameraTransitionFromSpherical({
+      camera,
+      scene: this.babylon.getScene(),
+      alpha: Math.PI / 2,
+      beta: Math.PI / 2,
+      radius,
+      target: bounds.center,
+    });
   }
 }
