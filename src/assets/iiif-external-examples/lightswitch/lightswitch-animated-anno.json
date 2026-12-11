@@ -1,0 +1,230 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://example.org/iiif/manifest/switch",
+  "type": "Manifest",
+  "label": { "en": ["Light switch"] },
+  "items": [
+    {
+      "id": "https://example.org/iiif/scene/switch/scene-1",
+      "type": "Scene",
+      "items": [
+        {
+          "id": "https://example.org/iiif/scene/switch/scene-1/painting-annotation-pages/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/painting-annotation/lightswitch-1",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "label": {
+                "en": ["A light switch"]
+              },
+              "body": 
+                {
+                  "id": "https://smithsonian.github.io/voyager-dev/models/light_switch.glb",
+                  "type": "Model"
+                },
+              "target": {
+                "id": "https://example.org/iiif/scene/switch/scene-1",
+                "type": "Scene"
+              }
+            },
+            {
+              "id": "https://example.org/iiif/scene/switch/scene-1/lights/point-light-4",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": 
+                {
+                  "id": "https://example.org/iiif/scene/switch/scene-1/lights/4/body",
+                  "type": "PointLight"
+                },
+              "target":
+                {
+                  "type": "SpecificResource",
+                  "source": {
+                    "id": "https://example.org/iiif/scene/switch/scene-1",
+                    "type": "Scene"
+                  },
+                  "selector": [
+                    {
+                      "type": "PointSelector",
+                      "x": 0.1, "y": 0.1, "z": 0.1
+                    }
+                  ]
+                },
+              "behavior": ["hidden"]
+            },
+            {
+              "id": "https://example.org/iiif/scene/switch/scene-1/lights/directional-light-5",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": 
+                {
+                  "id": "https://example.org/iiif/scene/switch/scene-1/lights/5/body",
+                  "type": "SpecificResource",
+				  "source": {
+                    "id": "https://example.org/iiif/3d/lights/5",
+                    "type": "DirectionalLight"
+                  },
+                  "transform": [
+                    {
+                      "type": "RotateTransform",
+                      "x": 30,
+                      "y": 0,
+                      "z": 0
+                    }
+                  ]
+                },
+              "target":
+                {
+                  "type": "SpecificResource",
+                  "source": {
+                    "id": "https://example.org/iiif/scene/switch/scene-1",
+                    "type": "Scene"
+                  },
+                  "selector": [
+                    {
+                      "type": "PointSelector",
+                      "x": 5, "y": 5, "z": 5
+                    }
+                  ]
+                }
+            }
+          ]
+        }
+      ],
+      "annotations": [
+        {
+          "id": "https://example.org/iiif/scene/switch/scene-1/annos/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/switch-comment-0",
+              "type": "Annotation",
+              "motivation": ["commenting"],
+              "body": 
+                {
+                  "type": "TextualBody",
+                  "value": "Click the switch to turn the light on or off"
+                },
+              "target": {
+                "id": "https://example.org/iiif/painting-annotation/lightswitch-1",
+                "type": "Annotation"
+              }
+            },
+            {
+              "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-on-2",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "target": {
+                "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/switch-comment-0",
+                "type": "Annotation"
+                },
+              "body": {
+                "type": "List",
+                "items": [
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-on-2",
+                      "type": "Annotation"
+                    },
+                    "action": ["disable"]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-off-3",
+                      "type": "Annotation"
+                    },
+                    "action": ["enable"]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/scene/switch/scene-1/lights/point-light-4",
+                      "type": "Annotation"
+                    },
+                    "action": ["show"]
+                  },
+				  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/painting-annotation/lightswitch-1",
+                      "type": "Annotation"
+                    },
+                    "selector": [
+                      {
+                        "type": "AnimationSelector",
+                        "value": "SwitchAction",
+						"speed": 1.0
+                      }
+                    ],
+                    "action": ["start"]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-off-3",
+              "type": "Annotation",
+              "motivation": [
+                "activating"
+              ],
+              "target": {
+                "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/switch-comment-0",
+                "type": "Annotation"
+              },
+              "body": {
+                "type": "List",
+                "items": 
+                  [
+                    {
+                      "type": "SpecificResource",
+                      "source": {
+                        "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-off-3",
+                        "type": "Annotation"
+                      },
+                      "action": ["disable"]
+                    },
+                    {
+                      "type": "SpecificResource",
+                      "source": {
+                        "id": "https://example.org/iiif/scene/switch/scene-1/lights/point-light-4",
+                        "type": "Annotation"
+                      },
+                      "action": ["hide"]
+                    },
+				    {
+                      "type": "SpecificResource",
+                      "source": {
+                        "id": "https://example.org/iiif/painting-annotation/lightswitch-1",
+                        "type": "Annotation"
+                      },
+                      "selector": [
+                        {
+                          "type": "AnimationSelector",
+                          "value": "SwitchAction",
+						  "speed": -1.0
+                        }
+                      ],
+                      "action": ["start"]
+                  },
+                    {
+                      "type": "SpecificResource",
+                      "source": {
+                        "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-on-2",
+                        "type": "Annotation"
+                      },
+                      "action": ["enable"]
+                    }
+                  ]
+                },
+              "behavior": ["disabled"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

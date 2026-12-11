@@ -1,0 +1,403 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://example.org/iiif/3d/3d_scene.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Light switch"
+    ]
+  },
+  "summary": {
+    "en": [
+      null
+    ]
+  },
+  "items": [
+    {
+      "id": "https://example.org/iiif/scene1",
+      "type": "Scene",
+      "label": {
+        "en": [
+          "Scene"
+        ]
+      },
+      "spatialScale": {
+        "type": "Quantity",
+        "quantityValue": 1,
+        "unit": "m"
+      },
+      "backgroundColor": "#33404d",
+      "items": [
+        {
+          "id": "https://example.org/iiif/scene1/page/p1/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/3d/anno1",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno1/body",
+                "source": {
+                  "type": "ImageBasedLight",
+                  "label": {
+                    "en": [
+                      "Environment"
+                    ]
+                  },
+                  "intensity": {
+                    "type": "Quantity",
+                    "quantityValue": 1,
+                    "unit": "relative"
+                  },
+                  "environmentMap": {
+                    "id": "https://cdn.jsdelivr.net/gh/smithsonian/dpo-voyager@latest/assets/studio_small_08_1k.hdr",
+                    "type": "Image",
+                    "profile": "equirectangular",
+                    "format": "image/vnd.radiance"
+                  }
+                }
+              },
+              "target": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno1/target",
+                "source": {
+                  "id": "https://example.org/iiif/scene1",
+                  "type": "Scene"
+                }
+              },
+              "behavior": [
+                "hidden"
+              ]
+            },
+            {
+              "id": "https://example.org/iiif/3d/anno2",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno2/body",
+                "source": {
+                  "type": "PointLight",
+                  "label": {
+                    "en": [
+                      "CVPointLight"
+                    ]
+                  },
+                  "intensity": {
+                    "type": "Quantity",
+                    "quantityValue": 1,
+                    "unit": "relative"
+                  },
+                  "color": "#ffffff",
+                  "id": "https://example.org/iiif/3d/lights/1"
+                },
+                "transform": [
+                  {
+                    "type": "TranslateTransform",
+                    "x": 0.1,
+                    "y": 0.1,
+                    "z": 0.1
+                  }
+                ]
+              },
+              "target": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno2/target",
+                "source": {
+                  "id": "https://example.org/iiif/scene1",
+                  "type": "Scene"
+                }
+              },
+              "behavior": [
+                "hidden"
+              ]
+            },
+            {
+              "id": "https://example.org/iiif/3d/anno3",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno3/body",
+                "source": {
+                  "type": "DirectionalLight",
+                  "label": {
+                    "en": [
+                      "CVDirectionalLight"
+                    ]
+                  },
+                  "intensity": {
+                    "type": "Quantity",
+                    "quantityValue": 1,
+                    "unit": "relative"
+                  },
+                  "color": "#ffffff",
+                  "id": "https://example.org/iiif/3d/lights/2"
+                },
+                "transform": [
+                  {
+                    "type": "ScaleTransform",
+                    "x": 0.010831,
+                    "y": 0.010831,
+                    "z": 0.010831
+                  },
+                  {
+                    "type": "RotateTransform",
+                    "x": 30,
+                    "y": 0,
+                    "z": 0
+                  },
+                  {
+                    "type": "TranslateTransform",
+                    "x": 0,
+                    "y": 0.05628,
+                    "z": 0.032493
+                  }
+                ]
+              },
+              "target": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno3/target",
+                "source": {
+                  "id": "https://example.org/iiif/scene1",
+                  "type": "Scene"
+                }
+              }
+            },
+            {
+              "id": "https://example.org/iiif/3d/anno4",
+              "type": "Annotation",
+              "motivation": [
+                "painting"
+              ],
+              "body": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno4/body",
+                "source": {
+                  "id": "https://smithsonian.github.io/voyager-dev/models/light_switch.glb",
+                  "type": "Model",
+                  "label": {
+                    "en": [
+                      "Model"
+                    ]
+                  },
+                  "format": "model/gltf-binary"
+                }
+              },
+              "target": {
+                "type": "SpecificResource",
+                "id": "https://example.org/iiif/3d/anno4/target",
+                "source": {
+                  "id": "https://example.org/iiif/scene1",
+                  "type": "Scene"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "annotations": [
+        {
+          "id": "https://example.org/iiif/scene1/page/p2/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/3d/anno5",
+              "type": "Annotation",
+              "motivation": [
+                "commenting"
+              ],
+              "body": {
+                "id": "https://example.org/iiif/3d/anno5/body",
+                "type": "List",
+                "items": [
+                  {
+                    "type": "Choice",
+                    "items": [
+                      {
+                        "type": "TextualBody",
+                        "value": "Click the switch to turn the light on or off",
+                        "language": [
+                          "en"
+                        ],
+                        "format": "text/plain",
+                        "position": {
+                          "type": "SpecificResource",
+                          "source": {
+                            "id": "https://example.org/iiif/scene1",
+                            "type": "Scene"
+                          },
+                          "selector": [
+                            {
+                              "type": "PointSelector",
+                              "x": 0,
+                              "y": 0,
+                              "z": 0
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "target": {
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://example.org/iiif/scene1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "type": "PointSelector",
+                    "x": 0,
+                    "y": 0,
+                    "z": 0
+                  }
+                ],
+                "id": "https://example.org/iiif/3d/anno4/target"
+              }
+            },
+            {
+              "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-6",
+              "type": "Annotation",
+              "motivation": [
+                "activating"
+              ],
+              "target": {
+                "id": "https://example.org/iiif/3d/anno4",
+                "type": "Annotation"
+              },
+              "body": {
+                "type": "List",
+                "items": [
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-6",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "disable"
+                    ]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-7",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "enable"
+                    ]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/3d/anno2",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "show"
+                    ]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/3d/anno4",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "start"
+                    ],
+                    "selector": [
+                      {
+                        "type": "AnimationSelector",
+                        "value": "SwitchAction",
+                        "speed": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-7",
+              "type": "Annotation",
+              "motivation": [
+                "activating"
+              ],
+              "target": {
+                "id": "https://example.org/iiif/3d/anno4",
+                "type": "Annotation"
+              },
+              "body": {
+                "type": "List",
+                "items": [
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-7",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "disable"
+                    ]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/3d/anno2",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "hide"
+                    ]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/3d/anno4",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "start"
+                    ],
+                    "selector": [
+                      {
+                        "type": "AnimationSelector",
+                        "value": "SwitchAction",
+                        "speed": -1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://example.org/iiif/scene/switch/scene-1/annos/1/activating-6",
+                      "type": "Annotation"
+                    },
+                    "action": [
+                      "enable"
+                    ]
+                  }
+                ]
+              },
+              "behavior": [
+                "disabled"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

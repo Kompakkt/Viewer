@@ -1,7 +1,8 @@
 /**
  * Example manifests offered by the IIIF import dialog: the examples of the IIIF 3D Technical
- * Specification Group (https://github.com/IIIF/3d) and those of this repository
- * (src/assets/iiif-examples/), for features without an upstream example.
+ * Specification Group (https://github.com/IIIF/3d), those of this repository
+ * (src/assets/iiif-examples/), for features without an upstream example, and manifests provided
+ * by partners (src/assets/iiif-external-examples/), kept as received.
  */
 
 /** Branch of this repository the Kompakkt examples are loaded from. */
@@ -9,8 +10,9 @@ export const KOMPAKKT_EXAMPLES_BRANCH = 'main';
 
 const upstream = (path: string) =>
   `https://raw.githubusercontent.com/IIIF/3d/main/manifests/${path}`;
+/** raw GitHub URL of a file below src/assets/ of this repository */
 const kompakkt = (path: string) =>
-  `https://raw.githubusercontent.com/Kompakkt/Viewer/${KOMPAKKT_EXAMPLES_BRANCH}/src/assets/iiif-examples/${path}`;
+  `https://raw.githubusercontent.com/Kompakkt/Viewer/${KOMPAKKT_EXAMPLES_BRANCH}/src/assets/${path}`;
 
 export interface ExampleManifest {
   label: string;
@@ -254,12 +256,45 @@ export const EXAMPLE_MANIFEST_GROUPS: ExampleManifestGroup[] = [
       {
         label: 'Single Model with an External Comment Page',
         value: 'kompakkt_external_annotation_pages',
-        url: kompakkt('external-annotation-pages/manifest.json'),
+        url: kompakkt('iiif-examples/external-annotation-pages/manifest.json'),
       },
       {
         label: 'Whale with Comments that Show and Hide Parts (Activating Actions)',
         value: 'kompakkt_activating_show_hide',
-        url: kompakkt('activating-show-hide/manifest.json'),
+        url: kompakkt('iiif-examples/activating-show-hide/manifest.json'),
+      },
+    ],
+  },
+  {
+    // Light switch manifests of the IIIF 3D TSG and Smithsonian Voyager (src/assets/iiif-external-examples/lightswitch/),
+    // kept as received: they use features the viewer does not support yet (enable/disable, start with an
+    // AnimationSelector) and do not pass the IIIF Presentation Validator.
+    label: 'Interactions: Light Switch',
+    manifests: [
+      {
+        label: 'Light switch: clicking the switch turns a light on and off',
+        value: 'lightswitch',
+        url: kompakkt('iiif-external-examples/lightswitch/lightswitch.json'),
+      },
+      {
+        label: 'Animated light switch: the switch also plays its animation',
+        value: 'lightswitch_animated',
+        url: kompakkt('iiif-external-examples/lightswitch/lightswitch-animated.json'),
+      },
+      {
+        label: 'Animated light switch, triggered by the comment',
+        value: 'lightswitch_animated_anno',
+        url: kompakkt('iiif-external-examples/lightswitch/lightswitch-animated-anno.json'),
+      },
+      {
+        label: 'Light switch (Voyager Story export)',
+        value: 'voyager_lightswitch',
+        url: kompakkt('iiif-external-examples/lightswitch/voyager_iiif_lightswitch.json'),
+      },
+      {
+        label: 'Animated light switch (Voyager Story export)',
+        value: 'voyager_lightswitch_anim',
+        url: kompakkt('iiif-external-examples/lightswitch/voyager_iiif_lightswitch_anim.json'),
       },
     ],
   },

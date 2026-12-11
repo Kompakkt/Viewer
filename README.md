@@ -132,7 +132,9 @@ annotations editor).
   `src/app/iiif/example-manifests.ts`). `kompakkt-exports/` holds manifests exported by the viewer
   from imported IIIF 3D examples (IDs rewritten from `localhost` to their raw GitHub URLs), for testing other
   viewers. Their IDs are raw GitHub URLs of `main` (`KOMPAKKT_EXAMPLES_BRANCH` in `example-manifests.ts` builds
-  the panel's URLs of the same files).
+  the panel's URLs of the same files). `src/assets/iiif-external-examples/` holds manifests provided by partners,
+  kept as received (e.g. the interactive light switch); they are listed in the import panel, too, but not
+  validated in CI (see the folder's README).
 - **Activating actions (import):** selecting a comment runs the `activating` annotations that target it, in
   document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
   with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. Other actions
