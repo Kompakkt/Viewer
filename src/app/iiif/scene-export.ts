@@ -6,6 +6,7 @@
 import type { AbstractMesh } from '@babylonjs/core';
 import type { ManifestExportInput } from './exporter';
 import type { IIIFSceneExport } from './import.service';
+import type { IIIFSceneModel } from './model';
 import type { IIIFModelTransform } from './placement';
 
 /** Effective placement of a loaded model in IIIF space (see loaded-model-placement.ts). */
@@ -120,3 +121,24 @@ export const manifestIds = (pageUrl: string, entityId: string) => {
 /** File name of the exported manifest, from the entity name. */
 export const manifestFileName = (entityName: string) =>
   `${entityName.replace(/[^\w-]+/g, '_') || 'entity'}-iiif-manifest.json`;
+
+/**
+ * The export data of an imported scene after its timing was edited: the duration, the presence
+ * of the models, and the comments and interactions with their times. Lights and audio are
+ * described by the scene builder with the edited timing (see rebuildTimeline).
+ */
+export const withSceneTiming = <T extends IIIFSceneExport>(scene: T, model: IIIFSceneModel): T => {
+  const { duration: _duration, ...rest } = scene;
+  const during = new Map(model.models.map(item => [item.annotationId, item.during]));
+  return {
+    ...rest,
+    ...(model.duration ? { duration: model.duration } : {}),
+    models: scene.models.map(loaded => {
+      const { during: _old, ...base } = loaded;
+      const range = during.get(loaded.annotationId);
+      return range ? { ...base, during: range } : base;
+    }),
+    comments: model.comments,
+    interactions: model.interactions ?? [],
+  } as T;
+};

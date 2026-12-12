@@ -14,6 +14,7 @@ import { BabylonService } from '../../services/babylon/babylon.service';
 import { ProcessingService } from '../../services/processing/processing.service';
 import { IIIFImportService } from '../../iiif/import.service';
 import { TimelinePlayerService } from '../../iiif/timeline-player.service';
+import { IiifTimelineEditorComponent } from '../iiif-timeline-editor/iiif-timeline-editor.component';
 import { IiifTimelinePlayerComponent } from '../iiif-timeline-player/iiif-timeline-player.component';
 import { OverlayService } from '../../services/overlay/overlay.service';
 import { AnnotationMarkerComponent } from '../entity-feature-annotations/annotation/annotation-marker.component';
@@ -47,6 +48,7 @@ import { DialogIiifImportComponent } from '../dialogs/dialog-iiif-import/dialog-
     GuideComponent,
     BottomSheetComponent,
     DialogIiifImportComponent,
+    IiifTimelineEditorComponent,
     IiifTimelinePlayerComponent,
   ],
 

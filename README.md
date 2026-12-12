@@ -179,6 +179,11 @@ annotations editor).
   timeline drives to their timeline position. Selecting a comment whose PointSelector has an `instant` (or whose target
   has a `t=`) moves the playhead there. A `t=` in a Scene without `duration`, or outside it, is reported
   in the console. Imported scenes export their timing again. Cameras and Canvases are not placed in time.
+  The pencil button of the player bar opens a track view to edit the timing of an imported
+  scene: the duration, when models, lights and audio are present, when timed interactions run
+  and the times of comments (drag bars and diamonds, or type exact seconds). Edits apply at once
+  and are exported; "Reset to manifest" restores the manifest's timing. A scene without a
+  duration gets one with "Add timeline" in the info panel.
 - **Comments on a model:** a comment whose target is a painting annotation (instead of a point) is anchored on
   the model's surface seen from the front, at the centre of its bounding box, and viewed from the front. It is
   exported targeting the model again, unless it was moved in Kompakkt. Comment

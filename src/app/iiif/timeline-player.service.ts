@@ -43,6 +43,28 @@ export class TimelinePlayerService {
     this.hiddenComments.set(new Set());
   }
 
+  /**
+   * Swaps in a rebuilt timeline (edited timing), at the same time and still playing if it was;
+   * undefined: the scene has no timeline any more.
+   */
+  replace(playback: TimelinePlayback | undefined) {
+    const time = this.time();
+    const wasPlaying = this.playing();
+    if (!playback) {
+      this.detach();
+      return;
+    }
+    // The old playback is dropped without pausing it: pausing would apply its animations again,
+    // which rebuildTimeline has just reset. The new playback's seek sets everything.
+    this.#stopFrames();
+    this.playing.set(false);
+    this.#playback = playback;
+    this.duration.set(playback.duration);
+    const next = Math.min(time, playback.duration);
+    this.seek(next);
+    if (wasPlaying && next < playback.duration) this.play();
+  }
+
   play() {
     const playback = this.#playback;
     if (!playback || this.playing()) return;

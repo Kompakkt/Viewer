@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
+import { IIIFImportService } from '../../iiif/import.service';
 import { formatClock } from '../../iiif/timeline';
 import { TimelinePlayerService } from '../../iiif/timeline-player.service';
 
@@ -11,6 +12,7 @@ import { TimelinePlayerService } from '../../iiif/timeline-player.service';
   imports: [MatIcon],
 })
 export class IiifTimelinePlayerComponent {
+  iiif = inject(IIIFImportService);
   player = inject(TimelinePlayerService);
   formatClock = formatClock;
 

@@ -17,7 +17,19 @@ import {
   type IIIFCameraChoice,
   type IIIFLoadedModel,
 } from './scene-builder';
+import { withSceneTiming } from './scene-export';
+import type { TimelinePlayback } from './timeline';
 import { TimelinePlayerService } from './timeline-player.service';
+import {
+  addDuration,
+  defaultDuration,
+  removeDuration,
+  sameTiming,
+  timingOf,
+  withTiming,
+  type IIIFSceneTiming,
+  type TimingEdit,
+} from './timing-edit';
 import type { LanguageMap } from './types';
 
 /** What the IIIF export needs from an imported IIIF scene. */
@@ -66,6 +78,21 @@ export class IIIFImportService {
   /** Switchable cameras of an imported IIIF scene (a Choice of cameras); empty otherwise. */
   public cameraChoices = signal<IIIFCameraChoice[]>([]);
   public activeCameraChoice = signal<string | undefined>(undefined);
+  /** The imported scene's model with its current (possibly edited) timing; undefined: none. */
+  public sceneModel = signal<IIIFSceneModel | undefined>(undefined);
+  /** whether the timeline editor is open */
+  public editorOpen = signal(false);
+  #manifestTiming?: IIIFSceneTiming;
+  #rebuildTimeline?: (model: IIIFSceneModel) => TimelinePlayback | undefined;
+
+  constructor() {
+    this.#babylon.onClearSceneObservable.add(() => {
+      this.sceneModel.set(undefined);
+      this.editorOpen.set(false);
+      this.#manifestTiming = undefined;
+      this.#rebuildTimeline = undefined;
+    });
+  }
 
   /** Models of the imported IIIF scene, tied to the entity created for it. */
   #scene?: { entity: IEntity } & IIIFSceneExport;
@@ -73,6 +100,46 @@ export class IIIFImportService {
   /** Exportable content of the entity if it is an imported IIIF scene, otherwise undefined. */
   public getScene(entity: IEntity | undefined): IIIFSceneExport | undefined {
     return entity && this.#scene?.entity === entity ? this.#scene : undefined;
+  }
+
+  /**
+   * Edits the timing of the imported scene: applies the change, rebuilds the timeline (the player
+   * keeps its time), updates the export data and shows what the editing rules changed.
+   */
+  public editTiming(change: (timing: IIIFSceneTiming) => TimingEdit) {
+    const model = this.sceneModel();
+    const rebuild = this.#rebuildTimeline;
+    const scene = this.#scene;
+    if (!model || !rebuild || !scene) return;
+    const { timing, notices } = change(timingOf(model));
+    const next = withTiming(model, timing);
+    if (!sameTiming(timingOf(next), timingOf(model))) {
+      const playback = rebuild(next);
+      this.sceneModel.set(next);
+      this.#scene = withSceneTiming(scene, next);
+      this.#timelinePlayer.replace(playback);
+    }
+    if (notices.length) this.#message.info(notices.join(' · '));
+  }
+
+  /** Back to the timing of the manifest */
+  public resetTiming() {
+    const original = this.#manifestTiming;
+    if (original) this.editTiming(() => ({ timing: original, notices: [] }));
+  }
+
+  /** Gives an untimed imported scene a timeline and opens the editor. */
+  public addTimeline() {
+    const model = this.sceneModel();
+    if (!model || model.duration) return;
+    this.editTiming(timing => addDuration(timing, defaultDuration(model)));
+    this.editorOpen.set(true);
+  }
+
+  /** Removes the timeline: the scene plays as an untimed one. */
+  public removeTimeline() {
+    if (this.sceneModel()?.duration) this.editTiming(removeDuration);
+    this.editorOpen.set(false);
   }
 
   /** A comment of an imported IIIF scene was activated (selected): run its activating annotations. */
@@ -217,6 +284,9 @@ export class IIIFImportService {
       this.#processing.localSettings.set(entity.settings);
       this.#processing.serverSettings.set(entity.settings);
       this.#processing.updateActiveEntity(entity, result.meshes);
+      this.sceneModel.set(model);
+      this.#manifestTiming = timingOf(model);
+      this.#rebuildTimeline = result.rebuildTimeline;
       if (result.timeline) this.#timelinePlayer.attach(result.timeline);
     }
 

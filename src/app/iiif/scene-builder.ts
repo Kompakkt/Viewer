@@ -77,6 +77,13 @@ export interface IIIFBuildResult {
   describeAudio: () => ExportAudio[];
   /** The Scene's timeline if it has a duration (see timeline.ts), played by TimelinePlayerService */
   timeline?: TimelinePlayback;
+  /**
+   * Builds the timeline again for edited timing (see timing-edit.ts), with the same models,
+   * lights, audio and interactions. Without a duration the scene behaves as an untimed one:
+   * everything is shown as in the manifest, audio autoplays, interactions are as at the start.
+   * The lights and audio of the export are described with the timing passed last.
+   */
+  rebuildTimeline: (model: IIIFSceneModel) => TimelinePlayback | undefined;
 }
 
 export interface IIIFLoadedModel {
@@ -244,6 +251,15 @@ const framesPerSecond = (group: AnimationGroup) =>
 const animationSeconds = (group: AnimationGroup) =>
   (group.to - group.from) / framesPerSecond(group);
 
+/** Audio an interaction starts (and does not merely animate) waits for it; other audio autoplays. */
+const startedByInteraction = (model: IIIFSceneModel): Set<string> =>
+  new Set(
+    (model.interactions ?? [])
+      .flatMap(interaction => interaction.steps)
+      .filter(step => !step.animation && step.actions.includes('start'))
+      .map(step => step.annotationId),
+  );
+
 /**
  * Puts an animation group where a timeline has it: reset (inactive), or at a position (seconds)
  * from which it plays on (backwards for a negative speed) or where it stays.
@@ -375,6 +391,46 @@ export class IIIFSceneBuilderService {
           }))
       : [];
 
+    let current = model;
+    const rebuildTimeline = (next: IIIFSceneModel) => {
+      const wasTimed = !!current.duration;
+      const previous = current;
+      current = next;
+      // Media the old timeline drove stop; the new timeline (or the untimed scene) sets them.
+      audio.forEach(emitter => emitter.seek(0, false));
+      // Animations of the old timeline's timed interactions go back to their rest state; the new
+      // timeline (or the untimed scene) starts them again where they apply.
+      if (wasTimed) {
+        for (const step of (previous.interactions ?? []).filter(i => i.at).flatMap(i => i.steps)) {
+          if (!step.animation) continue;
+          const group = modelAnimations
+            .get(step.annotationId)
+            ?.find(g => g.name === step.animation!.name);
+          if (group)
+            applyAnimation(group, {
+              active: false,
+              playing: false,
+              position: 0,
+              speed: 1,
+              epoch: 0,
+            });
+        }
+      }
+      if (next.duration)
+        return this.setUpTimeline(next, setVisible, modelAnimations, audio, interactions);
+      for (const item of [...next.models, ...next.lights, ...(next.audio ?? [])]) {
+        setVisible(item.annotationId, !item.hidden);
+      }
+      for (const interaction of next.interactions ?? []) {
+        interactions.setEnabled(interaction.annotationId, !interaction.disabled);
+      }
+      const waiting = startedByInteraction(next);
+      audio.forEach((emitter, id) => {
+        if (!waiting.has(id)) emitter.seek(0, true);
+      });
+      return undefined;
+    };
+
     return {
       meshes,
       annotations,
@@ -404,11 +460,12 @@ export class IIIFSceneBuilderService {
         interactions.trigger(commentId);
       },
       describeLights: () =>
-        model.lights
+        current.lights
           .filter((_, index) => builtLights[index])
           .map(light => this.describeLight(light, annotationPositions)),
       describeAudio: () =>
-        (model.audio ?? []).map(item => this.describeAudio(item, annotationPositions)),
+        (current.audio ?? []).map(item => this.describeAudio(item, annotationPositions)),
+      rebuildTimeline,
       ...(timeline ? { timeline } : {}),
     };
   }
@@ -426,12 +483,7 @@ export class IIIFSceneBuilderService {
     const items = model.audio ?? [];
     const emitters = new Map<string, AudioEmitter>();
     if (!items.length) return emitters;
-    const startedByInteraction = new Set(
-      (model.interactions ?? [])
-        .flatMap(interaction => interaction.steps)
-        .filter(step => !step.animation && step.actions.includes('start'))
-        .map(step => step.annotationId),
-    );
+    const waiting = startedByInteraction(model);
     const scene = this.babylon.getScene();
     for (const item of items) {
       emitters.set(
@@ -439,7 +491,7 @@ export class IIIFSceneBuilderService {
         createAudioEmitter(item, scene, {
           position: item.position ? toBabylonVector(item.position) : undefined,
           lookAt: item.kind === 'spot' ? this.resolveLookAt(item, positions) : undefined,
-          autoplay: !model.duration && !startedByInteraction.has(item.annotationId),
+          autoplay: !model.duration && !waiting.has(item.annotationId),
         }),
       );
     }
