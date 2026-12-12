@@ -8,6 +8,7 @@ import {
   type Vec3,
 } from './coordinates';
 import { NO_LANGUAGE } from './language';
+import { formatTimeFragment } from './time';
 import type { RGB } from './color';
 import type { DescriptiveProperties } from './metadata';
 import type {
@@ -15,6 +16,7 @@ import type {
   CameraProjection,
   IIIFAudioSource,
   IIIFTextBody,
+  IIIFTimeRange,
   IIIFTransform,
   LightKind,
 } from './model';
@@ -46,6 +48,8 @@ export interface ExportModel {
   sourceId?: string;
   /** behavior: ["hidden"] (shown by an activating annotation) */
   hidden?: boolean;
+  /** `t=` of the target (exported only with `duration`) */
+  during?: IIIFTimeRange;
 }
 
 /** A show/hide step of an imported activating annotation; `sourceId` names a model or light. */
@@ -64,6 +68,8 @@ export interface ExportInteraction {
   targets: string[];
   disabled: boolean;
   steps: Array<ExportActivationStep & { animation?: { name: string; speed?: number } }>;
+  /** runs when the playhead reaches it (`scene#t=…`, exported only with `duration`) */
+  at?: IIIFTimeRange;
 }
 
 /** A Canvas painted into the Scene (from an imported IIIF scene). All vectors in IIIF space. */
@@ -112,6 +118,8 @@ export interface ExportLight {
   intensity?: number;
   /** SpotLight: half angle in degrees */
   angle?: number;
+  /** `t=` of the target (exported only with `duration`) */
+  during?: IIIFTimeRange;
 }
 
 /** An audio emitter of an imported IIIF scene, IIIF space. */
@@ -134,6 +142,8 @@ export interface ExportAudio {
   /** SpotAudio: half angle in degrees */
   angle?: number;
   timeMode?: string;
+  /** `t=` of the target (exported only with `duration`) */
+  during?: IIIFTimeRange;
 }
 
 /** A comment as imported from a manifest, to export it again with its languages. */
@@ -148,9 +158,15 @@ export interface CommentSource {
    * (IIIF space): while it stays there, it is exported targeting the model again.
    */
   anchor?: { sourceId: string; point: Vec3 };
+  /** PointSelector `instant` */
+  time?: number;
+  /** `t=` of the target */
+  during?: IIIFTimeRange;
 }
 
 export interface ManifestExportInput {
+  /** seconds: the Scene's duration (an imported Scene with a timeline) */
+  duration?: number;
   entityId: string;
   entityName: string;
   /** absolute URL of the model (single-model entities; ignored when `models` is given) */
@@ -364,6 +380,38 @@ const placedAt = (ctx: ExportContext, p: Vec3) => ({
   selector: [pointSelector(p)],
 });
 
+/** A temporal FragmentSelector (media fragment `t=start,end`) */
+const timeSelector = (range: IIIFTimeRange) => ({
+  type: 'FragmentSelector',
+  conformsTo: 'http://www.w3.org/TR/media-frags/',
+  value: formatTimeFragment(range),
+});
+
+/**
+ * Target in the Scene: at a point and/or during an interval of its timeline (only in a Scene with a
+ * duration), as in the specification: a Scene URL fragment for an interval alone, a PointSelector
+ * (with its `instant`) and a temporal FragmentSelector otherwise.
+ */
+const placedIn = (
+  ctx: ExportContext,
+  position: Vec3 | undefined,
+  during?: IIIFTimeRange,
+  instant?: number,
+) => {
+  const time = ctx.input.duration ? during : undefined;
+  const at = ctx.input.duration ? instant : undefined;
+  if (!position && !time) return ctx.sceneRef;
+  if (!position) return { id: `${ctx.sceneId}#${formatTimeFragment(time!)}`, type: 'Scene' };
+  return {
+    type: 'SpecificResource' as const,
+    source: ctx.sceneRef,
+    selector: [
+      { ...pointSelector(position), ...(at !== undefined ? { instant: at } : {}) },
+      ...(time ? [timeSelector(time)] : []),
+    ],
+  };
+};
+
 /** Returns undefined (and the caller warns) if the camera vectors are incomplete. */
 const cameraAnnotation = (
   ctx: ExportContext,
@@ -452,7 +500,7 @@ const exportModels = (ctx: ExportContext): Annotation[] => {
       body: transforms.length
         ? { type: 'SpecificResource', source: modelResource, transform: transforms }
         : modelResource,
-      target: position ? placedAt(ctx, position) : ctx.sceneRef,
+      target: placedIn(ctx, position, model.during),
     };
   });
 };
@@ -611,10 +659,11 @@ const exportImportedLights = (ctx: ExportContext): Annotation[] =>
       body: transforms.length
         ? { type: 'SpecificResource', source: resource, transform: transforms }
         : resource,
-      target:
-        type !== 'AmbientLight' && light.position
-          ? placedAt(ctx, round6Vec(light.position))
-          : ctx.sceneRef,
+      target: placedIn(
+        ctx,
+        type !== 'AmbientLight' && light.position ? round6Vec(light.position) : undefined,
+        light.during,
+      ),
     };
   });
 
@@ -672,10 +721,11 @@ const exportAudio = (ctx: ExportContext): Annotation[] =>
       body: transforms.length
         ? { type: 'SpecificResource', source: resource, transform: transforms }
         : resource,
-      target:
-        audio.kind !== 'ambient' && audio.position
-          ? placedAt(ctx, round6Vec(audio.position))
-          : ctx.sceneRef,
+      target: placedIn(
+        ctx,
+        audio.kind !== 'ambient' && audio.position ? round6Vec(audio.position) : undefined,
+        audio.during,
+      ),
     };
   });
 
@@ -856,6 +906,12 @@ const exportComments = (ctx: ExportContext) => {
         source?.anchor && samePoint(source.anchor.point, point)
           ? ctx.exportedIds.get(source.anchor.sourceId)
           : undefined;
+      if (anchorId && (source?.time !== undefined || source?.during)) {
+        const when = source.during ? formatTimeFragment(source.during) : `t=${source.time}`;
+        warnings.push(
+          `Comment ${label0} is anchored on an annotation; its time (${when}) cannot be exported`,
+        );
+      }
       comments.push({
         id: commentId,
         type: 'Annotation',
@@ -868,7 +924,9 @@ const exportComments = (ctx: ExportContext) => {
               format: 'text/markdown',
               label: { [NO_LANGUAGE]: [title] },
             },
-        target: anchorId ? { id: anchorId, type: 'Annotation' } : placedAt(ctx, point),
+        target: anchorId
+          ? { id: anchorId, type: 'Annotation' }
+          : placedIn(ctx, point, source?.during, source?.time),
         ...(scope ? { scope } : {}),
       });
     });
@@ -908,7 +966,8 @@ const exportInteractions = (ctx: ExportContext): Annotation[] => {
     const targets = interaction.targets
       .map(target => exported(target, 'target'))
       .filter((target): target is string => target !== undefined);
-    if (!targets.length) {
+    const at = ctx.input.duration ? interaction.at : undefined;
+    if (!targets.length && !at) {
       ctx.warnings.push(`Interaction ${interaction.sourceId}: no exported target, skipped`);
       return [];
     }
@@ -935,15 +994,18 @@ const exportInteractions = (ctx: ExportContext): Annotation[] => {
         },
       ];
     });
+    const targetRefs: Reference[] = [
+      ...targets.map(target => ({ id: target, type: 'Annotation' })),
+      ...(at ? [{ id: `${ctx.sceneId}#${formatTimeFragment(at)}`, type: 'Scene' }] : []),
+    ];
     const annotation: Annotation = {
       id,
       type: 'Annotation',
       motivation: ['activating'],
       ...(interaction.disabled ? { behavior: ['disabled'] } : {}),
-      target: targets.map(target => ({ id: target, type: 'Annotation' })),
+      target: targetRefs.length === 1 ? targetRefs[0] : targetRefs,
       body: { id: `${id}/body`, type: 'List', items },
     };
-    if (targets.length === 1) annotation.target = (annotation.target as Reference[])[0];
     return [annotation];
   });
 };
@@ -994,6 +1056,7 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     items: [{ id: `${sceneId}/page/1`, type: 'AnnotationPage', items: painting }],
   };
   if (settings.background?.color) scene.backgroundColor = rgbToHex(settings.background.color);
+  if (input.duration) scene.duration = input.duration;
   if (comments.length || interactions.length) {
     scene.annotations = [
       {

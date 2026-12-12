@@ -105,6 +105,8 @@ export interface Scene {
   type: 'Scene';
   label?: LanguageMap;
   backgroundColor?: string;
+  /** seconds */
+  duration?: number;
   items?: AnnotationPage[];
   annotations?: AnnotationPage[];
 }

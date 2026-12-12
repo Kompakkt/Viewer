@@ -135,7 +135,7 @@ annotations editor).
   the panel's URLs of the same files). `src/assets/iiif-external-examples/` holds manifests provided by partners,
   kept as received (e.g. the interactive light switch); they are listed in the import panel, too, but not
   validated in CI (see the folder's README). `src/assets/iiif-interaction-examples/` holds Kompakkt's own
-  interactive examples (the light switch with sound, with its two generated sounds); their `List` bodies do not
+  interactive examples (the light switch with sound, with its two generated sounds, and the same on a timeline); their `List` bodies do not
   pass the validator (see below), so they are not validated in CI either.
 - **Activating actions (import):** selecting a comment runs the `activating` annotations that target it, in
   document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
@@ -164,9 +164,21 @@ annotations editor).
   beginning (`["reset", "start"]` replays it), and `hide`/`show` mute and unmute it (`behavior: ["hidden"]`
   audio plays muted until shown). Browsers only play audio after the user has interacted with the page:
   until then, Babylon shows its unmute button, and a click that starts audio unlocks it. Audio that cannot be loaded or decoded stays silent, with a warning in the console naming its URL and the reason. A position may also be
-  given as a Scene URL fragment (`scene#x,y,z`). Placing audio in time (`t=`, which needs a Scene `duration`)
-  is not supported yet: such audio plays when the scene is shown. Imported scenes export their audio emitters
+  given as a Scene URL fragment (`scene#x,y,z`). Audio may be placed in time (see **Timeline**). Imported scenes export their audio emitters
   again, with the audio steps of their interactions.
+- **Timeline:** a Scene with a `duration` (seconds) plays on a timeline, with a player bar (play/pause, stop,
+  position) at the bottom of the scene. Models, lights, audio and comments whose target has a `t=start,end`
+  (a Scene URL fragment `scene#t=…` or a temporal `FragmentSelector`) are only present during that
+  interval; `t=start` lasts until the end. Audio plays from its beginning when its interval starts
+  (`timeMode: "loop"` repeats it, otherwise it ends with its file or the interval; `"scale"` is treated as
+  `"trim"`). An `activating` annotation that targets `scene#t=…` runs when the playhead reaches its start,
+  with the same actions as a click. Seeking computes the state at that time from the start, so it is
+  the same as playing there; it sets everything the timeline controls (presence, timed interactions and
+  the animations and sounds they start) to its state at that time, while effects of clicks on other
+  animations or sounds are left as they are. Pause and play also return the animations and sounds the
+  timeline drives to their timeline position. Selecting a comment whose PointSelector has an `instant` (or whose target
+  has a `t=`) moves the playhead there. A `t=` in a Scene without `duration`, or outside it, is reported
+  in the console. Imported scenes export their timing again. Cameras and Canvases are not placed in time.
 - **Comments on a model:** a comment whose target is a painting annotation (instead of a point) is anchored on
   the model's surface seen from the front, at the centre of its bounding box, and viewed from the front. It is
   exported targeting the model again, unless it was moved in Kompakkt. Comment
@@ -175,8 +187,7 @@ annotations editor).
 - **Default camera:** without a camera in the manifest, the scene is viewed from the front (+z), far enough
   away for its bounding sphere to fit.
 - **Not supported on import:** nested Scenes, `exclude` and several Scenes per manifest (only the first is
-  loaded) are skipped with a warning in the console; timelines and the timing of a Scene (`duration`, `t=`) are
-  ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
+  loaded) are skipped with a warning in the console. WKT and PolygonZ shapes of comments are shown as a point at their centre.
 
 ## Build
 

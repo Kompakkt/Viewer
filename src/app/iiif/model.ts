@@ -8,8 +8,16 @@ export interface IIIFTransform {
   value: Vec3;
 }
 
+/** An interval of a Scene's timeline in seconds. start = end: never present. */
+export interface IIIFTimeRange {
+  start: number;
+  end: number;
+}
+
 export interface IIIFModelItem {
   annotationId: string;
+  /** `t=` of the target: only present during this interval of the Scene's timeline */
+  during?: IIIFTimeRange;
   url: string;
   format?: string;
   transforms: IIIFTransform[];
@@ -66,6 +74,8 @@ export type LightKind = 'ambient' | 'directional' | 'point' | 'spot';
 
 export interface IIIFLightItem {
   annotationId: string;
+  /** `t=` of the target: only present during this interval of the Scene's timeline */
+  during?: IIIFTimeRange;
   kind: LightKind;
   /** behavior: ["hidden"] – off until an activating annotation shows it */
   hidden?: boolean;
@@ -98,6 +108,8 @@ export interface IIIFAudioSource {
  */
 export interface IIIFAudioItem {
   annotationId: string;
+  /** `t=` of the target: only present during this interval of the Scene's timeline */
+  during?: IIIFTimeRange;
   kind: AudioKind;
   /** behavior: ["hidden"] – muted until an activating annotation shows it */
   hidden?: boolean;
@@ -125,6 +137,10 @@ export interface IIIFTextBody {
 
 export interface IIIFComment {
   annotationId: string;
+  /** `t=` of the target: only shown during this interval of the Scene's timeline */
+  during?: IIIFTimeRange;
+  /** where the playhead moves when the comment is selected (PointSelector `instant` or `t=` start) */
+  time?: number;
   /** title and description in the preferred language */
   title: string;
   description: string;
@@ -176,6 +192,11 @@ export interface IIIFInteraction {
   /** behavior: ["disabled"] – does not run until enabled by another activating annotation */
   disabled: boolean;
   steps: IIIFInteractionStep[];
+  /**
+   * `scene#t=…`: the playhead reaching `start` runs it (a timed interaction, see timeline.ts);
+   * `targets` may then be empty
+   */
+  at?: IIIFTimeRange;
 }
 
 export interface IIIFSceneModel {
@@ -188,6 +209,8 @@ export interface IIIFSceneModel {
   /** summary, metadata, requiredStatement, rights, … of the Manifest as they are (for the export) */
   descriptive?: Record<string, unknown>;
   sceneId: string;
+  /** seconds: the Scene plays on a timeline (see timeline.ts) */
+  duration?: number;
   backgroundColor?: RGB;
   models: IIIFModelItem[];
   canvases: IIIFCanvasItem[];

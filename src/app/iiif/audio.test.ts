@@ -123,7 +123,7 @@ describe('audio emitters (import)', () => {
     expect(parsed.warnings).toEqual([]);
   });
 
-  test('takes the position of a Scene URL fragment and warns about placing audio in time', () => {
+  test('takes the position of a Scene URL fragment; a time needs a Scene duration', () => {
     const parsed = parseManifest(
       manifestWith([
         {
@@ -137,7 +137,7 @@ describe('audio emitters (import)', () => {
     );
     expect(parsed.audio?.[0].position).toEqual({ x: 3, y: 0, z: -2 });
     expect(parsed.warnings).toEqual([
-      `Annotation ${SCENE}/spot: audio placed in time (t=) is not supported yet and plays when the scene is shown`,
+      `Annotation ${SCENE}/spot: placed in time (t=30,60) in a Scene without duration, always present`,
     ]);
   });
 

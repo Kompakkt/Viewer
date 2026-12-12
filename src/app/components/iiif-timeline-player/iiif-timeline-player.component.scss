@@ -1,0 +1,36 @@
+.iiif-timeline-player {
+  position: absolute;
+  bottom: calc(16px + var(--bottom-sheet-offset, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(520px, calc(100vw - 32px));
+  padding: 6px 10px;
+  color: #fff;
+  background: var(--color-bg-transparent);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  backdrop-filter: blur(4px);
+
+  button {
+    display: flex;
+    padding: 2px;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  input[type='range'] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}

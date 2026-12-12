@@ -183,7 +183,7 @@ describe('parseManifest – soft warnings for unsupported features', () => {
             source: { id: 's', type: 'Scene' },
             selector: [
               { type: 'PointSelector', x: 1, y: 2, z: 3 },
-              { type: 'FragmentSelector', value: 't=1,2' },
+              { type: 'FragmentSelector', value: 'xywh=0,0,1,1' },
             ],
           },
         },

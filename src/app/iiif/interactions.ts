@@ -25,6 +25,8 @@ export interface InteractionRunner {
   trigger: (targetId: string) => number;
   /** whether the interaction (activating annotation) is currently enabled */
   isEnabled: (annotationId: string) => boolean;
+  /** Enables or disables an interaction from outside, e.g. as a timeline has it at a time. */
+  setEnabled: (annotationId: string, enabled: boolean) => void;
 }
 
 /**
@@ -85,5 +87,13 @@ export const createInteractionRunner = (
     return toRun.length;
   };
 
-  return { triggers, trigger, isEnabled: id => enabled.has(id) };
+  return {
+    triggers,
+    trigger,
+    isEnabled: id => enabled.has(id),
+    setEnabled: (id, value) => {
+      if (value && ids.has(id)) enabled.add(id);
+      else if (!value) enabled.delete(id);
+    },
+  };
 };

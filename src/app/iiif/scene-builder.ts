@@ -27,7 +27,11 @@ import { commentToAnnotation, perspectiveAlongNormal, perspectiveFromCamera } fr
 import { pointToBabylon, pointToIIIF, type Vec3 } from './coordinates';
 import { createAudioEmitter, type AudioEmitter } from './audio-emitters';
 import type { ExportAudio, ExportCamera, ExportLight } from './exporter';
-import { createInteractionRunner, type InteractionEffects } from './interactions';
+import {
+  createInteractionRunner,
+  type InteractionEffects,
+  type InteractionRunner,
+} from './interactions';
 import type {
   IIIFAudioItem,
   IIIFCameraItem,
@@ -35,9 +39,16 @@ import type {
   IIIFLightItem,
   IIIFModelItem,
   IIIFSceneModel,
+  IIIFTimeRange,
   IIIFTransform,
 } from './model';
 import { composeIIIFTransforms, rotateDirection } from './placement';
+import {
+  buildTimeline,
+  createTimelinePlayback,
+  type ResolvedPlay,
+  type TimelinePlayback,
+} from './timeline';
 
 export interface IIIFBuildResult {
   meshes: AbstractMesh[];
@@ -64,6 +75,8 @@ export interface IIIFBuildResult {
   describeLights: () => ExportLight[];
   /** The manifest's audio emitters (for the IIIF export), with lookAt annotations resolved */
   describeAudio: () => ExportAudio[];
+  /** The Scene's timeline if it has a duration (see timeline.ts), played by TimelinePlayerService */
+  timeline?: TimelinePlayback;
 }
 
 export interface IIIFLoadedModel {
@@ -73,6 +86,8 @@ export interface IIIFLoadedModel {
   annotationId: string;
   /** behavior: ["hidden"] in the imported manifest */
   hidden?: boolean;
+  /** `t=` of the target */
+  during?: IIIFTimeRange;
 }
 
 export interface IIIFCameraChoice {
@@ -222,6 +237,30 @@ const playAnimation = (group: AnimationGroup, speed: number) => {
   group.start(false, Math.abs(speed) || 1, from, backwards ? group.from : group.to);
 };
 
+const framesPerSecond = (group: AnimationGroup) =>
+  group.targetedAnimations[0]?.animation.framePerSecond || 60;
+
+/** Length of an animation group in seconds. */
+const animationSeconds = (group: AnimationGroup) =>
+  (group.to - group.from) / framesPerSecond(group);
+
+/**
+ * Puts an animation group where a timeline has it: reset (inactive), or at a position (seconds)
+ * from which it plays on (backwards for a negative speed) or where it stays.
+ */
+const applyAnimation = (group: AnimationGroup, play: ResolvedPlay) => {
+  group.stop();
+  if (!play.active) {
+    group.reset();
+    return;
+  }
+  const frame = group.from + play.position * framesPerSecond(group);
+  const backwards = play.speed < 0;
+  group.start(false, Math.abs(play.speed) || 1, frame, backwards ? group.from : group.to);
+  group.goToFrame(frame);
+  if (!play.playing) group.pause();
+};
+
 /** Placeholder preview for imported IIIF scenes (they have no Kompakkt preview image). */
 export const IIIF_SCENE_PREVIEW = 'assets/image-not-found.png';
 
@@ -266,6 +305,7 @@ export class IIIFSceneBuilderService {
         meshes: meshes.slice(firstMesh),
         annotationId: item.annotationId,
         ...(item.hidden ? { hidden: true } : {}),
+        ...(item.during ? { during: item.during } : {}),
       });
       transformNodes.push(node);
       modelNodes.set(item.annotationId, node);
@@ -314,6 +354,7 @@ export class IIIFSceneBuilderService {
       loadedModels,
       audio,
     );
+    const timeline = this.setUpTimeline(model, setVisible, modelAnimations, audio, interactions);
 
     const defaultCamera = model.cameras.find(camera => !camera.hidden);
     const applyCamera = defaultCamera
@@ -368,13 +409,15 @@ export class IIIFSceneBuilderService {
           .map(light => this.describeLight(light, annotationPositions)),
       describeAudio: () =>
         (model.audio ?? []).map(item => this.describeAudio(item, annotationPositions)),
+      ...(timeline ? { timeline } : {}),
     };
   }
 
   /**
    * The audio emitters of the scene. Audio an interaction starts waits for it; other audio plays
    * when the scene is shown (as far as the browser allows, see createAudioEmitter). Hidden audio
-   * plays muted until shown. The emitters stop when the scene is cleared.
+   * plays muted until shown. In a Scene with a duration, the timeline plays all audio. The
+   * emitters stop when the scene is cleared.
    */
   private buildAudio(
     model: IIIFSceneModel,
@@ -396,7 +439,7 @@ export class IIIFSceneBuilderService {
         createAudioEmitter(item, scene, {
           position: item.position ? toBabylonVector(item.position) : undefined,
           lookAt: item.kind === 'spot' ? this.resolveLookAt(item, positions) : undefined,
-          autoplay: !startedByInteraction.has(item.annotationId),
+          autoplay: !model.duration && !startedByInteraction.has(item.annotationId),
         }),
       );
     }
@@ -421,6 +464,7 @@ export class IIIFSceneBuilderService {
       ...(item.volume !== undefined ? { volume: item.volume } : {}),
       ...(item.angle !== undefined ? { angle: item.angle } : {}),
       ...(item.timeMode ? { timeMode: item.timeMode } : {}),
+      ...(item.during ? { during: item.during } : {}),
     };
   }
 
@@ -583,6 +627,51 @@ export class IIIFSceneBuilderService {
   }
 
   /**
+   * A Scene with a duration plays on a timeline (see timeline.ts). Its effects show and hide
+   * models, lights and audio, enable and disable interactions, and put animations and audio where
+   * the timeline has them. Clicks keep working; seeking applies the timeline's state again.
+   */
+  private setUpTimeline(
+    model: IIIFSceneModel,
+    setVisible: (annotationId: string, visible: boolean) => void,
+    modelAnimations: Map<string, AnimationGroup[]>,
+    audio: Map<string, AudioEmitter>,
+    interactions: InteractionRunner,
+  ): TimelinePlayback | undefined {
+    const group = (annotationId: string, name: string) =>
+      modelAnimations.get(annotationId)?.find(g => g.name === name);
+    const timeline = buildTimeline(model, {
+      animation: (annotationId, name) => {
+        const found = group(annotationId, name);
+        return found ? animationSeconds(found) : undefined;
+      },
+      audio: annotationId =>
+        audio.get(annotationId)?.length() ??
+        model.audio?.find(item => item.annotationId === annotationId)?.source.duration,
+    });
+    if (!timeline) return undefined;
+    const commentTimes = new Map(
+      model.comments
+        .filter(comment => comment.time !== undefined)
+        .map(comment => [comment.annotationId, comment.time!] as const),
+    );
+    return createTimelinePlayback(
+      timeline,
+      {
+        setVisible,
+        setEnabled: (id, enabled) => interactions.setEnabled(id, enabled),
+        setAnimation: (annotationId, name, play) => {
+          const found = group(annotationId, name);
+          if (found) applyAnimation(found, play);
+        },
+        setAudio: (annotationId, play) =>
+          audio.get(annotationId)?.seek(play.position, play.playing),
+      },
+      commentTimes,
+    );
+  }
+
+  /**
    * Clicking (tapping, not dragging) a mesh of a trigger model calls `onClick` with the model's
    * annotation id; the cursor is a pointer over them. Kompakkt keeps models unpickable while
    * viewing, so the trigger meshes are picked by their own predicate; other pickable meshes in
@@ -713,6 +802,7 @@ export class IIIFSceneBuilderService {
       ...(light.color ? { color: light.color } : {}),
       ...(light.intensity !== undefined ? { intensity: light.intensity } : {}),
       ...(light.angle !== undefined ? { angle: light.angle } : {}),
+      ...(light.during ? { during: light.during } : {}),
     };
   }
 

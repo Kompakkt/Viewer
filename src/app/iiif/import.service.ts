@@ -17,12 +17,15 @@ import {
   type IIIFCameraChoice,
   type IIIFLoadedModel,
 } from './scene-builder';
+import { TimelinePlayerService } from './timeline-player.service';
 import type { LanguageMap } from './types';
 
 /** What the IIIF export needs from an imported IIIF scene. */
 export interface IIIFSceneExport {
   /** summary, metadata, rights, … of the imported Manifest, as they are */
   descriptive?: Record<string, unknown>;
+  /** seconds: the Scene's timeline */
+  duration?: number;
   models: IIIFLoadedModel[];
   canvases: IIIFCanvasItem[];
   /** Imported comments (with their TextualBodies in all languages) */
@@ -58,6 +61,7 @@ export class IIIFImportService {
   #message = inject(MessageService);
   #translate = inject(TranslateService);
   #sceneBuilder = inject(IIIFSceneBuilderService);
+  #timelinePlayer = inject(TimelinePlayerService);
 
   /** Switchable cameras of an imported IIIF scene (a Choice of cameras); empty otherwise. */
   public cameraChoices = signal<IIIFCameraChoice[]>([]);
@@ -73,6 +77,7 @@ export class IIIFImportService {
 
   /** A comment of an imported IIIF scene was activated (selected): run its activating annotations. */
   public activateComment(commentAnnotationId: string) {
+    this.#timelinePlayer.seekToComment(commentAnnotationId);
     this.getScene(this.#processing.entity())?.activateComment(commentAnnotationId);
   }
 
@@ -194,6 +199,7 @@ export class IIIFImportService {
       this.#scene = {
         entity,
         descriptive: model.descriptive,
+        duration: model.duration,
         models: result.models,
         canvases: model.canvases,
         comments: model.comments,
@@ -211,6 +217,7 @@ export class IIIFImportService {
       this.#processing.localSettings.set(entity.settings);
       this.#processing.serverSettings.set(entity.settings);
       this.#processing.updateActiveEntity(entity, result.meshes);
+      if (result.timeline) this.#timelinePlayer.attach(result.timeline);
     }
 
     this.#loadingScreen.hide();

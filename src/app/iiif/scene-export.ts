@@ -26,6 +26,7 @@ export type SceneExportInput = Pick<
   | 'commentSources'
   | 'commentActivations'
   | 'interactions'
+  | 'duration'
 >;
 
 /**
@@ -41,6 +42,7 @@ export const importedSceneExportInput = (
 ): { input: SceneExportInput; warnings: string[] } => {
   const warnings: string[] = [];
   const input: SceneExportInput = {
+    ...(scene.duration ? { duration: scene.duration } : {}),
     models: scene.models.map(model => {
       const placement = placementOf(model.meshes);
       warnings.push(...placement.warnings);
@@ -49,6 +51,7 @@ export const importedSceneExportInput = (
         transform: placement.transform,
         sourceId: model.annotationId,
         ...(model.hidden ? { hidden: true } : {}),
+        ...(model.during ? { during: model.during } : {}),
       };
     }),
     canvases: scene.canvases.map(({ canvas, transforms, position, polygonZ }) => ({
@@ -75,21 +78,24 @@ export const importedSceneExportInput = (
     ),
     commentSources: Object.fromEntries(
       scene.comments.map(
-        ({ annotationId, title, description, bodies, anchorAnnotationId, point }) => [
+        ({ annotationId, title, description, bodies, anchorAnnotationId, point, time, during }) => [
           annotationId,
           {
             title,
             description,
             bodies: bodies ?? [],
             ...(anchorAnnotationId ? { anchor: { sourceId: anchorAnnotationId, point } } : {}),
+            ...(time !== undefined ? { time } : {}),
+            ...(during ? { during } : {}),
           },
         ],
       ),
     ),
-    interactions: scene.interactions.map(({ annotationId, targets, disabled, steps }) => ({
+    interactions: scene.interactions.map(({ annotationId, targets, disabled, steps, at }) => ({
       sourceId: annotationId,
       targets,
       disabled,
+      ...(at ? { at } : {}),
       steps: steps.map(({ annotationId: sourceId, actions, animation }) => ({
         sourceId,
         actions,

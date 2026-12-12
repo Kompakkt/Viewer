@@ -1,9 +1,11 @@
 @if (processing.bootstrapped()) {
   @for (annotation of annotations.activeAnnotations(); track annotation) {
-    <div>
-      <app-annotation-marker [annotation]="annotation" />
-      <app-annotation [annotation]="annotation" />
-    </div>
+    @if (isCommentShown(annotation)) {
+      <div>
+        <app-annotation-marker [annotation]="annotation" />
+        <app-annotation [annotation]="annotation" />
+      </div>
+    }
   }
   <app-annotationwalkthrough />
   @if (!processing.isDefaultEntity()) {
@@ -34,6 +36,7 @@
       </label>
     }
   }
+  <app-iiif-timeline-player />
   <!-- /IIIF -->
 
   @if (processing.mediaType(); as mediaType) {

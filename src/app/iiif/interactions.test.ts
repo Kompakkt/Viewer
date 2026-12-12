@@ -290,4 +290,29 @@ describe('light switch round trip: import → export → import', () => {
     const exported = (manifest.items[0] as any).annotations[0].items[0];
     expect(exported.target.selector).toEqual([{ type: 'PointSelector', x: 1, y: 2, z: 3 }]);
   });
+
+  test('setEnabled enables and disables an interaction from outside (a timeline)', () => {
+    const runner = createInteractionRunner(
+      [
+        { annotationId: 'on', targets: ['switch'], disabled: false, steps: [] },
+        { annotationId: 'off', targets: ['switch'], disabled: true, steps: [] },
+      ],
+      {
+        setVisible: () => {},
+        startAnimation: () => {},
+        stopAnimation: () => {},
+        resetAnimation: () => {},
+        startAudio: () => {},
+        stopAudio: () => {},
+        resetAudio: () => {},
+      },
+    );
+    runner.setEnabled('off', true);
+    runner.setEnabled('on', false);
+    runner.setEnabled('unknown', true);
+    expect(runner.isEnabled('off')).toBe(true);
+    expect(runner.isEnabled('on')).toBe(false);
+    expect(runner.isEnabled('unknown')).toBe(false);
+    expect(runner.trigger('switch')).toBe(1);
+  });
 });

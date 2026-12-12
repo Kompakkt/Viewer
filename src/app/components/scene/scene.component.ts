@@ -13,6 +13,8 @@ import { AnnotationService } from '../../services/annotation/annotation.service'
 import { BabylonService } from '../../services/babylon/babylon.service';
 import { ProcessingService } from '../../services/processing/processing.service';
 import { IIIFImportService } from '../../iiif/import.service';
+import { TimelinePlayerService } from '../../iiif/timeline-player.service';
+import { IiifTimelinePlayerComponent } from '../iiif-timeline-player/iiif-timeline-player.component';
 import { OverlayService } from '../../services/overlay/overlay.service';
 import { AnnotationMarkerComponent } from '../entity-feature-annotations/annotation/annotation-marker.component';
 import { AnnotationComponent } from '../entity-feature-annotations/annotation/annotation.component';
@@ -45,6 +47,7 @@ import { DialogIiifImportComponent } from '../dialogs/dialog-iiif-import/dialog-
     GuideComponent,
     BottomSheetComponent,
     DialogIiifImportComponent,
+    IiifTimelinePlayerComponent,
   ],
 
   host: {
@@ -85,6 +88,7 @@ export class SceneComponent implements AfterViewInit {
 
   processing = inject(ProcessingService);
   iiifImport = inject(IIIFImportService);
+  timelinePlayer = inject(TimelinePlayerService);
   annotations = inject(AnnotationService);
 
   #overlay = inject(OverlayService);
@@ -139,6 +143,11 @@ export class SceneComponent implements AfterViewInit {
   showWebGPUUnsupportedWarning = computed(() => {
     return !this.#webGpuSupport() && this.#webGpuNeeded() && !this.#webGpuWarningIgnored();
   });
+
+  /** Comments of an imported IIIF Scene are hidden outside their interval of its timeline. */
+  isCommentShown(annotation: { _id?: unknown }) {
+    return !this.timelinePlayer.hiddenComments().has(String(annotation._id));
+  }
 
   ignoreWebGPUWarning() {
     this.#webGpuWarningIgnored.set(true);

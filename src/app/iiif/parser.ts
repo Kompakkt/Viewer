@@ -3,6 +3,7 @@ import { canvasCorners } from './canvas-placement';
 import { labelInLanguage, pickByLanguage, toLanguageMap } from './language';
 import { pickDescriptive } from './metadata';
 import { wktAnchorPoint } from './wkt';
+import { parseTimeFragment, resolveTimeRange, type RawTime } from './time';
 import type { Vec3 } from './coordinates';
 import type {
   IIIFAction,
@@ -11,6 +12,7 @@ import type {
   IIIFInteractionStep,
   IIIFTextBody,
   IIIFSceneModel,
+  IIIFTimeRange,
   IIIFTransform,
   AudioKind,
   LightKind,
@@ -151,8 +153,21 @@ const parseComment = (
   id: string,
   warnings: string[],
   languages: string[] = [],
+  duration?: number,
 ): IIIFComment | undefined => {
   let point = targetPoint(annotation);
+  const what = `Comment ${id}`;
+  const during = targetInterval(annotation, duration, what, warnings);
+  const instant = targetSelectors(annotation)
+    .filter(selector => selector?.['type'] === 'PointSelector')
+    .map(selector => toNumber(selector['instant']))
+    .find((value): value is number => value !== undefined);
+  let time: number | undefined;
+  if (instant !== undefined) {
+    if (duration === undefined) {
+      warnings.push(`${what}: instant ${instant} in a Scene without duration was ignored`);
+    } else time = Math.min(Math.max(instant, 0), duration);
+  } else if (during) time = during.start;
   // A comment on an annotation (e.g. a model): anchored on it when the scene is built.
   const anchorAnnotationId = point ? undefined : targetAnnotationId(annotation);
   if (anchorAnnotationId) {
@@ -160,12 +175,16 @@ const parseComment = (
   } else if (!point) {
     // Kompakkt anchors annotations at a point: fall back to the centre of a shape selector.
     const anchor = targetShapeAnchor(annotation);
-    if (!anchor) {
+    if (anchor) {
+      warnings.push(`Comment ${id}: the ${anchor.type} shape is shown as a point at its centre`);
+      point = anchor.point;
+    } else if (time !== undefined) {
+      warnings.push(`${what} has a time but no point in space and is shown at the origin`);
+      point = { x: 0, y: 0, z: 0 };
+    } else {
       warnings.push(`Comment ${id} has no usable selector and was skipped`);
       return undefined;
     }
-    warnings.push(`Comment ${id}: the ${anchor.type} shape is shown as a point at its centre`);
-    point = anchor.point;
   }
   // Kompakkt comments have one language: the body in the best fitting language is shown.
   const bodies = textualBodies(annotation);
@@ -181,6 +200,8 @@ const parseComment = (
     ...(anchorAnnotationId ? { anchorAnnotationId } : {}),
     cameraAnnotationId: undefined,
     ...(bodies.length ? { bodies } : {}),
+    ...(during ? { during } : {}),
+    ...(time !== undefined ? { time } : {}),
   };
 };
 
@@ -217,6 +238,15 @@ const refId = (ref: unknown): string | undefined =>
     : typeof (ref as Json)?.['id'] === 'string'
       ? (ref as Json)['id']
       : undefined;
+
+/** Whether a target is the Scene itself (with or without a fragment or FragmentSelector). */
+const isSceneTarget = (target: unknown, sceneId: string): boolean => {
+  if (typeof target === 'string') return target.split('#')[0] === sceneId;
+  const ref = target as Json;
+  const source = ref?.['type'] === 'SpecificResource' ? asArray<Json>(ref['source'])[0] : ref;
+  const id = refId(source);
+  return source?.['type'] === 'Scene' || (id !== undefined && id.split('#')[0] === sceneId);
+};
 
 interface ActivationStep {
   source: string;
@@ -302,6 +332,8 @@ interface PaintingContext {
   position?: Vec3;
   /** behavior: ["hidden"] on the annotation */
   hidden: boolean;
+  /** `t=` of the target: the interval it is present in */
+  during?: IIIFTimeRange;
 }
 
 interface CameraOptions {
@@ -349,6 +381,7 @@ const addModel = (ctx: PaintingContext, { source, transforms }: UnwrappedBody) =
     format: typeof source['format'] === 'string' ? source['format'] : undefined,
     transforms,
     position: ctx.position,
+    ...(ctx.during ? { during: ctx.during } : {}),
   });
 };
 
@@ -358,6 +391,11 @@ const addCamera = (
   rawBody: Json,
   options: CameraOptions,
 ) => {
+  if (ctx.during) {
+    ctx.model.warnings.push(
+      `Annotation ${ctx.id}: placing a camera in time is not supported, it is always present`,
+    );
+  }
   ctx.model.cameras.push({
     annotationId: options.annotationId,
     ...(options.choiceGroup ? { choiceGroup: options.choiceGroup } : {}),
@@ -390,6 +428,7 @@ const addLight = (
     intensity: toNumber(source['intensity'] ?? rawBody['intensity']),
     angle: toNumber(source['angle']),
     position: ctx.position,
+    ...(ctx.during ? { during: ctx.during } : {}),
     transforms,
     ...parseLookAt(source['lookAt'] ?? rawBody['lookAt']),
   });
@@ -397,8 +436,8 @@ const addLight = (
 
 /**
  * An audio emitter. Its position is the target's PointSelector, or the spatial part of a Scene URL
- * fragment (`scene#x,y,z`, the specification's alternative). Placing it in time (a `t=` fragment,
- * which needs a Scene `duration`) is not supported yet: the audio plays when the scene is shown.
+ * fragment (`scene#x,y,z`, the specification's alternative). Placed in time (`t=`, which needs a
+ * Scene `duration`) it plays during that interval; timeMode "scale" is treated as "trim".
  */
 const addAudio = (ctx: PaintingContext, { source, transforms, type }: UnwrappedBody) => {
   const audio = asArray<Json>(source['source'])[0];
@@ -407,12 +446,12 @@ const addAudio = (ctx: PaintingContext, { source, transforms, type }: UnwrappedB
     return;
   }
   const kind = AUDIO_KINDS[type];
-  const fragment = targetFragment(ctx.annotation);
-  if (fragment.time || targetSelectors(ctx.annotation).some(isTimeSelector)) {
+  if (ctx.annotation['timeMode'] === 'scale') {
     ctx.model.warnings.push(
-      `Annotation ${ctx.id}: audio placed in time (t=) is not supported yet and plays when the scene is shown`,
+      `Annotation ${ctx.id}: timeMode "scale" is not supported for audio and is treated as "trim"`,
     );
   }
+  const fragment = targetFragment(ctx.annotation);
   const duration = toNumber(audio['duration']);
   const volume = toNumber(source['volume']);
   const angle = toNumber(source['angle']);
@@ -432,6 +471,7 @@ const addAudio = (ctx: PaintingContext, { source, transforms, type }: UnwrappedB
     ...(kind === 'spot' && angle !== undefined ? { angle } : {}),
     ...(position ? { position } : {}),
     transforms,
+    ...(ctx.during ? { during: ctx.during } : {}),
     ...(typeof ctx.annotation['timeMode'] === 'string'
       ? { timeMode: ctx.annotation['timeMode'] }
       : {}),
@@ -439,10 +479,15 @@ const addAudio = (ctx: PaintingContext, { source, transforms, type }: UnwrappedB
   });
 };
 
-/** A temporal FragmentSelector (`t=…`), e.g. refining a PointSelector. */
-const isTimeSelector = (selector: Json): boolean =>
-  (selector?.['type'] === 'FragmentSelector' && /(^|&)t=/.test(String(selector['value']))) ||
-  asArray<Json>(selector?.['refinedBy']).some(isTimeSelector);
+/** The value of a temporal FragmentSelector (`t=…`), also when it refines another selector. */
+const timeSelectorValue = (selector: Json): string | undefined => {
+  if (selector?.['type'] === 'FragmentSelector' && /(^|&)t=/.test(String(selector['value']))) {
+    return String(selector['value']);
+  }
+  return asArray<Json>(selector?.['refinedBy'])
+    .map(timeSelectorValue)
+    .find(value => value !== undefined);
+};
 
 /** Point (`#x,y,z`) and time (`t=…`) of a Scene URL fragment in the target, if any. */
 const targetFragment = (annotation: Json): { point?: Vec3; time?: string } => {
@@ -466,8 +511,45 @@ const targetFragment = (annotation: Json): { point?: Vec3; time?: string } => {
   return {};
 };
 
+/**
+ * The `t=` of an annotation's target, from a Scene URL fragment (`scene#t=…`) or a temporal
+ * FragmentSelector. Unreadable times are reported (`what` names the annotation) and ignored.
+ */
+const targetTime = (annotation: Json, what: string, warnings: string[]): RawTime | undefined => {
+  const fragment = targetFragment(annotation).time;
+  const text =
+    fragment !== undefined
+      ? `t=${fragment}`
+      : targetSelectors(annotation)
+          .map(timeSelectorValue)
+          .find(value => value !== undefined);
+  if (text === undefined) return undefined;
+  const time = parseTimeFragment(text);
+  if (!time) {
+    warnings.push(`${what}: unreadable time "${text}" was ignored`);
+    return undefined;
+  }
+  return time;
+};
+
+/** The interval of an annotation's target in a Scene of the given duration (see resolveTimeRange). */
+const targetInterval = (
+  annotation: Json,
+  duration: number | undefined,
+  what: string,
+  warnings: string[],
+): IIIFTimeRange | undefined => {
+  const raw = targetTime(annotation, what, warnings);
+  return raw ? resolveTimeRange(raw, duration, what, warnings) : undefined;
+};
+
 /** A Canvas of the Manifest painted into the Scene: at a point (with its size), or by PolygonZ. */
 const addCanvas = (ctx: PaintingContext, { source, transforms }: UnwrappedBody) => {
+  if (ctx.during) {
+    ctx.model.warnings.push(
+      `Annotation ${ctx.id}: placing a Canvas in time is not supported, it is always present`,
+    );
+  }
   const { id, model } = ctx;
   const canvas = asArray<Json>(ctx.manifest['items']).find(
     item => item?.['type'] === 'Canvas' && item?.['id'] === source['id'],
@@ -530,6 +612,7 @@ const parsePainting = (
     languages,
     position: targetPoint(annotation),
     hidden: asArray(annotation['behavior']).includes('hidden'),
+    during: targetInterval(annotation, model.duration, `Annotation ${id}`, model.warnings),
   };
   asArray<Json>(annotation['body']).forEach(rawBody => addBody(ctx, rawBody));
 };
@@ -551,6 +634,7 @@ interface Activation {
   /** behavior: ["disabled"] */
   disabled: boolean;
   steps: ActivationStep[];
+  at?: IIIFTimeRange;
 }
 
 /** The Manifest (from JSON text or an object) and its Scenes; throws if it is no usable Manifest. */
@@ -573,27 +657,31 @@ const readManifest = (input: unknown) => {
 };
 
 /** The model with the Manifest's and Scene's own properties, before any annotation is parsed. */
-const sceneModel = (manifest: Json, scene: Json, languages: string[]): IIIFSceneModel => ({
-  manifestId: String(manifest['id'] ?? ''),
-  label:
-    labelInLanguage(manifest['label'], languages) ??
-    labelInLanguage(scene['label'], languages) ??
-    'IIIF Manifest',
-  ...(toLanguageMap(manifest['label']) ? { labelMap: toLanguageMap(manifest['label']) } : {}),
-  ...(toLanguageMap(scene['label']) ? { sceneLabelMap: toLanguageMap(scene['label']) } : {}),
-  ...(Object.keys(pickDescriptive(manifest)).length
-    ? { descriptive: pickDescriptive(manifest) }
-    : {}),
-  sceneId: String(scene['id'] ?? ''),
-  backgroundColor:
-    typeof scene['backgroundColor'] === 'string' ? hexToRgb(scene['backgroundColor']) : undefined,
-  models: [],
-  canvases: [],
-  cameras: [],
-  lights: [],
-  comments: [],
-  warnings: [],
-});
+const sceneModel = (manifest: Json, scene: Json, languages: string[]): IIIFSceneModel => {
+  const duration = toNumber(scene['duration']);
+  return {
+    manifestId: String(manifest['id'] ?? ''),
+    label:
+      labelInLanguage(manifest['label'], languages) ??
+      labelInLanguage(scene['label'], languages) ??
+      'IIIF Manifest',
+    ...(toLanguageMap(manifest['label']) ? { labelMap: toLanguageMap(manifest['label']) } : {}),
+    ...(toLanguageMap(scene['label']) ? { sceneLabelMap: toLanguageMap(scene['label']) } : {}),
+    ...(Object.keys(pickDescriptive(manifest)).length
+      ? { descriptive: pickDescriptive(manifest) }
+      : {}),
+    sceneId: String(scene['id'] ?? ''),
+    ...(duration !== undefined && duration > 0 ? { duration } : {}),
+    backgroundColor:
+      typeof scene['backgroundColor'] === 'string' ? hexToRgb(scene['backgroundColor']) : undefined,
+    models: [],
+    canvases: [],
+    cameras: [],
+    lights: [],
+    comments: [],
+    warnings: [],
+  };
+};
 
 /** Warns about `exclude` and about target selectors the viewer does not support. */
 const warnUnsupportedTargets = (annotation: Json, id: string, warnings: string[]) => {
@@ -605,6 +693,7 @@ const warnUnsupportedTargets = (annotation: Json, id: string, warnings: string[]
     ? [...SUPPORTED_SELECTOR_TYPES, ...SHAPE_SELECTOR_TYPES]
     : SUPPORTED_SELECTOR_TYPES;
   for (const selector of targetSelectors(annotation)) {
+    if (selector?.['type'] === 'FragmentSelector' && timeSelectorValue(selector)) continue;
     if (!supportedSelectors.includes(selector?.['type'])) {
       warnings.push(
         `Annotation ${id}: Unsupported selector type "${selector?.['type']}" was ignored`,
@@ -705,6 +794,7 @@ const applyActivations = (
     }
   };
   const isInteractive = (activation: Activation) =>
+    activation.at !== undefined ||
     activation.disabled ||
     activation.targets.some(isModel) ||
     activation.steps.some(
@@ -717,7 +807,7 @@ const applyActivations = (
     const pending = pendingScopes.filter(p => activation.targets.includes(p.comment.annotationId));
     if (isInteractive(activation)) {
       const models = activation.targets.filter(isModel);
-      if (!pending.length && !models.length) {
+      if (!pending.length && !models.length && !activation.at) {
         model.warnings.push(
           `Activating annotation ${activation.id} does not target a known comment or model`,
         );
@@ -772,6 +862,7 @@ const applyActivations = (
         targets: [...pending.map(p => p.comment.annotationId), ...models],
         disabled: activation.disabled,
         steps,
+        ...(activation.at ? { at: activation.at } : {}),
       });
       continue;
     }
@@ -896,16 +987,28 @@ export const parseManifest = (input: unknown, options: ParseOptions = {}): IIIFS
       }
       warnUnsupportedTargets(annotation, id, model.warnings);
       if (isActivating(annotation)) {
+        const targets = asArray<unknown>(annotation['target']);
+        const timed = targets.some(target => isSceneTarget(target, model.sceneId));
+        const at = timed
+          ? targetInterval(
+              annotation,
+              model.duration,
+              `Activating annotation ${id}`,
+              model.warnings,
+            )
+          : undefined;
         activations.push({
           id,
-          targets: asArray(annotation['target'])
+          targets: targets
+            .filter(target => !isSceneTarget(target, model.sceneId))
             .map(refId)
             .filter((t): t is string => t !== undefined),
           disabled: asArray(annotation['behavior']).includes('disabled'),
           steps: activationSteps(annotation),
+          ...(at ? { at } : {}),
         });
       } else if (isComment(annotation)) {
-        const comment = parseComment(annotation, id, model.warnings, languages);
+        const comment = parseComment(annotation, id, model.warnings, languages, model.duration);
         if (comment) {
           model.comments.push(comment);
           const refs = commentScopeRefs(annotation, comment, manifest, model, languages);

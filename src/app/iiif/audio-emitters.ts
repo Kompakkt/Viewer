@@ -10,8 +10,15 @@ export interface AudioEmitter {
   stop: () => void;
   /** stops and returns to the beginning */
   reset: () => void;
+  /**
+   * Jumps to `offset` seconds and plays on from there, or stays silent there (a timeline);
+   * before the audio is loaded, it plays from there once loaded if `playing`.
+   */
+  seek: (offset: number, playing: boolean) => void;
   /** hidden audio keeps its position in time but is not heard */
   setHidden: (hidden: boolean) => void;
+  /** length in seconds of the decoded audio; undefined until it is loaded */
+  length: () => number | undefined;
   dispose: () => void;
 }
 
@@ -50,6 +57,7 @@ const loadAudioBuffer = async (url: string): Promise<AudioBuffer> => {
  *
  * The audio is loaded in the background; until then, actions only change what happens once it is
  * loaded. Audio that cannot be loaded or decoded stays silent, with a warning in the console.
+ * A timeline places audio with `seek`.
  *
  * Browsers only play audio after the user interacted with the page: until then, Babylon shows its
  * unmute button, and audio started by a click (e.g. an interaction) unlocks it.
@@ -66,7 +74,9 @@ export const createAudioEmitter = (
   let paused = false;
   let disposed = false;
   let sound: Sound | undefined;
+  let length: number | undefined;
   let node: TransformNode | undefined;
+  let pendingOffset: number | undefined;
 
   const play = () => {
     if (!sound || sound.isPlaying) return;
@@ -74,10 +84,20 @@ export const createAudioEmitter = (
     sound.play();
   };
 
+  const playFrom = (offset: number) => {
+    if (!sound) return;
+    if (sound.isPlaying || paused) sound.stop();
+    paused = false;
+    sound.play(0, Math.max(offset, 0));
+  };
+
   const createSound = (buffer: AudioBuffer) => {
     // Babylon prepares the sound asynchronously, also from a decoded buffer.
     const onReady = () => {
-      if (wanted) play();
+      if (!wanted) return;
+      if (pendingOffset !== undefined) playFrom(pendingOffset);
+      else play();
+      pendingOffset = undefined;
     };
     const created = new Sound(item.annotationId, buffer, scene, onReady, {
       autoplay: false,
@@ -116,6 +136,7 @@ export const createAudioEmitter = (
   loadAudioBuffer(item.source.id)
     .then(buffer => {
       if (disposed) return;
+      length = buffer.duration;
       sound = createSound(buffer);
     })
     .catch((error: unknown) => {
@@ -146,10 +167,25 @@ export const createAudioEmitter = (
       if (sound && (sound.isPlaying || paused)) sound.stop();
       paused = false;
     },
+    seek: (offset, playing) => {
+      wanted = playing;
+      if (!sound?.isReady()) {
+        pendingOffset = offset;
+        return;
+      }
+      if (playing) {
+        Engine.audioEngine?.unlock();
+        playFrom(offset);
+      } else {
+        if (sound.isPlaying || paused) sound.stop();
+        paused = false;
+      }
+    },
     setHidden: value => {
       hidden = value;
       sound?.setVolume(hidden ? 0 : volume);
     },
+    length: () => length,
     dispose: () => {
       disposed = true;
       sound?.dispose();

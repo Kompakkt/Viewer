@@ -301,6 +301,12 @@ export const EXAMPLE_MANIFEST_GROUPS: ExampleManifestGroup[] = [
         value: 'kompakkt_lightswitch_audio',
         url: kompakkt('iiif-interaction-examples/lightswitch-audio/manifest.json'),
       },
+      {
+        label:
+          'Light switch on a timeline: the lamp turns on at 2 s, hums 4–10 s, turns off at 12 s',
+        value: 'kompakkt_lightswitch_timeline',
+        url: kompakkt('iiif-interaction-examples/lightswitch-timeline/manifest.json'),
+      },
     ],
   },
 ];
