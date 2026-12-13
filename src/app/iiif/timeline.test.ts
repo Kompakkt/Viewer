@@ -105,7 +105,18 @@ describe('stateAt and resolveAt', () => {
     const r = resolveAt(t, stateAt(t, 1), 1);
     expect(r.visible).toEqual({ switch: true, light: false, hum: false, click: true });
     expect(r.audio['hum']).toMatchObject({ playing: false, position: 0 });
-    expect(r.animations).toEqual({});
+    expect(r.animations).toEqual({
+      [SWITCH]: {
+        active: false,
+        playing: false,
+        position: 0,
+        speed: 1,
+        epoch: 0,
+        annotationId: 'switch',
+        name: 'Switch',
+      },
+    });
+    expect(r.audio['click']).toMatchObject({ active: false, playing: false });
     expect(r.comments).toEqual({ note: false });
   });
 
@@ -320,6 +331,17 @@ describe('createTimelinePlayback', () => {
     playback.setRunning(false);
     expect(calls.filter(c => /^set(Visible|Enabled)/.test(c))).toEqual([]);
     expect(calls.some(c => c.startsWith('setAnimation') || c.startsWith('setAudio'))).toBe(true);
+  });
+
+  test('seeking back before a timed interaction resets what it started', () => {
+    const rec = recorder();
+    const playback = createTimelinePlayback(timeline(), rec.effects);
+    playback.seek(2.25);
+    expect(rec.plays[SWITCH]).toMatchObject({ active: true });
+    expect(rec.plays['click']).toMatchObject({ active: true });
+    playback.seek(1);
+    expect(rec.plays[SWITCH]).toMatchObject({ active: false, playing: false, position: 0 });
+    expect(rec.plays['click']).toMatchObject({ active: false, playing: false, position: 0 });
   });
 
   test('advance stops at the end of the Scene; seek is limited to it', () => {

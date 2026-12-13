@@ -110,19 +110,50 @@ const IDLE: PlayState = {
   epoch: 0,
 };
 
-const initialState = (timeline: SceneTimeline): SceneState => ({
-  shown: Object.fromEntries(timeline.initiallyShown),
-  enabled: Object.fromEntries(
-    [...timeline.interactions.values()].map(i => [i.annotationId, !i.disabled]),
-  ),
-  animations: {},
-  audio: Object.fromEntries(
-    [...timeline.autoAudio].map(id => [
-      id,
-      { ...IDLE, active: true, playing: true, since: timeline.presence.get(id)?.start ?? 0 },
-    ]),
-  ),
-});
+/**
+ * The state at the start. Animations and audio the timed interactions play are in it at rest, so
+ * seeking back before an interaction puts them back to rest instead of leaving them as they were.
+ */
+const initialState = (timeline: SceneTimeline): SceneState => {
+  const timedSteps = timeline.actions.flatMap(
+    action => timeline.interactions.get(action.interactionId)?.steps ?? [],
+  );
+  const audio: Record<string, PlayState> = {};
+  const animations: SceneState['animations'] = {};
+  for (const step of timedSteps) {
+    if (
+      !step.actions.some(action => action === 'start' || action === 'stop' || action === 'reset')
+    ) {
+      continue;
+    }
+    if (step.animation) {
+      const { name } = step.animation;
+      animations[animationKey(step.annotationId, name)] = {
+        ...IDLE,
+        annotationId: step.annotationId,
+        name,
+      };
+    } else {
+      audio[step.annotationId] = IDLE;
+    }
+  }
+  for (const id of timeline.autoAudio) {
+    audio[id] = {
+      ...IDLE,
+      active: true,
+      playing: true,
+      since: timeline.presence.get(id)?.start ?? 0,
+    };
+  }
+  return {
+    shown: Object.fromEntries(timeline.initiallyShown),
+    enabled: Object.fromEntries(
+      [...timeline.interactions.values()].map(i => [i.annotationId, !i.disabled]),
+    ),
+    animations,
+    audio,
+  };
+};
 
 /** Seconds into it at time t: it runs on from `position` while playing, within its length or looping. */
 const positionAt = (play: PlayState, t: number, length?: number, loop = false): number => {
