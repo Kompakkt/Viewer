@@ -1,0 +1,384 @@
+{
+  "@context": "http://iiif.io/api/presentation/4/context.json",
+  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": ["Light Switch with Sound (Audio Emitters and Activating Actions)"]
+  },
+  "summary": {
+    "en": [
+      "Clicking the switch turns the lamp on and off: the switch clicks (PointAudio started by both states), and the lamp hums (looping PointAudio, hidden while the lamp is off). Model: Smithsonian Voyager light switch."
+    ]
+  },
+  "items": [
+    {
+      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1",
+      "type": "Scene",
+      "label": {
+        "en": ["Light switch"]
+      },
+      "items": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/switch",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "label": {
+                "en": ["A light switch"]
+              },
+              "body": {
+                "id": "https://smithsonian.github.io/voyager-dev/models/light_switch.glb",
+                "type": "Model",
+                "format": "model/gltf-binary"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1",
+                "type": "Scene"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/light",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "label": {
+                "en": ["The lamp"]
+              },
+              "behavior": ["hidden"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/light/body",
+                "type": "PointLight"
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/light/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/light/target/point",
+                    "type": "PointSelector",
+                    "x": 0.1,
+                    "y": 0.1,
+                    "z": 0.1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/sun",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/sun/body",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/sun/light",
+                  "type": "DirectionalLight",
+                  "intensity": {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/sun/light/intensity",
+                    "type": "Quantity",
+                    "unit": "relative",
+                    "quantityValue": 0.3
+                  }
+                },
+                "transform": [
+                  {
+                    "type": "RotateTransform",
+                    "x": 30,
+                    "y": 0,
+                    "z": 0
+                  }
+                ]
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/sun/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/sun/target/point",
+                    "type": "PointSelector",
+                    "x": 5,
+                    "y": 5,
+                    "z": 5
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/click",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "label": {
+                "en": ["Click of the switch"]
+              },
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/click/emitter",
+                "type": "PointAudio",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/click.wav",
+                  "type": "Audio",
+                  "format": "audio/wav",
+                  "duration": 0.18
+                },
+                "volume": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/click/emitter/volume",
+                  "type": "Quantity",
+                  "unit": "relative",
+                  "quantityValue": 1.0
+                }
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/click/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/click/target/point",
+                    "type": "PointSelector",
+                    "x": 0,
+                    "y": 0,
+                    "z": 0.02
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/hum",
+              "type": "Annotation",
+              "motivation": ["painting"],
+              "label": {
+                "en": ["Hum of the lamp"]
+              },
+              "behavior": ["hidden"],
+              "timeMode": "loop",
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/hum/emitter",
+                "type": "PointAudio",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/hum.wav",
+                  "type": "Audio",
+                  "format": "audio/wav",
+                  "duration": 2.0
+                },
+                "volume": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/hum/emitter/volume",
+                  "type": "Quantity",
+                  "unit": "relative",
+                  "quantityValue": 0.5
+                }
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/hum/target",
+                "type": "SpecificResource",
+                "source": {
+                  "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1",
+                  "type": "Scene"
+                },
+                "selector": [
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/hum/target/point",
+                    "type": "PointSelector",
+                    "x": 0.1,
+                    "y": 0.1,
+                    "z": 0.1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "annotations": [
+        {
+          "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/annotations",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/comment",
+              "type": "Annotation",
+              "motivation": ["commenting"],
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/comment/body",
+                "type": "TextualBody",
+                "language": ["en"],
+                "format": "text/plain",
+                "value": "Click the switch: it clicks, and the lamp hums while it is on."
+              },
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/switch",
+                "type": "Annotation"
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/switch",
+                "type": "Annotation"
+              },
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body",
+                "type": "List",
+                "items": [
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body/1",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on",
+                      "type": "Annotation"
+                    },
+                    "action": ["disable"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body/2",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off",
+                      "type": "Annotation"
+                    },
+                    "action": ["enable"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body/3",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/light",
+                      "type": "Annotation"
+                    },
+                    "action": ["show"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body/4",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/hum",
+                      "type": "Annotation"
+                    },
+                    "action": ["show"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body/5",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/switch",
+                      "type": "Annotation"
+                    },
+                    "action": ["start"],
+                    "selector": [
+                      {
+                        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body/5/animation",
+                        "type": "AnimationSelector",
+                        "value": "SwitchAction",
+                        "speed": 1.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on/body/6",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/click",
+                      "type": "Annotation"
+                    },
+                    "action": ["reset", "start"]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off",
+              "type": "Annotation",
+              "motivation": ["activating"],
+              "behavior": ["disabled"],
+              "target": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/switch",
+                "type": "Annotation"
+              },
+              "body": {
+                "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body",
+                "type": "List",
+                "items": [
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body/1",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off",
+                      "type": "Annotation"
+                    },
+                    "action": ["disable"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body/2",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/light",
+                      "type": "Annotation"
+                    },
+                    "action": ["hide"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body/3",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/hum",
+                      "type": "Annotation"
+                    },
+                    "action": ["hide"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body/4",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/switch",
+                      "type": "Annotation"
+                    },
+                    "action": ["start"],
+                    "selector": [
+                      {
+                        "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body/4/animation",
+                        "type": "AnimationSelector",
+                        "value": "SwitchAction",
+                        "speed": -1.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body/5",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/anno/click",
+                      "type": "Annotation"
+                    },
+                    "action": ["reset", "start"]
+                  },
+                  {
+                    "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/off/body/6",
+                    "type": "SpecificResource",
+                    "source": {
+                      "id": "https://raw.githubusercontent.com/Kompakkt/Viewer/main/src/assets/iiif-interaction-examples/lightswitch-audio/scene/1/interaction/on",
+                      "type": "Annotation"
+                    },
+                    "action": ["enable"]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
