@@ -37,7 +37,9 @@
       </k-button>
     </div>
   }
-  @if (processing.showAnimationEditor()) {
+  @if (
+    processing.showAnimationEditor() || (iiif.sceneModel() && processing.mode() === 'annotation')
+  ) {
     <div class="button-wrapper" [class.selected]="mode() === 'animations' && isOpen()">
       <k-button
         icon-button

@@ -5,7 +5,7 @@
 import type { IIIFSceneModel, IIIFTimeRange } from './model';
 import type { LanguageMap } from './types';
 
-/** seconds: the shortest interval, and the snapping of the track view */
+/** seconds: the shortest interval */
 export const MIN_INTERVAL = 0.1;
 /** seconds: the duration of a newly added timeline (unless an audio is longer) */
 export const DEFAULT_DURATION = 10;
@@ -133,7 +133,8 @@ export const withTiming = (model: IIIFSceneModel, timing: IIIFSceneTiming): IIIF
  */
 export const setDuration = (timing: IIIFSceneTiming, seconds: number): TimingEdit => {
   const old = timing.duration;
-  if (old === undefined || !(Number.isFinite(seconds) && seconds >= MIN_INTERVAL)) return unchanged(timing);
+  if (old === undefined || !(Number.isFinite(seconds) && seconds >= MIN_INTERVAL))
+    return unchanged(timing);
   const duration = round(seconds);
   let shortened = 0;
   let never = 0;
@@ -296,7 +297,7 @@ export const defaultDuration = (model: IIIFSceneModel): number =>
 
 export type TimingRowKind = 'model' | 'light' | 'audio' | 'comment' | 'interaction';
 
-/** A row of the track view */
+/** A row of the IIIF sequence of the Sequence Editor (see iiif-sequence.ts) */
 export interface TimingRow {
   id: string;
   kind: TimingRowKind;
@@ -308,7 +309,7 @@ export interface TimingRow {
 const lastSegment = (id: string) => id.split(/[/#]/).filter(Boolean).at(-1) ?? id;
 const firstLabel = (map?: LanguageMap) => (map ? Object.values(map)[0]?.[0] : undefined);
 
-/** Rows of the track view: models, lights, audio, comments and timed interactions. */
+/** Rows of the IIIF sequence: models, lights, audio, comments and timed interactions. */
 export const timingRows = (model: IIIFSceneModel): TimingRow[] => [
   ...model.models.map(item => ({
     id: item.annotationId,

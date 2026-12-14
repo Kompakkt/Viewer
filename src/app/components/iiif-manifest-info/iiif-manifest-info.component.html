@@ -63,9 +63,3 @@
     </ul>
   }
 }
-
-@if (iiif.sceneModel(); as model) {
-  @if (!model.duration) {
-    <button type="button" class="add-timeline" (click)="iiif.addTimeline()">Add timeline</button>
-  }
-}

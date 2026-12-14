@@ -1,4 +1,4 @@
-@if (player.duration(); as duration) {
+@if (!hidden() && player.duration(); as duration) {
   <div class="iiif-timeline-player" role="group" aria-label="Scene timeline">
     @if (player.playing()) {
       <button type="button" (click)="player.pause()" aria-label="Pause">
@@ -22,15 +22,5 @@
       aria-label="Position in the scene"
     />
     <span class="time">{{ formatClock(player.time()) }} / {{ formatClock(duration) }}</span>
-    @if (iiif.sceneModel()) {
-      <button
-        type="button"
-        (click)="iiif.editorOpen.set(!iiif.editorOpen())"
-        [attr.aria-pressed]="iiif.editorOpen()"
-        aria-label="Edit timeline"
-      >
-        <mat-icon>edit</mat-icon>
-      </button>
-    }
   </div>
 }

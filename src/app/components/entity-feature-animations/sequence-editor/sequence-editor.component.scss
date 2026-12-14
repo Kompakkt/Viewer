@@ -178,3 +178,91 @@ small.demo-string {
   margin-left: auto;
   color: var(--color-gray-12);
 }
+
+// IIIF sequence: widths are seconds; no margins between items so the boxes line up in time
+div.timelines.iiif-rows {
+  // the row label takes the top line, the items the rest
+  div.timeline {
+    height: 48px;
+    min-height: 48px;
+    padding-top: 12px;
+    box-sizing: border-box;
+  }
+
+  // box width must equal the computed width (border-box): no horizontal padding, clip overflow
+  div.item {
+    margin: 2px 0;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    padding-left: 0;
+    padding-right: 0;
+    overflow: hidden;
+
+    span {
+      padding-left: 4px;
+      white-space: nowrap;
+    }
+  }
+
+  div.spacer.item {
+    min-width: 0;
+
+    // one line: the row label names the row
+    span.title {
+      display: none;
+    }
+  }
+
+  .iiif-row-label {
+    position: absolute;
+    top: 0;
+    left: 4px;
+    font-size: 10px;
+    opacity: 0.7;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .iiif-group {
+    margin-top: 4px;
+    font-size: 11px;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+}
+
+div.iiif.item {
+  background: rgba(121, 134, 203, 0.6);
+  min-width: 2px;
+
+  &.is-always {
+    opacity: 0.45;
+  }
+
+  &.is-never {
+    background: none;
+    border-style: dashed;
+  }
+
+  &.is-locked {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+label.iiif-duration {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-small);
+
+  input {
+    width: 5em;
+  }
+}
+
+p.iiif-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

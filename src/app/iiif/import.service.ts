@@ -80,15 +80,12 @@ export class IIIFImportService {
   public activeCameraChoice = signal<string | undefined>(undefined);
   /** The imported scene's model with its current (possibly edited) timing; undefined: none. */
   public sceneModel = signal<IIIFSceneModel | undefined>(undefined);
-  /** whether the timeline editor is open */
-  public editorOpen = signal(false);
   #manifestTiming?: IIIFSceneTiming;
   #rebuildTimeline?: (model: IIIFSceneModel) => TimelinePlayback | undefined;
 
   constructor() {
     this.#babylon.onClearSceneObservable.add(() => {
       this.sceneModel.set(undefined);
-      this.editorOpen.set(false);
       this.#manifestTiming = undefined;
       this.#rebuildTimeline = undefined;
     });
@@ -128,18 +125,16 @@ export class IIIFImportService {
     if (original) this.editTiming(() => ({ timing: original, notices: [] }));
   }
 
-  /** Gives an untimed imported scene a timeline and opens the editor. */
+  /** Gives an untimed imported scene a timeline. */
   public addTimeline() {
     const model = this.sceneModel();
     if (!model || model.duration) return;
     this.editTiming(timing => addDuration(timing, defaultDuration(model)));
-    this.editorOpen.set(true);
   }
 
   /** Removes the timeline: the scene plays as an untimed one. */
   public removeTimeline() {
     if (this.sceneModel()?.duration) this.editTiming(removeDuration);
-    this.editorOpen.set(false);
   }
 
   /** A comment of an imported IIIF scene was activated (selected): run its activating annotations. */

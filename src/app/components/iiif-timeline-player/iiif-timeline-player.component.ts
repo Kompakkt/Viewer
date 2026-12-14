@@ -1,6 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { IIIFImportService } from '../../iiif/import.service';
+import { OverlayService } from '../../services/overlay/overlay.service';
+import { ProcessingService } from '../../services/processing/processing.service';
+import { SequenceEditorService } from '../../services/sequence-editor.service';
 import { formatClock } from '../../iiif/timeline';
 import { TimelinePlayerService } from '../../iiif/timeline-player.service';
 
@@ -12,9 +14,21 @@ import { TimelinePlayerService } from '../../iiif/timeline-player.service';
   imports: [MatIcon],
 })
 export class IiifTimelinePlayerComponent {
-  iiif = inject(IIIFImportService);
   player = inject(TimelinePlayerService);
   formatClock = formatClock;
+  #overlay = inject(OverlayService);
+  #processing = inject(ProcessingService);
+  #sequences = inject(SequenceEditorService);
+  /** the Sequence Editor is visible with the IIIF sequence: it plays the timeline instead */
+  hidden = computed(() => {
+    const sidenav = this.#overlay.sidenav();
+    return (
+      !!sidenav?.open &&
+      sidenav.mode === 'animations' &&
+      this.#processing.mode() === 'annotation' &&
+      this.#sequences.isIIIFActive()
+    );
+  });
 
   onSeek(event: Event) {
     this.player.seek(Number((event.target as HTMLInputElement).value));

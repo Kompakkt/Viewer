@@ -432,6 +432,28 @@ k_sequence-editor-spacer-heading = Spacer
 
 k_sequence-editor-delete-timeline-tooltip = Zeitleiste löschen
 
+k_sequence-editor-iiif-duration-label = Dauer (s)
+
+k_sequence-editor-iiif-reset-tooltip = Auf Manifest zurücksetzen
+
+k_sequence-editor-iiif-remove-timeline-tooltip = Zeitleiste entfernen
+
+k_sequence-editor-iiif-no-timeline = Diese IIIF-Szene hat keine Zeitleiste.
+
+k_sequence-editor-iiif-remove-timeline-confirm = Zeitleiste entfernen? Alle Zeiten dieser Szene werden entfernt.
+
+k_sequence-editor-iiif-add-timeline = Zeitleiste hinzufügen
+
+k_sequence-editor-group-models = Modelle
+
+k_sequence-editor-group-lights = Lichter
+
+k_sequence-editor-group-audio = Audio
+
+k_sequence-editor-group-comments = Kommentare
+
+k_sequence-editor-group-interactions = Interaktionen
+
 k_edit-timeline-item-dialog-title = Artikel bearbeiten
 
 k_edit-timeline-item-dialog-name = Name: { $name }
@@ -441,6 +463,26 @@ k_edit-timeline-item-dialog-duration = Dauer: { $duration }
 k_edit-timeline-item-dialog-hold-label = Endzustand halten
 
 k_edit-timeline-item-dialog-new-duration-label = Neue Laufzeit
+
+k_edit-timeline-item-dialog-iiif-start-label = Beginn des Eintrags (s)
+
+k_edit-timeline-item-dialog-use-playhead = Abspielposition übernehmen
+
+k_edit-timeline-item-dialog-iiif-always-label = Immer sichtbar
+
+k_edit-timeline-item-dialog-iiif-start-s-label = Beginn (s)
+
+k_edit-timeline-item-dialog-iiif-end-s-label = Ende (s)
+
+k_edit-timeline-item-dialog-iiif-until-end = Bis zum Ende
+
+k_edit-timeline-item-dialog-iiif-time-s-label = Zeitpunkt (s)
+
+k_edit-timeline-item-dialog-iiif-no-time = Kein Zeitpunkt
+
+k_edit-timeline-item-dialog-iiif-interval-label = In einem Zeitraum angezeigt
+
+k_edit-timeline-item-dialog-iiif-runs-at-label = Startet bei (s)
 
 k_animation-group-controls-stop-button = Animation stoppen
 
