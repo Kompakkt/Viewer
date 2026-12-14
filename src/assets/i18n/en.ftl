@@ -295,6 +295,11 @@ k_login-delete-forever-button = Delete forever
 k_login-username-label = Username
 k_login-password-label = Password
 k_login-failed-message = Login failed
+k_login-or-label = or
+k_login-verify-button = Verify login
+
+# src/app/components/dialogs/dialog-confirm/dialog-confirm.component.html
+k_confirmation-dialog-confirm-button = Confirm
 
 # src/app/components/dialogs/dialog-annotation-editor/dialog-annotation-editor.component.html
 k_dialog-annotation-editor-title = Edit annotation

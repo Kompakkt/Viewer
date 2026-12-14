@@ -26,8 +26,8 @@
         "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4",
         "@kompakkt/fragments": "git+https://github.com/Kompakkt/engine_fragment#a58a35a1cc530c4d0589df197e99da82eae6d1fa",
         "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b",
-        "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#9f3e6eadaedafa2f9603f317df20ddf867762d65",
-        "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#640cad0e7b28191c924c4b7eab8d4e2296f85172",
+        "@kompakkt/plugins": "git+https://github.com/Kompakkt/Plugins.git#1d438f8f82ebb90d9ed5af92511daafb766fc00a",
+        "@kompakkt/server-openapi": "git+https://github.com/Kompakkt/Server.git#e8ce11aa5937af92b40212969ad165713794a462",
         "bson-objectid": "^2.0.4",
         "copc": "^0.0.8",
         "fast-deep-equal": "^3.1.3",
@@ -445,9 +445,9 @@
 
     "@kompakkt/komponents": ["@kompakkt/komponents@github:Kompakkt/Komponents#2368fff", { "dependencies": { "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/platform-browser": "22.2.3", "rxjs": "7.8.2", "tslib": "^2.8.1", "zone.js": "0.16.1" } }, "Kompakkt-Komponents-2368fff", "sha512-0CcflU9kCMZtP3zJtxhbeT+C6Zr9QIzvMXhYeKujnqHXe+ZWBGsqK+aWCxeh6XGvI2QORPtGtGsQwsP8Pl0rQQ=="],
 
-    "@kompakkt/plugins": ["@kompakkt/plugins@github:Kompakkt/Plugins#9f3e6ea", { "dependencies": { "@angular/animations": "22.2.3", "@angular/cdk": "22.2.4", "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/material": "22.2.4", "@angular/platform-browser": "22.2.3", "@angular/platform-browser-dynamic": "22.2.3", "@angular/router": "22.2.3", "@fluent/bundle": "^0.19.1", "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4", "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b", "bson": "^7.2.0", "bson-objectid": "^2.0.4", "fast-is-equal": "^1.3.3", "rxjs": "7.8.2", "slugify": "^1.6.6", "tslib": "^2.3.0", "uuid": "^14.0.0", "zone.js": "0.16.1" }, "hasInstallScript": true }, "Kompakkt-Plugins-9f3e6ea", "sha512-MqS6YzdDvP6X1cmBLAXmDMu5Qa/2MwSV4zG7BJ13Gy6TbjXmRj8fhtl/XRJQX5YSS9uObQ7FqEaB22wrsUehOA=="],
+    "@kompakkt/plugins": ["@kompakkt/plugins@github:Kompakkt/Plugins#1d438f8", { "dependencies": { "@angular/animations": "22.2.3", "@angular/cdk": "22.2.4", "@angular/common": "22.2.3", "@angular/compiler": "22.2.3", "@angular/core": "22.2.3", "@angular/forms": "22.2.3", "@angular/material": "22.2.4", "@angular/platform-browser": "22.2.3", "@angular/platform-browser-dynamic": "22.2.3", "@angular/router": "22.2.3", "@fluent/bundle": "^0.19.1", "@kompakkt/common": "git+https://github.com/Kompakkt/Common.git#7b5ea90aecd20b11fab17526bf88cd0d30cf88c4", "@kompakkt/komponents": "git+https://github.com/Kompakkt/Komponents.git#2368fff192ba9a268b25503520739e41d9d3517b", "bson": "^7.2.0", "bson-objectid": "^2.0.4", "fast-is-equal": "^1.3.3", "rxjs": "7.8.2", "slugify": "^1.6.6", "tslib": "^2.3.0", "uuid": "^14.0.0", "zone.js": "0.16.1" }, "hasInstallScript": true }, "Kompakkt-Plugins-1d438f8", "sha512-/4R2YKjpFZEoxvE3vFHeCxYWRA6X3YKZcR2+wP5pqEIe9nSWDrrNV95JdRIbNN8qde6z1lvTZ+D/KoFkBhoqKA=="],
 
-    "@kompakkt/server-openapi": ["@kompakkt/server-openapi@github:Kompakkt/Server#640cad0", {}, "Kompakkt-Server-640cad0", "sha512-GLJW0Peb8B7hpN7M9kU102MLlMlRvEnOzTZN4CVbA+z/10WdP8gWq6hpj+qPTmHBV70JZ4+YW95efOqStlbqjw=="],
+    "@kompakkt/server-openapi": ["@kompakkt/server-openapi@github:Kompakkt/Server#e8ce11a", {}, "Kompakkt-Server-e8ce11a", "sha512-sm92To3yk1YdxJazFKrYIZmFa1hAGS7iUnnEkcKmgwSAbCUKKBQtol+OzW36s4GH54quSgZe3FZ2MZrcDBj+VA=="],
 
     "@listr2/prompt-adapter-inquirer": ["@listr2/prompt-adapter-inquirer@4.2.7", "", { "dependencies": { "@inquirer/type": "^4.0.7" }, "peerDependencies": { "@inquirer/prompts": ">= 3 < 9", "listr2": "11.1.0" } }, "sha512-k180vxSv2KqmnDxoato6pCqEJsov4U5C0EVmldZkAdNeVBxY48A/LM6TCNPGIzDK/iZSfsZP0Mw+gbWc5hXLyA=="],
 

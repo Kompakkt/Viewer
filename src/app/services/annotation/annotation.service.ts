@@ -16,10 +16,14 @@ import { firstValueFrom, fromEvent } from 'rxjs';
 import { IAnnotation, asVector3, isAnnotation } from '@kompakkt/common';
 import { annotationFallback, annotationLogo } from '../../../assets/annotations/annotations';
 import {
-  AuthConcern,
+  AuthDialogData,
   AuthResult,
   LoginComponent,
 } from 'src/app/components/dialogs/dialog-login/login.component';
+import {
+  ConfirmDialogData,
+  DialogConfirmComponent,
+} from '../../components/dialogs/dialog-confirm/dialog-confirm.component';
 import {
   DialogShareAnnotationComponent,
   DialogShareAnnotationData,
@@ -685,6 +689,9 @@ export class AnnotationService {
     }
 
     if (!isFallback && !isDefault) {
+      const confirmed = await this.confirmDeletion();
+      if (!confirmed) return false;
+
       const success = await this.deleteAnnotationFromServer(_annotation._id.toString());
       if (!success) {
         return false;
@@ -702,15 +709,51 @@ export class AnnotationService {
     return true;
   }
 
+  private async confirmDeletion() {
+    const dialogRef = this.dialog.open<DialogConfirmComponent, ConfirmDialogData, boolean>(
+      DialogConfirmComponent,
+      {
+        width: '360px',
+        data: {
+          title: 'k_login-delete-title',
+          message: 'k_login-delete-confirm',
+          confirmLabel: 'k_login-delete-forever-button',
+        },
+      },
+    );
+    return (await firstValueFrom(dialogRef.afterClosed())) ?? false;
+  }
+
   public async deleteAnnotationFromServer(annotationId: string) {
-    const loginData = this.userdata.loginData() ?? (await this.promptUserData());
-    if (!loginData) {
-      this.message.info('Failed authentication - Annotation can not be deleted from server.');
-      return false;
+    const loginData = this.userdata.loginData();
+    if (loginData) {
+      return this.deleteAnnotationWithCredentials(annotationId, loginData);
     }
 
+    // No stored credentials: try the session cookie, which may still be fresh enough
+    const cookieSuccess = await this.deleteAnnotationWithCredentials(annotationId, undefined);
+    if (cookieSuccess) return true;
+
+    const auth = await this.promptUserData();
+    if (!auth) return false;
+
+    if ('ssoReauth' in auth) {
+      if (auth.userData) this.userdata.userdata.set(auth.userData);
+      return this.deleteAnnotationWithCredentials(annotationId, undefined);
+    }
+
+    this.userdata.userdata.set(auth.userData);
+    const credentials = { username: auth.username, password: auth.password };
+    this.userdata.loginData.set(credentials);
+    return this.deleteAnnotationWithCredentials(annotationId, credentials);
+  }
+
+  private async deleteAnnotationWithCredentials(
+    annotationId: string,
+    credentials: { username: string; password: string } | undefined,
+  ) {
     const success = await this.backend
-      .deleteRequest(annotationId, 'annotation', loginData.username, loginData.password)
+      .deleteRequest(annotationId, 'annotation', credentials?.username, credentials?.password)
       .then(() => true)
       .catch((errorMessage: HttpErrorResponse) => {
         if (errorMessage.status === 401) {
@@ -723,11 +766,17 @@ export class AnnotationService {
   }
 
   private async promptUserData() {
-    const dialogRef = this.dialog.open<LoginComponent, AuthConcern, AuthResult>(LoginComponent, {
+    const user = this.userdata.userdata();
+    const dialogRef = this.dialog.open<LoginComponent, AuthDialogData, AuthResult>(LoginComponent, {
       width: '360px',
       disableClose: true,
       autoFocus: true,
-      data: 'delete-annotation',
+      data: {
+        concern: 'delete-annotation',
+        username: user?.username,
+        mode: user ? 'reauth' : 'login',
+        strategy: user?.strategy,
+      },
     });
 
     return await firstValueFrom(dialogRef.afterClosed());

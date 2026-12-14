@@ -57,6 +57,9 @@ export class TranslateService {
   }
 
   async #loadLocale(locale: string) {
+    const bundles = this.bundleMap();
+    if (bundles[locale]) return;
+
     const sources = this.sourceMap();
     console.log('Loading', locale)
     if (!sources[locale]) {
@@ -67,33 +70,27 @@ export class TranslateService {
       return;
     }
 
-    const bundles = this.bundleMap();
-    if (bundles[locale]) return;
-
     this.#http
         .get(sources[locale], { responseType: 'text' })
         .pipe(first())
         .subscribe(content => {
           if (!content) return;
           const resource = new FluentResource(content);
-          const bundle = new FluentBundle(locale);
-          bundle.addResource(resource);
-          this.bundleMap.update(map => {
-            return { ...map, [locale]: bundle };
-          });
+          this.addResource(locale, resource);
         });
   }
 
   requestLanguage(locale: string) {
-    const sources = this.sourceMap();
-    if (!sources[locale]) return;
+    if (!this.sourceMap()[locale] && !this.bundleMap()[locale]) return;
     this.#requestedLocale.set(locale);
   }
 
-  addResource(locale: string, resource: FluentResource) {
+  addResource(locale: string, resource: FluentResource | string) {
+    const fluentResource = typeof resource === 'string' ? new FluentResource(resource) : resource;
     this.bundleMap.update(map => {
-      map[locale].addResource(resource);
-      return { ...map };
+      const bundle = map[locale] ?? new FluentBundle(locale);
+      bundle.addResource(fluentResource);
+      return { ...map, [locale]: bundle };
     });
   }
 

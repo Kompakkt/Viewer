@@ -1,5 +1,5 @@
 <form action="auth-dialog_submit" method="get" accept-charset="utf-8">
-  @switch (concern) {
+  @switch (concern()) {
     @case ('login') {
       <h1>{{ 'k_login-title' | fluent }}</h1>
 
@@ -13,42 +13,59 @@
       <p>
         {{ 'k_login-delete-confirm' | fluent }}
       </p>
-      <p>
-        {{ 'k_login-delete-hint' | fluent }}
-      </p>
+      @if (showPasswordForm) {
+        <p>
+          {{ 'k_login-delete-hint' | fluent }}
+        </p>
+      }
     }
   }
 
-  <k-input
-    [label]="'k_login-username-label' | fluent"
-    [formField]="form.username"
-    type="username"
-  />
-  <k-input
-    [label]="'k_login-password-label' | fluent"
-    [formField]="form.password"
-    type="password"
-  />
+  @if (showPasswordForm) {
+    <k-input
+      [label]="'k_login-username-label' | fluent"
+      [formField]="form.username"
+      type="username"
+    />
+    <k-input
+      [label]="'k_login-password-label' | fluent"
+      [formField]="form.password"
+      type="password"
+    />
 
-  @if (form().getError('serverError')) {
-    <p style="color: red">{{ 'k_login-failed-message' | fluent }}</p>
+    @if (form().getError('serverError')) {
+      <p style="color: red">{{ 'k_login-failed-message' | fluent }}</p>
+    }
+
+    <k-button-row>
+      <k-button
+        (click)="login()"
+        [disabled]="form().invalid() || form().submitting()"
+        full-width
+        type="solid-primary"
+      >
+        {{ buttonLabel() | fluent }}
+      </k-button>
+    </k-button-row>
   }
-
-  <k-button-row>
-    <k-button
-      (click)="login()"
-      [disabled]="form().invalid() || form().submitting()"
-      full-width
-      type="solid-primary"
-    >
-      @switch (concern) {
-        @case ('login') {
-          {{ 'k_login-title' | fluent }}
-        }
-        @case ('delete-annotation') {
-          {{ 'k_login-delete-forever-button' | fluent }}
-        }
-      }
-    </k-button>
-  </k-button-row>
 </form>
+
+@if (hasAuthMethods() && !(isReauth && showPasswordForm)) {
+  <div class="alternative-auth-providers">
+    @if (!isReauth) {
+      <div class="auth-divider">
+        <div class="line"></div>
+        <div class="text">{{ 'k_login-or-label' | fluent }}</div>
+        <div class="line"></div>
+      </div>
+    }
+
+    <div
+      class="alternative-auth-methods"
+      extendSlot="auth-method"
+      slotBehaviour="append"
+      [dataObservable]="authSlotData"
+      (event)="onSlotEvent($event)"
+    ></div>
+  </div>
+}

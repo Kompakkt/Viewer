@@ -13,7 +13,7 @@ import {
   IUserDataWithoutData,
 } from '@kompakkt/common';
 import {
-  AuthConcern,
+  AuthDialogData,
   AuthResult,
   LoginComponent,
 } from '../../components/dialogs/dialog-login/login.component';
@@ -94,6 +94,21 @@ export class UserdataService {
     return false;
   }
 
+  /** Ownership check against freshly fetched user data; the cached signals may still be empty right after login. */
+  public async verifyOwnership(element: IEntity | ICompilation): Promise<boolean> {
+    const userdata = this.userdata();
+    if (!userdata) return false;
+    if (isEntity(element)) {
+      const entities = await this.#backend.getUserDataEntities({}).catch(() => undefined);
+      return entities ? isUserOwned(element, userdata, entities) : false;
+    }
+    if (isCompilation(element)) {
+      const compilations = await this.#backend.getUserDataCompilations({}).catch(() => undefined);
+      return compilations ? isUserOwned(element, userdata, compilations) : false;
+    }
+    return false;
+  }
+
   public async userAuthentication(loginRequired: boolean): Promise<boolean> {
     const isAuthenticated = this.isAuthenticated();
     if (isAuthenticated) return true;
@@ -132,12 +147,27 @@ export class UserdataService {
   }
 
   public async openLoginDialog(): Promise<boolean> {
-    const dialogRef = this.#dialog.open<LoginComponent, AuthConcern, AuthResult>(LoginComponent, {
-      width: '360px',
-      data: 'login',
-    });
+    const user = this.userdata();
+    const dialogRef = this.#dialog.open<LoginComponent, AuthDialogData, AuthResult>(
+      LoginComponent,
+      {
+        width: '360px',
+        data: {
+          concern: 'login',
+          username: user?.username,
+          mode: user ? 'reauth' : 'login',
+          strategy: user?.strategy,
+        },
+      },
+    );
     const result = await firstValueFrom(dialogRef.afterClosed());
     if (!result) return false;
+
+    if ('ssoReauth' in result) {
+      if (!result.userData) return false;
+      this.userdata.set(result.userData);
+      return true;
+    }
 
     const { username, password, userData } = result;
     this.userdata.set(userData);
