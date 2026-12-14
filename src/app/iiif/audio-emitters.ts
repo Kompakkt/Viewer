@@ -1,4 +1,14 @@
-import { Engine, type Scene, Sound, TransformNode, Vector3 } from '@babylonjs/core';
+import {
+  type AudioEngineV2,
+  CreateAudioEngineAsync,
+  CreateSoundAsync,
+  type IStaticSoundOptions,
+  type Scene,
+  SoundState,
+  type StaticSound,
+  type StaticSoundBuffer,
+  Vector3,
+} from '@babylonjs/core';
 import type { IIIFAudioItem } from './model';
 
 /** An audio emitter as played in the scene. */
@@ -32,21 +42,72 @@ export interface AudioEmitterOptions {
 }
 
 /** SpotAudio is heard with this share of its volume outside its cone. */
-const SPOT_OUTER_GAIN = 0;
+const SPOT_OUTER_VOLUME = 0;
 /** Degrees over which SpotAudio fades out at the edge of its cone */
 const SPOT_FADE_DEGREES = 10;
 
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+let audioEngine: Promise<AudioEngineV2> | undefined;
+let listenerScene: Scene | undefined;
+
+/**
+ * The audio engine of IIIF scenes (Babylon's AudioEngineV2), created on first use. Its listener
+ * follows the scene's active camera. Until the user interacts with the page, the browser keeps it
+ * locked and Babylon shows its unmute button; a click anywhere unlocks it.
+ */
+const audioEngineFor = async (scene: Scene): Promise<AudioEngineV2> => {
+  audioEngine ??= CreateAudioEngineAsync();
+  const engine = await audioEngine;
+  if (listenerScene !== scene) {
+    listenerScene = scene;
+    engine.listener.attach(scene.activeCamera);
+    scene.onActiveCameraChanged.add(() => {
+      if (listenerScene === scene) engine.listener.attach(scene.activeCamera);
+    });
+  }
+  return engine;
+};
+
 /** Loads and decodes an audio file; throws with the reason if it cannot be played. */
-const loadAudioBuffer = async (url: string): Promise<AudioBuffer> => {
-  const context = Engine.audioEngine?.audioContext;
-  if (!context) throw new Error('audio is not available in this browser');
+const loadAudioBuffer = async (engine: AudioEngineV2, url: string): Promise<StaticSoundBuffer> => {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
   try {
-    return await context.decodeAudioData(await response.arrayBuffer());
+    return await engine.createSoundBufferAsync(await response.arrayBuffer());
   } catch {
     throw new Error('the file is no audio format the browser can play');
   }
+};
+
+/** The spatial options of point and spot audio (Babylon space). */
+const spatialOptions = (
+  item: IIIFAudioItem,
+  options: AudioEmitterOptions,
+): Partial<IStaticSoundOptions> => {
+  if (item.kind === 'ambient') return {};
+  const position = options.position ?? Vector3.Zero();
+  const spatial: Partial<IStaticSoundOptions> = {
+    spatialEnabled: true,
+    spatialPosition: position.clone(),
+    spatialDistanceModel: 'inverse',
+    spatialMinDistance: 1,
+    spatialRolloffFactor: 1,
+  };
+  if (item.kind !== 'spot') return spatial;
+  // The cone points from the emitter to lookAt (by default along +z); `angle` is its half angle.
+  const direction =
+    options.lookAt && !options.lookAt.equalsWithEpsilon(position)
+      ? options.lookAt.subtract(position).normalize()
+      : Vector3.Forward();
+  const cone = 2 * Math.min(Math.max(item.angle ?? 90, 0), 180);
+  return {
+    ...spatial,
+    spatialOrientation: direction,
+    spatialConeInnerAngle: radians(cone),
+    spatialConeOuterAngle: radians(Math.min(cone + SPOT_FADE_DEGREES, 360)),
+    spatialConeOuterVolume: SPOT_OUTER_VOLUME,
+  };
 };
 
 /**
@@ -59,85 +120,83 @@ const loadAudioBuffer = async (url: string): Promise<AudioBuffer> => {
  * loaded. Audio that cannot be loaded or decoded stays silent, with a warning in the console.
  * A timeline places audio with `seek`.
  *
- * Browsers only play audio after the user interacted with the page: until then, Babylon shows its
- * unmute button, and audio started by a click (e.g. an interaction) unlocks it.
+ * Browsers only play audio after the user interacted with the page: until then, audio that should
+ * play waits (Babylon shows its unmute button), and starts once the page is clicked.
  */
 export const createAudioEmitter = (
   item: IIIFAudioItem,
   scene: Scene,
   options: AudioEmitterOptions,
 ): AudioEmitter => {
-  const spatial = item.kind !== 'ambient';
   const volume = Math.min(Math.max(item.volume ?? 1, 0), 1);
   let hidden = !!item.hidden;
   let wanted = options.autoplay;
-  let paused = false;
   let disposed = false;
-  let sound: Sound | undefined;
+  let engine: AudioEngineV2 | undefined;
+  let sound: StaticSound | undefined;
   let length: number | undefined;
-  let node: TransformNode | undefined;
-  let pendingOffset: number | undefined;
+  /** where to play from once loaded or unlocked, and when that was asked (ms) */
+  let pending: { offset: number; at: number } | undefined;
+  /** counts requests to play, so a play that waited for the unlock is dropped if overtaken */
+  let request = 0;
+
+  const isPlaying = () =>
+    sound?.state === SoundState.Started || sound?.state === SoundState.Starting;
+  const isPaused = () => sound?.state === SoundState.Paused;
+
+  /** Plays once the browser allows audio (at once if it already does). */
+  const whenUnlocked = (play: () => void) => {
+    const ticket = ++request;
+    if (!engine) return;
+    void engine.unlockAsync().then(() => {
+      if (!disposed && wanted && ticket === request) play();
+    });
+  };
 
   const play = () => {
-    if (!sound || sound.isPlaying) return;
-    paused = false;
-    sound.play();
+    if (!sound || isPlaying()) return;
+    if (isPaused()) sound.resume();
+    else sound.play();
   };
 
-  const playFrom = (offset: number) => {
+  /** Plays from `offset` seconds, asked at `at` (time spent waiting for the unlock is added). */
+  const playFrom = (offset: number, at: number) => {
     if (!sound) return;
-    if (sound.isPlaying || paused) sound.stop();
-    paused = false;
-    sound.play(0, Math.max(offset, 0));
+    if (isPlaying() || isPaused()) sound.stop();
+    const waited = (performance.now() - at) / 1000;
+    sound.play({ startOffset: Math.max(offset + waited, 0) });
   };
 
-  const createSound = (buffer: AudioBuffer) => {
-    // Babylon prepares the sound asynchronously, also from a decoded buffer.
-    const onReady = () => {
-      if (!wanted) return;
-      if (pendingOffset !== undefined) playFrom(pendingOffset);
-      else play();
-      pendingOffset = undefined;
-    };
-    const created = new Sound(item.annotationId, buffer, scene, onReady, {
-      autoplay: false,
-      loop: item.timeMode === 'loop',
-      volume: hidden ? 0 : volume,
-      spatialSound: spatial,
-      distanceModel: 'inverse',
-      refDistance: 1,
-      rolloffFactor: 1,
-    });
-    created.onEndedObservable.add(() => {
-      paused = false;
-      wanted = false;
-    });
-    if (spatial) {
-      const position = options.position ?? Vector3.Zero();
-      if (item.kind === 'spot') {
-        // The cone points along the local +z axis of a node at the emitter, turned to lookAt.
-        node = new TransformNode(`${item.annotationId}-audio`, scene);
-        node.position.copyFrom(position);
-        if (options.lookAt && !options.lookAt.equalsWithEpsilon(position)) {
-          node.lookAt(options.lookAt);
-        }
-        node.computeWorldMatrix(true);
-        created.attachToMesh(node);
-        created.setLocalDirectionToMesh(Vector3.Forward());
-        const cone = 2 * Math.min(Math.max(item.angle ?? 90, 0), 180);
-        created.setDirectionalCone(cone, Math.min(cone + SPOT_FADE_DEGREES, 360), SPOT_OUTER_GAIN);
-      } else {
-        created.setPosition(position);
-      }
-    }
-    return created;
+  const onLoaded = () => {
+    if (!wanted) return;
+    const from = pending;
+    pending = undefined;
+    whenUnlocked(() => (from ? playFrom(from.offset, from.at) : play()));
   };
 
-  loadAudioBuffer(item.source.id)
-    .then(buffer => {
+  audioEngineFor(scene)
+    .then(async created => {
+      engine = created;
+      const buffer = await loadAudioBuffer(created, item.source.id);
       if (disposed) return;
       length = buffer.duration;
-      sound = createSound(buffer);
+      const loaded = await CreateSoundAsync(
+        item.annotationId,
+        buffer,
+        {
+          autoplay: false,
+          loop: item.timeMode === 'loop',
+          volume: hidden ? 0 : volume,
+          ...spatialOptions(item, options),
+        },
+        created,
+      );
+      if (disposed) {
+        loaded.dispose();
+        return;
+      }
+      sound = loaded;
+      onLoaded();
     })
     .catch((error: unknown) => {
       if (disposed) return;
@@ -151,45 +210,43 @@ export const createAudioEmitter = (
     annotationId: item.annotationId,
     start: () => {
       wanted = true;
-      // A click started it: the browser now allows audio.
-      Engine.audioEngine?.unlock();
-      if (sound?.isReady()) play();
+      // A click started it: the browser allows audio now.
+      if (sound) whenUnlocked(play);
     },
     stop: () => {
       wanted = false;
-      if (sound?.isPlaying) {
-        sound.pause();
-        paused = true;
-      }
+      request++;
+      if (isPlaying()) sound?.pause();
     },
     reset: () => {
       wanted = false;
-      if (sound && (sound.isPlaying || paused)) sound.stop();
-      paused = false;
+      request++;
+      pending = undefined;
+      if (isPlaying() || isPaused()) sound?.stop();
     },
     seek: (offset, playing) => {
       wanted = playing;
-      if (!sound?.isReady()) {
-        pendingOffset = offset;
+      const at = performance.now();
+      if (!sound) {
+        pending = { offset, at };
         return;
       }
       if (playing) {
-        Engine.audioEngine?.unlock();
-        playFrom(offset);
+        whenUnlocked(() => playFrom(offset, at));
       } else {
-        if (sound.isPlaying || paused) sound.stop();
-        paused = false;
+        request++;
+        if (isPlaying() || isPaused()) sound.stop();
       }
     },
     setHidden: value => {
       hidden = value;
-      sound?.setVolume(hidden ? 0 : volume);
+      if (sound) sound.volume = hidden ? 0 : volume;
     },
     length: () => length,
     dispose: () => {
       disposed = true;
+      request++;
       sound?.dispose();
-      node?.dispose();
     },
   };
 };

@@ -163,7 +163,7 @@ annotations editor).
   scene is shown. `start` plays audio from where it was stopped, `stop` pauses it, `reset` returns it to the
   beginning (`["reset", "start"]` replays it), and `hide`/`show` mute and unmute it (`behavior: ["hidden"]`
   audio plays muted until shown). Browsers only play audio after the user has interacted with the page:
-  until then, Babylon shows its unmute button, and a click that starts audio unlocks it. Audio that cannot be loaded or decoded stays silent, with a warning in the console naming its URL and the reason. A position may also be
+  until then, Babylon's audio engine (AudioEngineV2) shows its unmute button, and any click on the page unlocks it. Audio that cannot be loaded or decoded stays silent, with a warning in the console naming its URL and the reason. A position may also be
   given as a Scene URL fragment (`scene#x,y,z`). Audio may be placed in time (see **Timeline**). Imported scenes export their audio emitters
   again, with the audio steps of their interactions.
 - **Timeline:** a Scene with a `duration` (seconds) plays on a timeline, with a player bar (play/pause, stop,
