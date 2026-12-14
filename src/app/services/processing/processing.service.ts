@@ -260,40 +260,52 @@ export class ProcessingService {
   }
 
   private async fetchCompilationData(id: string, specifiedEntity?: string) {
-    return this.backend
-      .getCompilation(id)
-      .then(async compilation => {
+    try {
+      let compilation = await this.backend.getCompilation(id);
+      let serverVerifiedAccess = false;
+
+      if (!compilation) {
+        // The server hides offline (restricted) compilations from users without
+        // access, indistinguishable from a missing compilation; authenticate and
+        // retry, letting the server decide whether the user may see it.
+        const auth = await this.userdata.userAuthentication(true);
+        if (!auth) {
+          this.message.error('You need to be logged in to access this collection.');
+          throw new Error('User authentication failed');
+        }
+        compilation = await this.backend.getCompilation(id);
         if (!compilation) {
-          throw new Error('Compilation not found');
+          this.message.error('Sorry, you are not allowed to load this collection.');
+          throw new Error('User does not have access to this compilation');
         }
+        serverVerifiedAccess = true;
+      }
 
-        const isRestricted = typeof compilation.online === 'boolean' && !compilation.online;
-        if (isRestricted) {
-          const auth = await this.userdata.userAuthentication(true);
-          console.log('isRestricted auth check', auth, document);
-          if (!auth) {
-            this.message.error('You need to be logged in to access this collection.');
-            throw new Error('User authentication failed');
-          }
-          if (!this.userdata.doesUserOwn(compilation)) {
-            if (!this.userdata.doesUserHaveAccess(compilation)) {
-              this.message.error('Sorry, you are not allowed to load this collection.');
-              throw new Error('User does not have access to this compilation');
-            }
+      const isRestricted = typeof compilation.online === 'boolean' && !compilation.online;
+      if (isRestricted && !serverVerifiedAccess) {
+        const auth = await this.userdata.userAuthentication(true);
+        if (!auth) {
+          this.message.error('You need to be logged in to access this collection.');
+          throw new Error('User authentication failed');
+        }
+        if (!(await this.userdata.verifyOwnership(compilation))) {
+          if (!this.userdata.doesUserHaveAccess(compilation)) {
+            this.message.error('Sorry, you are not allowed to load this collection.');
+            throw new Error('User does not have access to this compilation');
           }
         }
+      }
 
-        if (!isCompilation(compilation)) {
-          throw new Error('Compilation is not valid');
-        }
-        this.compilation.set(compilation);
-        return this.fetchEntityDataAfterCollection(compilation, specifiedEntity);
-      })
-      .catch(error => {
-        this.message.error('Error loading collection.');
-        console.error(error);
-        return this.loadFallbackEntity();
-      });
+      if (!isCompilation(compilation)) {
+        throw new Error('Compilation is not valid');
+      }
+      this.compilation.set(compilation);
+      return await this.fetchEntityDataAfterCollection(compilation, specifiedEntity);
+    } catch (error) {
+      this.message.error('Error loading collection.');
+      console.error(error);
+      return this.loadFallbackEntity();
+    }
   }
 
   private async fetchEntityDataAfterCollection(
@@ -308,60 +320,74 @@ export class ProcessingService {
   }
 
   public async fetchEntityData(query: string) {
-    return this.backend
-      .getEntity(query)
-      .then(async entity => {
-        if (!entity) throw new Error('Entity not found');
+    try {
+      let entity = await this.backend.getEntity(query);
+      let serverVerifiedAccess = false;
 
-        console.log('Received this Entity:', entity);
-
-        // Force load the entity via query parameter, skipping any checks below.
-        // Behaviour can be undefined this way, but was needed for:
-        // https://gitlab.com/nfdi4culture/ta1-data-enrichment/kompakkt-viewer/-/issues/22
-        const queryParams = new URLSearchParams(location.search);
-        const entries = Object.fromEntries(queryParams.entries()) as { force?: string };
-
-        if (entries.force) {
-          console.log('Force loading entity');
-          return this.loadEntity(entity);
+      if (!entity) {
+        // The server hides offline (restricted) entities from users without
+        // access, indistinguishable from a missing entity; authenticate and
+        // retry, letting the server decide whether the user may see it.
+        const auth = await this.userdata.userAuthentication(true);
+        if (!auth) {
+          this.message.error('You need to be logged in to access this entity.');
+          throw new Error('User authentication failed');
         }
-
-        // Check if this is an external file
-        // This can fail if the external file is not available or not reachable
-        const isExternal =
-          'externalFile' in entity &&
-          typeof entity.externalFile === 'string' &&
-          entity.externalFile.length > 0;
-        if (isExternal) {
-          console.log('Loading external file');
-          return this.loadEntity(entity);
+        entity = await this.backend.getEntity(query);
+        if (!entity) {
+          this.message.error('Sorry, you are not allowed to load this object.');
+          throw new Error('User does not have access to this entity');
         }
+        serverVerifiedAccess = true;
+      }
 
-        // Check if access is otherwise restricted
-        const isRestricted = !entity.finished || !entity.online;
-        console.log('Are access to this entity restricted', isRestricted);
+      console.log('Received this Entity:', entity);
 
-        if (isRestricted) {
-          const auth = await this.userdata.userAuthentication(true);
-          console.log('isRestricted auth check', auth, document);
-          if (!auth) {
-            this.message.error('You need to be logged in to access this entity.');
-            throw new Error('User authentication failed');
+      // Force load the entity via query parameter, skipping any checks below.
+      // Behaviour can be undefined this way, but was needed for:
+      // https://gitlab.com/nfdi4culture/ta1-data-enrichment/kompakkt-viewer/-/issues/22
+      const queryParams = new URLSearchParams(location.search);
+      const entries = Object.fromEntries(queryParams.entries()) as { force?: string };
+
+      if (entries.force) {
+        console.log('Force loading entity');
+        return await this.loadEntity(entity);
+      }
+
+      // Check if this is an external file
+      // This can fail if the external file is not available or not reachable
+      const isExternal =
+        'externalFile' in entity &&
+        typeof entity.externalFile === 'string' &&
+        entity.externalFile.length > 0;
+      if (isExternal) {
+        console.log('Loading external file');
+        return await this.loadEntity(entity);
+      }
+
+      // Check if access is otherwise restricted
+      const isRestricted = !entity.finished || !entity.online;
+      console.log('Are access to this entity restricted', isRestricted);
+
+      if (isRestricted && !serverVerifiedAccess) {
+        const auth = await this.userdata.userAuthentication(true);
+        if (!auth) {
+          this.message.error('You need to be logged in to access this entity.');
+          throw new Error('User authentication failed');
+        }
+        if (!(await this.userdata.verifyOwnership(entity))) {
+          if (!this.userdata.doesUserHaveAccess(entity)) {
+            this.message.error('Sorry, you are not allowed to load this object.');
+            throw new Error('User does not have access to this entity');
           }
-          if (!this.userdata.doesUserOwn(entity)) {
-            if (!this.userdata.doesUserHaveAccess(entity)) {
-              this.message.error('Sorry, you are not allowed to load this object.');
-              throw new Error('User does not have access to this entity');
-            }
-          }
         }
+      }
 
-        return this.loadEntity(entity);
-      })
-      .catch(error => {
-        console.error(error);
-        return this.loadFallbackEntity();
-      });
+      return await this.loadEntity(entity);
+    } catch (error) {
+      console.error(error);
+      return this.loadFallbackEntity();
+    }
   }
 
   private loadedBaseUrl?: string;

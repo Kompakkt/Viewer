@@ -17,3 +17,40 @@
     margin: 0;
   }
 }
+
+div.alternative-auth-providers {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0 32px 32px;
+}
+
+div.auth-divider {
+  margin: 8px 0px;
+  display: flex;
+  align-items: center;
+  text-align: center;
+
+  .line {
+    flex-grow: 1;
+    height: 0px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .text {
+    opacity: 0.7;
+    padding: 0 1rem;
+    text-transform: lowercase;
+    font-size: 0.9rem;
+  }
+}
+
+div.alternative-auth-methods {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}

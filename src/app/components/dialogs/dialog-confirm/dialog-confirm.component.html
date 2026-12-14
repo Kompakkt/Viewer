@@ -1,0 +1,14 @@
+<div class="confirmDialog">
+  @if (data.title) {
+    <h1>{{ data.title | fluent }}</h1>
+  }
+
+  <p>{{ data.message | fluent }}</p>
+
+  <k-button-row align="end">
+    <k-button (click)="cancel()">{{ 'k_button-cancel' | fluent }}</k-button>
+    <k-button (click)="confirm()" type="solid-primary">
+      {{ data.confirmLabel ?? 'k_confirmation-dialog-confirm-button' | fluent }}
+    </k-button>
+  </k-button-row>
+</div>

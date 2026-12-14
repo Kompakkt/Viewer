@@ -1,0 +1,16 @@
+:host {
+  display: block;
+  padding: 16px 24px 24px;
+  color: white;
+
+  h1 {
+    font-size: var(--font-size-large);
+    font-weight: var(--font-weight-bold);
+    margin: 0 0 8px;
+  }
+
+  p {
+    margin: 0 0 16px;
+    white-space: pre-line;
+  }
+}

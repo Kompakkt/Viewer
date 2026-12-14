@@ -484,6 +484,12 @@ k_login-password-label = Пароль
 
 k_login-failed-message = Не удалось войти
 
+k_login-or-label = или
+
+k_login-verify-button = Подтвердите вход
+
+k_confirmation-dialog-confirm-button = Подтвердить
+
 k_dialog-annotation-editor-title = Редагувати примітку
 
 k_dialog-annotation-editor-edit-tab = Редагувати

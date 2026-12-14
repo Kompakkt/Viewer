@@ -245,14 +245,21 @@ export class BackendService {
   public deleteRequest(
     identifier: string,
     collection: keyof typeof Collection,
-    username: string,
-    password: string,
+    username?: string,
+    password?: string,
   ) {
-    return this.createPost('/server/api/v1/post/remove/{collection}/{identifier}', {
+    const path = '/server/api/v1/post/remove/{collection}/{identifier}' as const;
+    const compiledPath = this.constructPathWithParams(path, {
       pathParams: { collection, identifier },
       queryParams: {},
-      body: { username, password },
     });
+    // Fresh-session re-auth sends no body (server step-up check); credential replay sends the pair.
+    return firstValueFrom(
+      this.#http.post<Response<Endpoint<'post', typeof path>>>(
+        compiledPath,
+        username && password ? { username, password } : undefined,
+      ),
+    );
   }
 
   // API V2
