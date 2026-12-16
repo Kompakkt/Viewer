@@ -30,6 +30,13 @@ div.top-row {
     height: 24px;
     display: inline;
   }
+
+  .time-readout {
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 9em;
+  }
 }
 
 div.timelines {
@@ -39,6 +46,16 @@ div.timelines {
   width: 100%;
   flex: 1;
   min-height: 0;
+
+  // the ruler stays on top when the tracks scroll; the margin lines it up with the tracks'
+  // content (they have a 4px left border)
+  app-sequence-ruler.ruler {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-left: 4px;
+    background-color: var(--color-bg-solid);
+  }
 
   // "Add track" below the last track
   div.add-track {
@@ -109,8 +126,9 @@ k-button {
   }
 }
 
+// no horizontal margin: an item starts at the frame the ruler shows
 div.item {
-  margin: 4px;
+  margin: 4px 0;
   box-sizing: border-box;
   border: solid 1px gray;
   padding: 4px;

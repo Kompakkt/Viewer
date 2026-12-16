@@ -89,6 +89,10 @@
     </k-button>
   }
 
+  <span class="time-readout" [tooltip]="'k_sequence-editor-time-readout-tooltip' | fluent">{{
+    timeReadout()
+  }}</span>
+
   <div class="top-row-divider"></div>
   @if (isIIIF()) {
     <!-- applied on Enter or when the field loses focus, not on every keystroke -->
@@ -238,6 +242,18 @@
   <div class="view-width-probe" aria-hidden="true">
     <div #viewWidthProbe [style.width]="viewWidthCss"></div>
   </div>
+  @if (!isIIIF() || iiifDuration()) {
+    <app-sequence-ruler
+      class="ruler"
+      [style.width]="rulerEnd() | framesToWidth: unitsInView()"
+      [end]="rulerEnd()"
+      [time]="isIIIF() ? player.time() : playback.time()"
+      [unit]="isIIIF() ? 'seconds' : 'frames'"
+      [fps]="playback.fps()"
+      [label]="'k_sequence-editor-ruler-label' | fluent"
+      (seek)="seekTo($event)"
+    />
+  }
   @if (isIIIF() && !iiifDuration()) {
     <p class="iiif-empty">
       {{ 'k_sequence-editor-iiif-no-timeline' | fluent }}
@@ -258,7 +274,7 @@
         cdkDropListOrientation="horizontal"
         [cdkDropListData]="timeline"
         (cdkDropListDropped)="drop($event)"
-        (click)="onRowClick($event, $index)"
+        (click)="onRowClick($event)"
       >
         @if (isIIIF()) {
           <span class="iiif-row-label">{{ header.label }}</span>
@@ -349,8 +365,7 @@
               class="playhead"
               [class.is-playing]="isPlaying()"
               [style.left]="
-                (isIIIF() ? player.time() : playback.cursors()[$index])
-                  | framesToWidth: unitsInView()
+                (isIIIF() ? player.time() : playback.time()) | framesToWidth: unitsInView()
               "
             ></div>
           }

@@ -1,0 +1,11 @@
+@for (tick of ticks(); track tick.at) {
+  <div class="tick" [class.major]="tick.major" [style.left.%]="tick.percent">
+    @if (tick.major) {
+      <span class="label">{{ tick.label }}</span>
+      @if (tick.sub) {
+        <span class="sub">{{ tick.sub }}</span>
+      }
+    }
+  </div>
+}
+<div class="handle" [style.left.%]="handlePercent()"></div>

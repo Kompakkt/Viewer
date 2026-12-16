@@ -16,6 +16,7 @@ import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
+import { pxToUnits } from 'src/app/services/playback/playback-math';
 import { PlaybackControllerService } from 'src/app/services/playback/playback-controller.service';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -34,6 +35,7 @@ import {
   timingChange,
   type IIIFTimelineItem,
 } from 'src/app/iiif/iiif-sequence';
+import { SequenceRulerComponent } from './sequence-ruler/sequence-ruler.component';
 import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
 import {
   DialogConfirmComponent,
@@ -96,6 +98,7 @@ const groupKey = (row: TimelineItem[]) => {
     MenuOptionComponent,
     SelectComponent,
     TooltipDirective,
+    SequenceRulerComponent,
   ],
   templateUrl: './sequence-editor.component.html',
 
@@ -129,6 +132,23 @@ export class SequenceEditorComponent {
   unitsInView = computed(() =>
     this.isIIIF() ? (this.secondsInView() ?? this.iiifDuration() ?? 10) : this.numFramesInView(),
   );
+
+  /** units the ruler spans: the IIIF duration, or the sequence's length but at least one view */
+  rulerEnd = computed(() =>
+    this.isIIIF()
+      ? (this.iiifDuration() ?? 0)
+      : Math.max(this.playback.length(), this.unitsInView()),
+  );
+
+  /** time and length next to the transport buttons */
+  timeReadout = computed(() => {
+    if (this.isIIIF()) {
+      return `${this.player.time().toFixed(1)} / ${(this.iiifDuration() ?? 0).toFixed(1)} s`;
+    }
+    const time = this.playback.time();
+    const seconds = (time / this.playback.fps()).toFixed(1);
+    return `${Math.round(time)} / ${Math.round(this.playback.length())} · ${seconds} s`;
+  });
   isPlaying = computed(() =>
     this.isIIIF() ? this.player.playing() : this.playback.transport() === 'playing',
   );
@@ -261,21 +281,28 @@ export class SequenceEditorComponent {
     this.numFramesInView.update(v => Math.min(this.#maxFrames, Math.round(v * 1.4)));
   }
 
-  onRowClick(event: MouseEvent, rowIndex: number): void {
+  /**
+   * A click on an empty spot of a row (any spot of an IIIF row) moves the playhead there. Pixels
+   * become frames or seconds through the measured width of one view, not the row's width: rows
+   * can be wider than the view (zoomed in).
+   */
+  onRowClick(event: MouseEvent): void {
+    if (!this.isIIIF() && (event.target as HTMLElement).closest('.item')) return;
     const rowEl = event.currentTarget as HTMLElement;
     const rect = rowEl.getBoundingClientRect();
+    const x = event.clientX - rect.left - rowEl.clientLeft;
+    this.seekTo(pxToUnits(x, this.#viewWidth(), this.unitsInView()));
+  }
+
+  /** Moves the playhead: frames for a normal sequence, seconds for the IIIF sequence. */
+  seekTo(units: number): void {
     if (this.isIIIF()) {
-      // Seconds from pixels: the rows can be wider than the view (zoomed in), so a ratio of the row
-      // width is wrong. One view is as wide as FramesToWidthPipe makes it (see #viewWidth).
-      const viewWidth = this.#viewWidth();
-      const x = event.clientX - rect.left - rowEl.clientLeft;
-      const seconds = viewWidth > 0 ? (x / viewWidth) * this.unitsInView() : 0;
-      this.player.seek(Math.max(0, Math.min(seconds, this.iiifDuration() ?? 0)));
+      this.player.seek(Math.max(0, Math.min(units, this.iiifDuration() ?? 0)));
       return;
     }
-    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const targetFrame = ratio * this.numFramesInView();
-    this.playback.seekRow(rowIndex, targetFrame);
+    // The IIIF player and the sequence playback must not run at the same time.
+    this.player.pause();
+    this.playback.seek(units);
   }
 
   isTimelineContainerScrollable = computed(() => {

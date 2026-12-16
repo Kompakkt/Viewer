@@ -480,6 +480,10 @@ k_sequence-editor-zoom-out-tooltip = Herauszoomen
 
 k_sequence-editor-zoom-in-tooltip = Zoomen
 
+k_sequence-editor-ruler-label = Zeitleiste: klicken oder ziehen, um den Abspielkopf zu bewegen
+
+k_sequence-editor-time-readout-tooltip = Abspielkopf / Länge der Sequenz
+
 k_sequence-editor-timeline-empty = Füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder ziehe eine Gruppe von einer anderen Spur hierher.
 
 k_sequence-editor-timeline-empty-hint = Um eine Spur zu erstellen, füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder klicke unten auf „Spur hinzufügen“.
