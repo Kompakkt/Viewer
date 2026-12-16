@@ -180,6 +180,12 @@ export class SequenceEditorComponent {
     }
   }
 
+  /** Plays the (non-IIIF) sequence backwards; the IIIF timeline has no backwards playback. */
+  playReverse() {
+    this.player.pause();
+    this.playback.playReverse();
+  }
+
   pause() {
     if (this.isIIIF()) this.player.pause();
     else this.playback.pause();

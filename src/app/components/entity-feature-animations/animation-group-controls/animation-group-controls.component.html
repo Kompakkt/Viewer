@@ -8,6 +8,10 @@
     <mat-icon>play_arrow</mat-icon>
     <span>{{ 'k_animation-group-controls-play-button' | fluent }}</span>
   </k-button>
+  <k-button type="solid-primary" (click)="playReverse.emit(target())">
+    <mat-icon>fast_rewind</mat-icon>
+    <span>{{ 'k_animation-group-controls-reverse-button' | fluent }}</span>
+  </k-button>
 }
 
 <div

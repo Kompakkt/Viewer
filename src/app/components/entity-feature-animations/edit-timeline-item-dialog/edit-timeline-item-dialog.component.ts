@@ -44,6 +44,7 @@ export class EditTimelineItemDialogComponent {
   holdEndState = signal(
     this.timelineItem.kind === 'sequence' ? this.timelineItem.holdEndState : false,
   );
+  reverse = signal(this.timelineItem.kind === 'sequence' ? this.timelineItem.reverse : false);
   /** spacer of an IIIF row: its duration is the start of the row's item, in seconds */
   isIIIFSpacer = this.timelineItem.kind === 'spacer' && !!this.timelineItem.rowOf;
   start = signal('start' in this.timelineItem ? this.timelineItem.start : 0);
@@ -102,6 +103,7 @@ export class EditTimelineItemDialogComponent {
           ...item,
           duration: this.duration(),
           holdEndState: this.holdEndState(),
+          reverse: this.reverse(),
         });
     }
   }

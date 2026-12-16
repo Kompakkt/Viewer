@@ -446,6 +446,8 @@ k_sequence-editor-demo-detail = Datenmodell & Funktionalität können sich ände
 
 k_sequence-editor-play-tooltip = Abspielen
 
+k_sequence-editor-play-reverse-tooltip = Rückwärts abspielen
+
 k_sequence-editor-pause-tooltip = Pause
 
 k_sequence-editor-stop-tooltip = Stopp
@@ -481,6 +483,8 @@ k_sequence-editor-timeline-empty = Füge eine Animationsgruppe aus dem Animation
 k_sequence-editor-timeline-empty-hint = Um eine Zeitleiste zu erstellen, füge erst eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder klicke auf die entsprechende Schaltfläche oben.
 
 k_sequence-editor-hold-tooltip = Endzustand halten
+
+k_sequence-editor-reverse-tooltip = Läuft rückwärts
 
 k_sequence-editor-duration-label = Dauer: { $duration }
 
@@ -518,6 +522,8 @@ k_edit-timeline-item-dialog-duration = Dauer: { $duration }
 
 k_edit-timeline-item-dialog-hold-label = Endzustand halten
 
+k_edit-timeline-item-dialog-reverse-label = Rückwärts abspielen
+
 k_edit-timeline-item-dialog-new-duration-label = Neue Laufzeit
 
 k_edit-timeline-item-dialog-iiif-start-label = Beginn des Eintrags (s)
@@ -543,6 +549,8 @@ k_edit-timeline-item-dialog-iiif-runs-at-label = Startet bei (s)
 k_animation-group-controls-stop-button = Animation stoppen
 
 k_animation-group-controls-play-button = Animation abspielen
+
+k_animation-group-controls-reverse-button = Rückwärts
 
 k_animation-group-controls-annotation-mode-tooltip = Animationssequenzen können nur im Annotationsmodus bearbeitet werden
 

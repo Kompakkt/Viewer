@@ -17,6 +17,7 @@ export class AnimationGroupControlsComponent {
   readonly isAnnotationMode = input<boolean>(false);
 
   readonly play = output<AnimationGroup>();
+  readonly playReverse = output<AnimationGroup>();
   readonly stop = output<void>();
   readonly addToSequenceEditor = output<AnimationGroup>();
 }
