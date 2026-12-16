@@ -1,5 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
 import { EXAMPLE_MANIFEST_GROUPS } from '../../../iiif/example-manifests';
@@ -7,13 +6,12 @@ import { IIIFExportService } from '../../../iiif/export.service';
 import { IIIFImportService } from '../../../iiif/import.service';
 import { MessageService } from '../../../services/message/message.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
-import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-dialog-iiif-import',
   templateUrl: './dialog-iiif-import.component.html',
   styleUrls: ['./dialog-iiif-import.component.scss'],
-  imports: [CommonModule, FormsModule, ButtonComponent, ButtonRowComponent],
+  imports: [ButtonComponent, ButtonRowComponent],
 })
 export class DialogIiifImportComponent {
   // Optional so the component also works when embedded outside a MatDialog
@@ -32,11 +30,12 @@ export class DialogIiifImportComponent {
   );
   isExporting = signal(false);
 
-  manifestUrl = '';
-  manifestJsonText = '';
-  isImportingUrl = false;
-  manifestFile: File | undefined;
-  isImportingFile = false;
+  manifestUrl = signal('');
+  manifestJsonText = signal('');
+  isImportingUrl = signal(false);
+  manifestFile = signal<File | undefined>(undefined);
+  isImportingFile = signal(false);
+  fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
 
   exampleManifestGroups = EXAMPLE_MANIFEST_GROUPS;
 
@@ -75,9 +74,11 @@ export class DialogIiifImportComponent {
   }
 
   async importFromUrl() {
-    const manifestUrl = this.manifestUrl.trim().replace(/^['"]|['"]$/g, '');
-    if (!manifestUrl || this.isImportingUrl) return;
-    this.isImportingUrl = true;
+    const manifestUrl = this.manifestUrl()
+      .trim()
+      .replace(/^['"]|['"]$/g, '');
+    if (!manifestUrl || this.isImportingUrl()) return;
+    this.isImportingUrl.set(true);
     try {
       await this.iiifImport.importFromUrl(manifestUrl);
       this.closeDialogIfPresent();
@@ -85,18 +86,18 @@ export class DialogIiifImportComponent {
       console.error(error);
       this.message.error('Manifest could not be loaded from URL.');
     } finally {
-      this.isImportingUrl = false;
+      this.isImportingUrl.set(false);
     }
   }
 
   onManifestFileSelected(event: Event) {
-    this.manifestFile = (event.target as HTMLInputElement).files?.[0];
+    this.manifestFile.set((event.target as HTMLInputElement).files?.[0]);
   }
 
-  async importFromFile(fileInput: HTMLInputElement) {
-    const file = this.manifestFile;
-    if (!file || this.isImportingFile) return;
-    this.isImportingFile = true;
+  async importFromFile() {
+    const file = this.manifestFile();
+    if (!file || this.isImportingFile()) return;
+    this.isImportingFile.set(true);
     try {
       let parsed: unknown;
       try {
@@ -107,21 +108,22 @@ export class DialogIiifImportComponent {
         return;
       }
       await this.iiifImport.importJson(parsed as object);
-      this.manifestFile = undefined;
-      fileInput.value = '';
+      this.manifestFile.set(undefined);
+      this.fileInput().nativeElement.value = '';
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
       this.message.error('Manifest file could not be imported.');
     } finally {
-      this.isImportingFile = false;
+      this.isImportingFile.set(false);
     }
   }
 
   async importFromJsonText() {
-    if (!this.manifestJsonText.trim()) return;
+    const text = this.manifestJsonText();
+    if (!text.trim()) return;
     try {
-      const parsed = JSON.parse(this.manifestJsonText);
+      const parsed = JSON.parse(text);
       await this.iiifImport.importJson(parsed);
       this.closeDialogIfPresent();
     } catch (error) {

@@ -19,11 +19,13 @@
     <h2>Examples</h2>
     <select (change)="onExampleManifestSelect($event)">
       <option value="" selected disabled>Select an Example Manifest</option>
-      <optgroup *ngFor="let group of exampleManifestGroups" [label]="group.label">
-        <option *ngFor="let ex of group.manifests" [value]="ex.value" [disabled]="!ex.url">
-          {{ ex.label }}
-        </option>
-      </optgroup>
+      @for (group of exampleManifestGroups; track group.label) {
+        <optgroup [label]="group.label">
+          @for (ex of group.manifests; track ex.value) {
+            <option [value]="ex.value" [disabled]="!ex.url">{{ ex.label }}</option>
+          }
+        </optgroup>
+      }
     </select>
   </section>
 
@@ -34,11 +36,12 @@
       rows="1"
       wrap="off"
       placeholder="https://example.org/iiif/manifest.json"
-      [(ngModel)]="manifestUrl"
+      [value]="manifestUrl()"
+      (input)="manifestUrl.set($any($event.target).value)"
     ></textarea>
     <k-button-row>
-      <k-button type="solid-primary" (click)="importFromUrl()" [disabled]="isImportingUrl">
-        {{ isImportingUrl ? 'Importing...' : 'Import URL' }}
+      <k-button type="solid-primary" (click)="importFromUrl()" [disabled]="isImportingUrl()">
+        {{ isImportingUrl() ? 'Importing...' : 'Import URL' }}
       </k-button>
     </k-button-row>
   </section>
@@ -51,14 +54,16 @@
       accept=".json,.jsonld,application/json,application/ld+json"
       (change)="onManifestFileSelected($event)"
     />
-    <p class="filename" *ngIf="manifestFile">{{ manifestFile.name }}</p>
+    @if (manifestFile(); as file) {
+      <p class="filename">{{ file.name }}</p>
+    }
     <k-button-row>
       <k-button
         type="solid-primary"
-        (click)="importFromFile(fileInput)"
-        [disabled]="!manifestFile || isImportingFile"
+        (click)="importFromFile()"
+        [disabled]="!manifestFile() || isImportingFile()"
       >
-        {{ isImportingFile ? 'Importing...' : 'Import File' }}
+        {{ isImportingFile() ? 'Importing...' : 'Import File' }}
       </k-button>
     </k-button-row>
   </section>
@@ -69,7 +74,8 @@
       rows="8"
       wrap="off"
       placeholder="Paste IIIF 3D manifest JSON here"
-      [(ngModel)]="manifestJsonText"
+      [value]="manifestJsonText()"
+      (input)="manifestJsonText.set($any($event.target).value)"
     ></textarea>
     <k-button-row>
       <k-button type="solid-primary" (click)="importFromJsonText()">Import JSON</k-button>
