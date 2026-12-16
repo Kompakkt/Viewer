@@ -1,11 +1,9 @@
 @if (processing.bootstrapped()) {
-  @for (annotation of annotations.activeAnnotations(); track annotation) {
-    @if (isCommentShown(annotation)) {
-      <div>
-        <app-annotation-marker [annotation]="annotation" />
-        <app-annotation [annotation]="annotation" />
-      </div>
-    }
+  @for (annotation of shownAnnotations(); track annotation) {
+    <div>
+      <app-annotation-marker [annotation]="annotation" />
+      <app-annotation [annotation]="annotation" />
+    </div>
   }
   <app-annotationwalkthrough />
   @if (!processing.isDefaultEntity()) {

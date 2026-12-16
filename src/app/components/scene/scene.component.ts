@@ -144,10 +144,11 @@ export class SceneComponent implements AfterViewInit {
     return !this.#webGpuSupport() && this.#webGpuNeeded() && !this.#webGpuWarningIgnored();
   });
 
-  /** Comments of an imported IIIF Scene are hidden outside their interval of its timeline. */
-  isCommentShown(annotation: { _id?: unknown }) {
-    return !this.timelinePlayer.hiddenComments().has(String(annotation._id));
-  }
+  /** The annotations shown: comments of an imported IIIF Scene hide outside their interval. */
+  shownAnnotations = computed(() => {
+    const hidden = this.timelinePlayer.hiddenComments();
+    return this.annotations.activeAnnotations().filter(a => !hidden.has(String(a._id)));
+  });
 
   ignoreWebGPUWarning() {
     this.#webGpuWarningIgnored.set(true);

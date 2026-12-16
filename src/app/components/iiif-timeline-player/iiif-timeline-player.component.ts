@@ -3,19 +3,18 @@ import { MatIcon } from '@angular/material/icon';
 import { OverlayService } from '../../services/overlay/overlay.service';
 import { ProcessingService } from '../../services/processing/processing.service';
 import { SequenceEditorService } from '../../services/sequence-editor.service';
-import { formatClock } from '../../iiif/timeline';
 import { TimelinePlayerService } from '../../iiif/timeline-player.service';
+import { FormatClockPipe } from '../../pipes/format-clock.pipe';
 
 /** Play, pause, stop and seek in the timeline of an imported IIIF Scene with a duration. */
 @Component({
   selector: 'app-iiif-timeline-player',
   templateUrl: './iiif-timeline-player.component.html',
   styleUrl: './iiif-timeline-player.component.scss',
-  imports: [MatIcon],
+  imports: [MatIcon, FormatClockPipe],
 })
 export class IiifTimelinePlayerComponent {
   player = inject(TimelinePlayerService);
-  formatClock = formatClock;
   #overlay = inject(OverlayService);
   #processing = inject(ProcessingService);
   #sequences = inject(SequenceEditorService);

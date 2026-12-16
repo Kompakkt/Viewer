@@ -229,8 +229,9 @@
     </p>
   } @else {
     @for (timeline of service.timelines(); let last = $last; let first = $first; track $index) {
-      @if (isIIIF() && startsGroup($index)) {
-        <div class="iiif-group">{{ groupKey(timeline) | fluent }}</div>
+      @let header = iiifRowHeaders()[$index];
+      @if (isIIIF() && header.group) {
+        <div class="iiif-group">{{ header.group | fluent }}</div>
       }
       <div
         class="timeline"
@@ -242,7 +243,7 @@
         (click)="onRowClick($event, $index)"
       >
         @if (isIIIF()) {
-          <span class="iiif-row-label">{{ rowLabel(timeline) }}</span>
+          <span class="iiif-row-label">{{ header.label }}</span>
         }
         @if (timeline.length === 0) {
           <span class="timeline-empty-text">
@@ -264,8 +265,8 @@
                 (click)="service.selectedItem.set(item)"
               >
                 <span
-                  >{{ seconds($any(item).start) }}–{{
-                    seconds($any(item).start + item.duration)
+                  >{{ $any(item).start | seconds }}–{{
+                    $any(item).start + item.duration | seconds
                   }}
                   s</span
                 >
@@ -309,7 +310,9 @@
                     <span>{{
                       'k_sequence-editor-duration-label'
                         | fluent
-                          : { duration: isIIIF() ? seconds(item.duration) + ' s' : item.duration }
+                          : {
+                              duration: isIIIF() ? (item.duration | seconds) + ' s' : item.duration,
+                            }
                     }}</span>
                   </div>
                 }

@@ -21,6 +21,6 @@
       (input)="onSeek($event)"
       aria-label="Position in the scene"
     />
-    <span class="time">{{ formatClock(player.time()) }} / {{ formatClock(duration) }}</span>
+    <span class="time">{{ player.time() | formatClock }} / {{ duration | formatClock }}</span>
   </div>
 }

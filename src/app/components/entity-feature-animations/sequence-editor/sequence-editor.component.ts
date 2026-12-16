@@ -47,6 +47,30 @@ class FramesToWidthPipe implements PipeTransform {
   }
 }
 
+/** Seconds as shown on IIIF items, to a tenth. */
+@Pipe({ name: 'seconds' })
+class SecondsPipe implements PipeTransform {
+  transform(value: number): string {
+    return String(Math.round(value * 10) / 10);
+  }
+}
+
+/** fluent key of an IIIF row's group */
+const groupKey = (row: TimelineItem[]) => {
+  switch (rowGroup(row)) {
+    case 'Models':
+      return 'k_sequence-editor-group-models';
+    case 'Lights':
+      return 'k_sequence-editor-group-lights';
+    case 'Audio':
+      return 'k_sequence-editor-group-audio';
+    case 'Comments':
+      return 'k_sequence-editor-group-comments';
+    default:
+      return 'k_sequence-editor-group-interactions';
+  }
+};
+
 @Component({
   selector: 'app-sequence-editor',
   imports: [
@@ -55,6 +79,7 @@ class FramesToWidthPipe implements PipeTransform {
     CdkDropList,
     CdkDropListGroup,
     FramesToWidthPipe,
+    SecondsPipe,
     MatIconModule,
     ButtonComponent,
     InputComponent,
@@ -157,37 +182,17 @@ export class SequenceEditorComponent {
     else this.playback.stop();
   }
 
-  /** seconds as shown on IIIF items */
-  seconds(value: number) {
-    return String(Math.round(value * 10) / 10);
-  }
-
-  /** name of an IIIF row: its item's name */
-  rowLabel(row: TimelineItem[]) {
-    return row.find(item => item.kind !== 'spacer')?.name ?? '';
-  }
-
-  /** whether an IIIF row starts a new group (Models, Lights, …) */
-  startsGroup(index: number) {
+  /**
+   * Per row of the IIIF sequence: its label (its item's name) and, where it starts a new group
+   * (Models, Lights, …), the fluent key of that group's heading.
+   */
+  iiifRowHeaders = computed(() => {
     const rows = this.service.timelines();
-    return index === 0 || rowGroup(rows[index]) !== rowGroup(rows[index - 1]);
-  }
-
-  /** fluent key of an IIIF row's group */
-  groupKey(row: TimelineItem[]) {
-    switch (rowGroup(row)) {
-      case 'Models':
-        return 'k_sequence-editor-group-models';
-      case 'Lights':
-        return 'k_sequence-editor-group-lights';
-      case 'Audio':
-        return 'k_sequence-editor-group-audio';
-      case 'Comments':
-        return 'k_sequence-editor-group-comments';
-      default:
-        return 'k_sequence-editor-group-interactions';
-    }
-  }
+    return rows.map((row, index) => ({
+      label: row.find(item => item.kind !== 'spacer')?.name ?? '',
+      group: index === 0 || rowGroup(row) !== rowGroup(rows[index - 1]) ? groupKey(row) : undefined,
+    }));
+  });
 
   setIIIFDuration(event: Event) {
     const input = event.target as HTMLInputElement;

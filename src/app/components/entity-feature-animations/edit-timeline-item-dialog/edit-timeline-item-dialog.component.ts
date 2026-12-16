@@ -1,4 +1,4 @@
-import { Component, inject, InjectionToken, signal, WritableSignal } from '@angular/core';
+import { Component, computed, inject, InjectionToken, signal, WritableSignal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {
   ButtonComponent,
@@ -7,9 +7,9 @@ import {
   SlideToggleComponent,
 } from '@kompakkt/komponents';
 import type { IIIFItemEdit } from 'src/app/iiif/iiif-sequence';
-import { formatClock } from 'src/app/iiif/timeline';
 import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
+import { FormatClockPipe } from 'src/app/pipes/format-clock.pipe';
 import { TimelineItem } from 'src/app/services/sequence-editor.service';
 
 /** What the dialog closes with: the changed item, or for the IIIF sequence the edit to apply */
@@ -19,7 +19,14 @@ const round = (seconds: number) => Math.round(seconds * 10) / 10;
 
 @Component({
   selector: 'app-edit-timeline-item-dialog',
-  imports: [FluentPipe, InputComponent, SlideToggleComponent, ButtonComponent, ButtonRowComponent],
+  imports: [
+    FluentPipe,
+    FormatClockPipe,
+    InputComponent,
+    SlideToggleComponent,
+    ButtonComponent,
+    ButtonRowComponent,
+  ],
   templateUrl: './edit-timeline-item-dialog.component.html',
 
   styleUrl: './edit-timeline-item-dialog.component.scss',
@@ -29,10 +36,9 @@ export class EditTimelineItemDialogComponent {
   kind = this.timelineItem.kind;
   #ref = inject(MatDialogRef<EditTimelineItemDialogComponent, EditTimelineItemResult>);
   #player = inject(TimelinePlayerService);
-  formatClock = formatClock;
   /** seconds of the playhead (IIIF items) */
-  playhead = () => round(this.#player.time());
-  sceneDuration = () => this.#player.duration() ?? 0;
+  playhead = computed(() => round(this.#player.time()));
+  sceneDuration = computed(() => this.#player.duration() ?? 0);
 
   duration = signal(this.timelineItem.duration);
   holdEndState = signal(

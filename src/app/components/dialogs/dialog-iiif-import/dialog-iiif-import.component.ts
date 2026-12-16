@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
@@ -30,7 +30,7 @@ export class DialogIiifImportComponent {
   canExport = computed(
     () => this.iiifExport.isExportable() && !!this.iiifImport.getScene(this.processing.entity()),
   );
-  isExporting = false;
+  isExporting = signal(false);
 
   manifestUrl = '';
   manifestJsonText = '';
@@ -61,12 +61,12 @@ export class DialogIiifImportComponent {
   }
 
   async exportManifest() {
-    if (this.isExporting) return;
-    this.isExporting = true;
+    if (this.isExporting()) return;
+    this.isExporting.set(true);
     try {
       await this.iiifExport.exportEntity();
     } finally {
-      this.isExporting = false;
+      this.isExporting.set(false);
     }
   }
 
