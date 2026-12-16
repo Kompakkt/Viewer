@@ -166,7 +166,7 @@ export class IIIFImportService {
       });
     if (!manifestJson) {
       console.error('Manifest could not be loaded from URL', normalizedUrl);
-      this.#message.error('Manifest could not be loaded from URL.');
+      this.#message.error(this.#translate.getTranslation('k_dialog-iiif-import-url-error'));
       return;
     }
     this.#setManifestUrlParam(normalizedUrl);
@@ -218,7 +218,9 @@ export class IIIFImportService {
     } catch (error) {
       console.error('[IIIF] Manifest parsing failed', error);
       this.#message.error(
-        error instanceof IIIFParseError ? error.message : 'Failed to parse IIIF manifest JSON.',
+        error instanceof IIIFParseError
+          ? error.message
+          : this.#translate.getTranslation('k_dialog-iiif-import-parse-error'),
       );
       this.#loadingScreen.hide();
       return;
@@ -230,7 +232,7 @@ export class IIIFImportService {
       result = await this.#sceneBuilder.build(model);
     } catch (error) {
       console.error('[IIIF] Building the scene failed', error);
-      this.#message.error('Failed to build the IIIF scene.');
+      this.#message.error(this.#translate.getTranslation('k_dialog-iiif-import-build-error'));
       this.#loadingScreen.hide();
       return;
     }

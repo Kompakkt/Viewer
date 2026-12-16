@@ -6,12 +6,14 @@ import { IIIFExportService } from '../../../iiif/export.service';
 import { IIIFImportService } from '../../../iiif/import.service';
 import { MessageService } from '../../../services/message/message.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
+import { TranslateService } from '../../../services/translate/translate.service';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 
 @Component({
   selector: 'app-dialog-iiif-import',
   templateUrl: './dialog-iiif-import.component.html',
   styleUrls: ['./dialog-iiif-import.component.scss'],
-  imports: [ButtonComponent, ButtonRowComponent],
+  imports: [ButtonComponent, ButtonRowComponent, FluentPipe],
 })
 export class DialogIiifImportComponent {
   // Optional so the component also works when embedded outside a MatDialog
@@ -20,6 +22,7 @@ export class DialogIiifImportComponent {
   private message = inject(MessageService);
   private iiifExport = inject(IIIFExportService);
   private processing = inject(ProcessingService);
+  private translate = inject(TranslateService);
 
   /**
    * An imported scene is loaded: it can be exported again (with the changes made in Kompakkt),
@@ -45,7 +48,7 @@ export class DialogIiifImportComponent {
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Failed to load example manifest.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-example-error'));
     }
   }
 
@@ -84,7 +87,7 @@ export class DialogIiifImportComponent {
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Manifest could not be loaded from URL.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-url-error'));
     } finally {
       this.isImportingUrl.set(false);
     }
@@ -104,7 +107,11 @@ export class DialogIiifImportComponent {
         parsed = JSON.parse(await file.text());
       } catch (error) {
         console.error(error);
-        this.message.error(`"${file.name}" is not a valid JSON file.`);
+        this.message.error(
+          this.translate.getTranslation('k_dialog-iiif-import-file-invalid-json', {
+            name: file.name,
+          }),
+        );
         return;
       }
       await this.iiifImport.importJson(parsed as object);
@@ -113,7 +120,7 @@ export class DialogIiifImportComponent {
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Manifest file could not be imported.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-file-error'));
     } finally {
       this.isImportingFile.set(false);
     }
@@ -128,7 +135,7 @@ export class DialogIiifImportComponent {
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Invalid JSON manifest.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-json-error'));
     }
   }
 }
