@@ -14,7 +14,8 @@
     <k-details
       [marquee]="true"
       [title]="node.group.name || ('k_entity-feature-animations-unnamed' | fluent)"
-      [startCollapsed]="true"
+      [expanded]="openGroupId() === node.group.uniqueId"
+      (expandedChange)="onExpandedChange(node.group.uniqueId, $event)"
     >
       <div class="group-targets">
         <span class="target-label">{{ 'k_entity-feature-animations-targets-label' | fluent }}</span>

@@ -40,6 +40,12 @@ div.timelines {
   flex: 1;
   min-height: 0;
 
+  // "Add track" below the last track
+  div.add-track {
+    display: flex;
+    padding: 4px 0;
+  }
+
   div.timeline-seperator {
     height: 2px;
     background-color: var(--color-gray-font);

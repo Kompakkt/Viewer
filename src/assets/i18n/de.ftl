@@ -454,7 +454,7 @@ k_sequence-editor-stop-tooltip = Stopp
 
 k_sequence-editor-loop-tooltip = Schleife
 
-k_sequence-editor-add-timeline-tooltip = Zeitstrahl hinzufügen
+k_sequence-editor-add-timeline-tooltip = Spur hinzufügen
 
 k_sequence-editor-add-spacer-tooltip = Platzhalter hinzufügen
 
@@ -464,7 +464,7 @@ k_sequence-editor-duplicate-tooltip = Ausgewählten Eintrag verdoppeln
 
 k_sequence-editor-remove-tooltip = Ausgewählten Eintrag entfernen
 
-k_sequence-editor-import-tooltip = Zeitstrahl importieren
+k_sequence-editor-import-tooltip = Sequenzen importieren
 
 k_sequence-editor-export-label = Export
 
@@ -474,23 +474,27 @@ k_sequence-editor-export-all-option = Alle Sequenzen exportieren
 
 k_sequence-editor-fps-label = FPS
 
+k_sequence-editor-fps-tooltip = Wiedergabegeschwindigkeit der ganzen Sequenz, in Bildern pro Sekunde
+
 k_sequence-editor-zoom-out-tooltip = Herauszoomen
 
 k_sequence-editor-zoom-in-tooltip = Zoomen
 
-k_sequence-editor-timeline-empty = Füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder ziehe eine Gruppe von einer anderen Timeline hierher.
+k_sequence-editor-timeline-empty = Füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder ziehe eine Gruppe von einer anderen Spur hierher.
 
-k_sequence-editor-timeline-empty-hint = Um eine Zeitleiste zu erstellen, füge erst eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder klicke auf die entsprechende Schaltfläche oben.
-
-k_sequence-editor-hold-tooltip = Endzustand halten
+k_sequence-editor-timeline-empty-hint = Um eine Spur zu erstellen, füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder klicke unten auf „Spur hinzufügen“.
 
 k_sequence-editor-reverse-tooltip = Läuft rückwärts
+
+k_sequence-editor-reset-tooltip = Setzt am Ende die Pose zurück
 
 k_sequence-editor-duration-label = Dauer: { $duration }
 
 k_sequence-editor-spacer-heading = Spacer
 
-k_sequence-editor-delete-timeline-tooltip = Zeitleiste löschen
+k_sequence-editor-delete-timeline-tooltip = Spur löschen
+
+k_sequence-editor-add-track-button = Spur hinzufügen
 
 k_sequence-editor-iiif-duration-label = Dauer (s)
 

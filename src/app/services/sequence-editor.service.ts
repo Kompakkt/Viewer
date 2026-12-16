@@ -163,7 +163,8 @@ export class SequenceEditorService {
       animationGroup,
       name: animationGroup.name,
       duration: animationGroup.to - animationGroup.from,
-      holdEndState: false,
+      // New items keep their last pose; resetting is the exception.
+      holdEndState: true,
       reverse: false,
     });
   }

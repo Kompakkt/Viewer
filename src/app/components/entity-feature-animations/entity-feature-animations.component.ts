@@ -44,6 +44,14 @@ export class EntityFeatureAnimationsComponent implements OnDestroy {
     return nodes.filter(n => !this.#isGroupEmpty(n.group));
   });
 
+  /** The one expanded group in the list; opening another collapses it. */
+  readonly openGroupId = signal<number | null>(null);
+
+  onExpandedChange(groupId: number, expanded: boolean) {
+    if (expanded) this.openGroupId.set(groupId);
+    else if (this.openGroupId() === groupId) this.openGroupId.set(null);
+  }
+
   #isGroupEmpty(group: AnimationGroup): boolean {
     return group.targetedAnimations.every(ta => {
       const keys = ta.animation?.getKeys();

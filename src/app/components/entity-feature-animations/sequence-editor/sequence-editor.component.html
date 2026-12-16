@@ -138,7 +138,7 @@
       (click)="service.addTimeline()"
       [disabled]="!service.canAddTimeline()"
     >
-      <mat-icon>timeline</mat-icon>
+      <mat-icon>playlist_add</mat-icon>
     </k-button>
 
     <k-button
@@ -204,6 +204,7 @@
 
     <k-input
       class="fps-input"
+      [tooltip]="'k_sequence-editor-fps-tooltip' | fluent"
       floatingLabel
       [label]="'k_sequence-editor-fps-label' | fluent"
       type="number"
@@ -300,16 +301,16 @@
                     [style.width]="item.duration | framesToWidth: unitsInView()"
                     (click)="service.selectedItem.set(item)"
                   >
-                    @if (item.reverse || item.holdEndState) {
+                    @if (item.reverse || !item.holdEndState) {
                       <span class="badges">
                         @if (item.reverse) {
                           <mat-icon [tooltip]="'k_sequence-editor-reverse-tooltip' | fluent"
                             >fast_rewind</mat-icon
                           >
                         }
-                        @if (item.holdEndState) {
-                          <mat-icon [tooltip]="'k_sequence-editor-hold-tooltip' | fluent"
-                            >push_pin</mat-icon
+                        @if (!item.holdEndState) {
+                          <mat-icon [tooltip]="'k_sequence-editor-reset-tooltip' | fluent"
+                            >restart_alt</mat-icon
                           >
                         }
                       </span>
@@ -373,6 +374,18 @@
       <p>
         {{ 'k_sequence-editor-timeline-empty-hint' | fluent }}
       </p>
+    }
+    @if (!isIIIF()) {
+      <div class="add-track">
+        <k-button
+          type="outlined-primary"
+          (click)="service.addTimeline()"
+          [disabled]="!service.canAddTimeline()"
+        >
+          <mat-icon>add</mat-icon>
+          {{ 'k_sequence-editor-add-track-button' | fluent }}
+        </k-button>
+      </div>
     }
   }
 </div>
