@@ -2,16 +2,18 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  linkedSignal,
   Pipe,
   PipeTransform,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
-import { TranslateService } from 'src/app/services/translate/translate.service';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 import { PlaybackControllerService } from 'src/app/services/playback/playback-controller.service';
@@ -33,6 +35,10 @@ import {
   type IIIFTimelineItem,
 } from 'src/app/iiif/iiif-sequence';
 import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
+import {
+  DialogConfirmComponent,
+  type ConfirmDialogData,
+} from '../../dialogs/dialog-confirm/dialog-confirm.component';
 import { setDuration } from 'src/app/iiif/timing-edit';
 import {
   EditTimelineItemDialogComponent,
@@ -40,10 +46,13 @@ import {
 } from '../edit-timeline-item-dialog/edit-timeline-item-dialog.component';
 import { firstValueFrom } from 'rxjs';
 
+/** CSS width of one view of the timeline: what numFramesInView (or secondsInView) spans */
+const VIEW_WIDTH = '(100vw - var(--sidebar-width) - 32px)';
+
 @Pipe({ name: 'framesToWidth' })
 class FramesToWidthPipe implements PipeTransform {
   transform(frames: number, numFramesInView: number): string {
-    return `calc((100vw - var(--sidebar-width) - 32px) * ${frames} / ${numFramesInView})`;
+    return `calc(${VIEW_WIDTH} * ${frames} / ${numFramesInView})`;
   }
 }
 
@@ -96,7 +105,6 @@ export class SequenceEditorComponent {
   #overlay = inject(OverlayService);
   #dialog = inject(MatDialog);
   #processing = inject(ProcessingService);
-  #translate = inject(TranslateService);
   service = inject(SequenceEditorService);
   playback = inject(PlaybackControllerService);
   isAnimationMode = computed(() => this.#overlay.sidenav()?.mode === 'animations');
@@ -194,20 +202,42 @@ export class SequenceEditorComponent {
     }));
   });
 
-  setIIIFDuration(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const seconds = Number(input.value);
-    if (input.value.trim() !== '' && seconds >= 0.1) {
+  /** text of the duration field: follows the scene's duration, holds what is typed until applied */
+  iiifDurationText = linkedSignal(() => String(this.iiifDuration() ?? ''));
+
+  /**
+   * Applies the typed duration (at least 0.1 s). The field then shows the scene's duration again:
+   * the new one once the edit is applied, the unchanged one after an invalid value.
+   */
+  applyIIIFDuration() {
+    const text = this.iiifDurationText();
+    const seconds = Number(text);
+    if (text.trim() !== '' && seconds >= 0.1) {
       this.iiif.editTiming(timing => setDuration(timing, seconds));
     }
-    input.value = String(this.iiifDuration() ?? '');
+    this.iiifDurationText.set(String(this.iiifDuration() ?? ''));
   }
 
-  removeIIIFTimeline() {
-    if (confirm(this.#translate.getTranslation('k_sequence-editor-iiif-remove-timeline-confirm'))) {
-      this.iiif.removeTimeline();
-    }
+  async removeIIIFTimeline() {
+    const ref = this.#dialog.open<DialogConfirmComponent, ConfirmDialogData, boolean>(
+      DialogConfirmComponent,
+      { data: { message: 'k_sequence-editor-iiif-remove-timeline-confirm' } },
+    );
+    if (await firstValueFrom(ref.afterClosed())) this.iiif.removeTimeline();
   }
+
+  /** CSS width of one view of the timeline, measured by the probe in the template */
+  viewWidthCss = `calc${VIEW_WIDTH}`;
+  private viewWidthProbe = viewChild<ElementRef<HTMLElement>>('viewWidthProbe');
+  /** pixels of one view of the timeline (as wide as FramesToWidthPipe makes unitsInView) */
+  #viewWidth = signal(0);
+  _observeViewWidth = effect(onCleanup => {
+    const probe = this.viewWidthProbe()?.nativeElement;
+    if (!probe) return;
+    const observer = new ResizeObserver(([entry]) => this.#viewWidth.set(entry.contentRect.width));
+    observer.observe(probe);
+    onCleanup(() => observer.disconnect());
+  });
 
   zoomIn(): void {
     if (this.isIIIF()) {
@@ -230,14 +260,8 @@ export class SequenceEditorComponent {
     const rect = rowEl.getBoundingClientRect();
     if (this.isIIIF()) {
       // Seconds from pixels: the rows can be wider than the view (zoomed in), so a ratio of the row
-      // width is wrong. One view is as wide as FramesToWidthPipe makes it; measure that exact CSS
-      // expression with a probe element so both always agree.
-      const probe = document.createElement('div');
-      probe.style.cssText =
-        'position:absolute;visibility:hidden;height:0;width:calc(100vw - var(--sidebar-width) - 32px)';
-      rowEl.parentElement?.appendChild(probe);
-      const viewWidth = probe.getBoundingClientRect().width;
-      probe.remove();
+      // width is wrong. One view is as wide as FramesToWidthPipe makes it (see #viewWidth).
+      const viewWidth = this.#viewWidth();
       const x = event.clientX - rect.left - rowEl.clientLeft;
       const seconds = viewWidth > 0 ? (x / viewWidth) * this.unitsInView() : 0;
       this.player.seek(Math.max(0, Math.min(seconds, this.iiifDuration() ?? 0)));

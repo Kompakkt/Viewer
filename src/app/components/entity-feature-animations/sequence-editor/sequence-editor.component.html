@@ -85,9 +85,10 @@
         type="number"
         min="0.1"
         step="0.1"
-        [value]="iiifDuration() ?? ''"
+        [value]="iiifDurationText()"
         [disabled]="!iiifDuration()"
-        (change)="setIIIFDuration($event)"
+        (input)="iiifDurationText.set($any($event.target).value)"
+        (change)="applyIIIFDuration()"
       />
     </label>
 
@@ -220,6 +221,9 @@
   [class.scrollable]="isTimelineContainerScrollable()"
   [class.iiif-rows]="isIIIF()"
 >
+  <div class="view-width-probe" aria-hidden="true">
+    <div #viewWidthProbe [style.width]="viewWidthCss"></div>
+  </div>
   @if (isIIIF() && !iiifDuration()) {
     <p class="iiif-empty">
       {{ 'k_sequence-editor-iiif-no-timeline' | fluent }}
