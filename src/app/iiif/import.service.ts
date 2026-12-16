@@ -7,9 +7,9 @@ import { LoadingScreenService } from '../services/babylon/loadingscreen';
 import { MessageService } from '../services/message/message.service';
 import { ProcessingService } from '../services/processing/processing.service';
 import { TranslateService } from '../services/translate/translate.service';
-import type { ExportCamera, ExportLight } from './exporter';
+import type { ExportAudio, ExportCamera, ExportLight } from './exporter';
 import { resolveExternalAnnotationPages } from './external-pages';
-import type { IIIFCanvasItem, IIIFComment, IIIFSceneModel } from './model';
+import type { IIIFCanvasItem, IIIFComment, IIIFInteraction, IIIFSceneModel } from './model';
 import { IIIFParseError, parseManifest } from './parser';
 import {
   IIIFSceneBuilderService,
@@ -17,16 +17,33 @@ import {
   type IIIFCameraChoice,
   type IIIFLoadedModel,
 } from './scene-builder';
+import { withSceneTiming } from './scene-export';
+import type { TimelinePlayback } from './timeline';
+import { TimelinePlayerService } from './timeline-player.service';
+import {
+  addDuration,
+  defaultDuration,
+  removeDuration,
+  sameTiming,
+  timingOf,
+  withTiming,
+  type IIIFSceneTiming,
+  type TimingEdit,
+} from './timing-edit';
 import type { LanguageMap } from './types';
 
 /** What the IIIF export needs from an imported IIIF scene. */
 export interface IIIFSceneExport {
   /** summary, metadata, rights, … of the imported Manifest, as they are */
   descriptive?: Record<string, unknown>;
+  /** seconds: the Scene's timeline */
+  duration?: number;
   models: IIIFLoadedModel[];
   canvases: IIIFCanvasItem[];
   /** Imported comments (with their TextualBodies in all languages) */
   comments: IIIFComment[];
+  /** Interactive activating annotations of the manifest */
+  interactions: IIIFInteraction[];
   /** Labels of the Manifest and the Scene in all languages, if the manifest has them */
   labels: { manifest?: LanguageMap; scene?: LanguageMap };
   /** Entity name created from the manifest label (labels only apply while it is unchanged) */
@@ -37,6 +54,8 @@ export interface IIIFSceneExport {
   describeCameraAlternatives: () => ExportCamera[];
   /** The manifest's lights */
   describeLights: () => ExportLight[];
+  /** The manifest's audio emitters */
+  describeAudio: () => ExportAudio[];
   /** Applies the show/hide steps of activating annotations targeting a comment */
   activateComment: (commentAnnotationId: string) => void;
 }
@@ -54,10 +73,23 @@ export class IIIFImportService {
   #message = inject(MessageService);
   #translate = inject(TranslateService);
   #sceneBuilder = inject(IIIFSceneBuilderService);
+  #timelinePlayer = inject(TimelinePlayerService);
 
   /** Switchable cameras of an imported IIIF scene (a Choice of cameras); empty otherwise. */
   public cameraChoices = signal<IIIFCameraChoice[]>([]);
   public activeCameraChoice = signal<string | undefined>(undefined);
+  /** The imported scene's model with its current (possibly edited) timing; undefined: none. */
+  public sceneModel = signal<IIIFSceneModel | undefined>(undefined);
+  #manifestTiming?: IIIFSceneTiming;
+  #rebuildTimeline?: (model: IIIFSceneModel) => TimelinePlayback | undefined;
+
+  constructor() {
+    this.#babylon.onClearSceneObservable.add(() => {
+      this.sceneModel.set(undefined);
+      this.#manifestTiming = undefined;
+      this.#rebuildTimeline = undefined;
+    });
+  }
 
   /** Models of the imported IIIF scene, tied to the entity created for it. */
   #scene?: { entity: IEntity } & IIIFSceneExport;
@@ -67,8 +99,47 @@ export class IIIFImportService {
     return entity && this.#scene?.entity === entity ? this.#scene : undefined;
   }
 
+  /**
+   * Edits the timing of the imported scene: applies the change, rebuilds the timeline (the player
+   * keeps its time), updates the export data and shows what the editing rules changed.
+   */
+  public editTiming(change: (timing: IIIFSceneTiming) => TimingEdit) {
+    const model = this.sceneModel();
+    const rebuild = this.#rebuildTimeline;
+    const scene = this.#scene;
+    if (!model || !rebuild || !scene) return;
+    const { timing, notices } = change(timingOf(model));
+    const next = withTiming(model, timing);
+    if (!sameTiming(timingOf(next), timingOf(model))) {
+      const playback = rebuild(next);
+      this.sceneModel.set(next);
+      this.#scene = withSceneTiming(scene, next);
+      this.#timelinePlayer.replace(playback);
+    }
+    if (notices.length) this.#message.info(notices.join(' · '));
+  }
+
+  /** Back to the timing of the manifest */
+  public resetTiming() {
+    const original = this.#manifestTiming;
+    if (original) this.editTiming(() => ({ timing: original, notices: [] }));
+  }
+
+  /** Gives an untimed imported scene a timeline. */
+  public addTimeline() {
+    const model = this.sceneModel();
+    if (!model || model.duration) return;
+    this.editTiming(timing => addDuration(timing, defaultDuration(model)));
+  }
+
+  /** Removes the timeline: the scene plays as an untimed one. */
+  public removeTimeline() {
+    if (this.sceneModel()?.duration) this.editTiming(removeDuration);
+  }
+
   /** A comment of an imported IIIF scene was activated (selected): run its activating annotations. */
   public activateComment(commentAnnotationId: string) {
+    this.#timelinePlayer.seekToComment(commentAnnotationId);
     this.getScene(this.#processing.entity())?.activateComment(commentAnnotationId);
   }
 
@@ -190,14 +261,17 @@ export class IIIFImportService {
       this.#scene = {
         entity,
         descriptive: model.descriptive,
+        duration: model.duration,
         models: result.models,
         canvases: model.canvases,
         comments: model.comments,
+        interactions: model.interactions ?? [],
         labels: { manifest: model.labelMap, scene: model.sceneLabelMap },
         name: model.label,
         describeCamera: result.describeCamera,
         describeCameraAlternatives: result.describeCameraAlternatives,
         describeLights: result.describeLights,
+        describeAudio: result.describeAudio,
         activateComment: result.activateComment,
       };
       // Settings must be in place before updateActiveEntity: the
@@ -205,6 +279,10 @@ export class IIIFImportService {
       this.#processing.localSettings.set(entity.settings);
       this.#processing.serverSettings.set(entity.settings);
       this.#processing.updateActiveEntity(entity, result.meshes);
+      this.sceneModel.set(model);
+      this.#manifestTiming = timingOf(model);
+      this.#rebuildTimeline = result.rebuildTimeline;
+      if (result.timeline) this.#timelinePlayer.attach(result.timeline);
     }
 
     this.#loadingScreen.hide();

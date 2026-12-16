@@ -11,7 +11,7 @@ describe('example manifests', () => {
     expect(new Set(values).size).toBe(values.length);
   });
 
-  test('Kompakkt examples point to files of this repository', () => {
+  test('examples of this repository point to existing files', () => {
     const prefix = `https://raw.githubusercontent.com/Kompakkt/Viewer/${KOMPAKKT_EXAMPLES_BRANCH}/`;
     const own = manifests.filter(manifest => manifest.url.includes('/Kompakkt/Viewer/'));
     expect(own.length).toBeGreaterThan(0);

@@ -48,19 +48,19 @@ Adjust `server_url` to the URL of the Kompakkt server you want the viewer to tal
 The viewer is configured through query parameters, e.g. `http://localhost:4200/viewer/?entity=<id>&mode=explore`.
 They are read once, after the router's initial navigation has finished.
 
-| Parameter                     | Values                                                         | Description                                                                                                                                                                                    |
-| ----------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity` (alias `model`)      | entity ID                                                      | Loads an entity from the backend.                                                                                                                                                              |
-| `compilation`                 | compilation ID                                                 | Loads a compilation from the backend (together with `entity`: opens that entity of the compilation).                                                                                           |
-| `mode`                        | `explore`, `annotation`, `open`, `upload`, `edit`, `iiif-demo` | UI mode. Without it, only the scene is shown. `upload`, `edit` and `annotation` (with `entity` or `compilation`) require a login. `iiif-demo` loads no entity and opens the IIIF import panel. |
-| `quality`                     | `low` (default), `medium`, `high`, `raw`                       | Model resolution to load.                                                                                                                                                                      |
-| `locale`                      | `en`, `de`, `fr`, `it`, `es`, `mn`                             | Initial UI language (default `en`, regional tags like `de-DE` work too); also the preferred language for multilingual IIIF texts.                                                              |
-| `transparent`                 | any non-empty value                                            | Transparent background (e.g. for embedding).                                                                                                                                                   |
-| `manifest` (alias `document`) | URL of a IIIF Presentation 4.0 manifest                        | Imports the manifest's Scene (standalone mode). Takes precedence over all loading parameters above. The viewer keeps this parameter in sync with the manifest picked in the import panel.      |
-| `standalone`                  | any non-empty value                                            | Standalone mode without a backend: loads a model from `endpoint` and/or `resource`.                                                                                                            |
-| `endpoint`, `resource`        | URL, path or Base64                                            | Standalone model: with both set, the model URL is `<endpoint>/<resource>`; otherwise the one that is set (Base64 is decoded).                                                                  |
-| `settings`, `annotations`     | URL, JSON file name relative to the endpoint, or Base64 JSON   | Standalone mode: entity settings and annotations for the model.                                                                                                                                |
-| `minimal`                     | any non-empty value                                            | Standalone mode: hides the sidenav and the settings and annotation editors.                                                                                                                    |
+| Parameter                     | Values                                                         | Description                                                                                                                                                                                                                                                                               |
+| ----------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity` (alias `model`)      | entity ID                                                      | Loads an entity from the backend.                                                                                                                                                                                                                                                         |
+| `compilation`                 | compilation ID                                                 | Loads a compilation from the backend (together with `entity`: opens that entity of the compilation).                                                                                                                                                                                      |
+| `mode`                        | `explore`, `annotation`, `open`, `upload`, `edit`, `iiif-demo` | UI mode. Without it, only the scene is shown. `upload`, `edit` and `annotation` (with `entity` or `compilation`) require a login. `iiif-demo` loads no entity and opens the IIIF import panel, which also exports an imported scene again.                                                |
+| `quality`                     | `low` (default), `medium`, `high`, `raw`                       | Model resolution to load.                                                                                                                                                                                                                                                                 |
+| `locale`                      | `en`, `de`, `fr`, `it`, `es`, `mn`                             | Initial UI language (default `en`, regional tags like `de-DE` work too); also the preferred language for multilingual IIIF texts.                                                                                                                                                         |
+| `transparent`                 | any non-empty value                                            | Transparent background (e.g. for embedding).                                                                                                                                                                                                                                              |
+| `manifest` (alias `document`) | URL of a IIIF Presentation 4.0 manifest                        | Imports the manifest's Scene (standalone mode). Takes precedence over all loading parameters above; `mode` still applies (e.g. `mode=annotation` opens the annotation editor with the IIIF export). The viewer keeps this parameter in sync with the manifest picked in the import panel. |
+| `standalone`                  | any non-empty value                                            | Standalone mode without a backend: loads a model from `endpoint` and/or `resource`.                                                                                                                                                                                                       |
+| `endpoint`, `resource`        | URL, path or Base64                                            | Standalone model: with both set, the model URL is `<endpoint>/<resource>`; otherwise the one that is set (Base64 is decoded).                                                                                                                                                             |
+| `settings`, `annotations`     | URL, JSON file name relative to the endpoint, or Base64 JSON   | Standalone mode: entity settings and annotations for the model.                                                                                                                                                                                                                           |
+| `minimal`                     | any non-empty value                                            | Standalone mode: hides the sidenav and the settings and annotation editors.                                                                                                                                                                                                               |
 
 Examples:
 
@@ -132,16 +132,70 @@ annotations editor).
   `src/app/iiif/example-manifests.ts`). `kompakkt-exports/` holds manifests exported by the viewer
   from imported IIIF 3D examples (IDs rewritten from `localhost` to their raw GitHub URLs), for testing other
   viewers. Their IDs are raw GitHub URLs of `main` (`KOMPAKKT_EXAMPLES_BRANCH` in `example-manifests.ts` builds
-  the panel's URLs of the same files).
+  the panel's URLs of the same files). `src/assets/iiif-external-examples/` holds manifests provided by partners,
+  kept as received (e.g. the interactive light switch); they are listed in the import panel, too, but not
+  validated in CI (see the folder's README). `src/assets/iiif-interaction-examples/` holds Kompakkt's own
+  interactive examples (the light switch with sound, with its two generated sounds, and the same on a timeline); their `List` bodies do not
+  pass the validator (see below), so they are not validated in CI either.
 - **Activating actions (import):** selecting a comment runs the `activating` annotations that target it, in
   document order: `show`/`hide` on a model or light painting annotation shows or hides it (painting annotations
-  with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. Other actions
-  (`enable`, `disable`, `start`, `stop`, `reset`) are skipped with a warning. The automatic selection of the first
-  comment after loading does not activate it. Imported scenes export their hidden models and lights
-  (`behavior: ["hidden"]`) and their show/hide steps again, one `activating` annotation per step (the 4.0
-  schema allows a single body). Kompakkt itself has no show/hide of its own.
+  with `behavior: ["hidden"]` start hidden), a camera step links the camera to the comment. The automatic
+  selection of the first comment after loading does not activate it. Imported scenes export their hidden models
+  and lights (`behavior: ["hidden"]`) and these show/hide steps again, one `activating` annotation per step (the
+  4.0 schema allows a single body). Kompakkt itself has no show/hide of its own.
+- **Interactions (import):** an `activating` annotation that targets a model (clicking the model triggers it),
+  has `behavior: ["disabled"]`, or uses `enable`, `disable`, `start`, `stop` or `reset` is interactive, as in the
+  specification's light switch (`src/assets/iiif-external-examples/lightswitch/`). Interactions targeting a
+  comment run when the comment is selected (also when it is selected again). `enable`/`disable` act on other
+  activating annotations; the interactions a click runs are chosen before any of them runs, so two annotations
+  that enable each other toggle on successive clicks. `start`/`stop`/`reset` act on the glTF animation named by
+  an `AnimationSelector` (`value`); its `speed` (not in the 4.0 specification) plays it faster, or backwards if
+  negative, from the current frame if it is running. Animations that are started this way do not autoplay on
+  load. The body of an `activating` annotation may be a `List` of SpecificResources. The cursor is a pointer
+  over models that trigger interactions. Imported scenes export their interactions again in the specification's
+  form: one `activating` annotation per interaction, targeting its models and comments, with a `List` of steps
+  as its body (including `behavior: ["disabled"]` and the `AnimationSelector`). The IIIF Presentation Validator
+  does not accept `List` bodies yet, so exports with interactions fail validation on that point only.
+- **Audio:** `AmbientAudio` (heard the same everywhere), `PointAudio` (from a point) and `SpotAudio` (from a point
+  towards its `lookAt`, within its `angle`, a half angle as for a SpotLight) play their `Audio` source with
+  their `volume`. Point and spot audio get quieter with the distance to the camera. `timeMode: "loop"` repeats
+  the audio, otherwise it plays once. Audio that an interaction starts waits for it; other audio plays when the
+  scene is shown. `start` plays audio from where it was stopped, `stop` pauses it, `reset` returns it to the
+  beginning (`["reset", "start"]` replays it), and `hide`/`show` mute and unmute it (`behavior: ["hidden"]`
+  audio plays muted until shown). Browsers only play audio after the user has interacted with the page:
+  until then, Babylon's audio engine (AudioEngineV2) shows its unmute button, and any click on the page unlocks it. Audio that cannot be loaded or decoded stays silent, with a warning in the console naming its URL and the reason. A position may also be
+  given as a Scene URL fragment (`scene#x,y,z`). Audio may be placed in time (see **Timeline**). Imported scenes export their audio emitters
+  again, with the audio steps of their interactions.
+- **Timeline:** a Scene with a `duration` (seconds) plays on a timeline, with a player bar (play/pause, stop,
+  position) at the bottom of the scene. Models, lights, audio and comments whose target has a `t=start,end`
+  (a Scene URL fragment `scene#t=…` or a temporal `FragmentSelector`) are only present during that
+  interval; `t=start` lasts until the end. Audio plays from its beginning when its interval starts
+  (`timeMode: "loop"` repeats it, otherwise it ends with its file or the interval; `"scale"` is treated as
+  `"trim"`). An `activating` annotation that targets `scene#t=…` runs when the playhead reaches its start,
+  with the same actions as a click. Seeking computes the state at that time from the start, so it is
+  the same as playing there; it sets everything the timeline controls (presence, timed interactions and
+  the animations and sounds they start) to its state at that time, while effects of clicks on other
+  animations or sounds are left as they are. Pause and play also return the animations and sounds the
+  timeline drives to their timeline position. Selecting a comment whose PointSelector has an `instant` (or whose target
+  has a `t=`) moves the playhead there. A `t=` in a Scene without `duration`, or outside it, is reported
+  in the console. Imported scenes export their timing again. Cameras and Canvases are not placed in time.
+  The timing of an imported scene is edited in the Sequence Editor (Animations panel, in
+  annotation mode): its sequence "IIIF timeline" has one row per model, light, audio, comment and
+  timed interaction, a spacer up to the start and then the item, in seconds. Select an item or
+  spacer and edit it (start, end, always present, comment time and interval, when an interaction
+  runs); the duration, "Reset to manifest" and "Remove timeline" are in its toolbar, and a scene
+  without a duration gets one with "Add timeline". Edits apply at once and are exported. While the
+  Sequence Editor shows the IIIF timeline, its play, pause and stop drive the scene's timeline and
+  the player bar is hidden.
+- **Comments on a model:** a comment whose target is a painting annotation (instead of a point) is anchored on
+  the model's surface seen from the front, at the centre of its bounding box, and viewed from the front. It is
+  exported targeting the model again, unless it was moved in Kompakkt. Comment
+  bodies may be a `List` (e.g. of a `Choice`, as written by Voyager). A comment's view keeps at least 1 unit of
+  distance only for scenes of human size; small objects are viewed closer.
+- **Default camera:** without a camera in the manifest, the scene is viewed from the front (+z), far enough
+  away for its bounding sphere to fit.
 - **Not supported on import:** nested Scenes, `exclude` and several Scenes per manifest (only the first is
-  loaded) are skipped with a warning in the console; timelines and audio are ignored. WKT and PolygonZ shapes of comments are shown as a point at their centre.
+  loaded) are skipped with a warning in the console. WKT and PolygonZ shapes of comments are shown as a point at their centre.
 
 ## Build
 

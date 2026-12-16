@@ -1,5 +1,5 @@
 @if (processing.bootstrapped()) {
-  @for (annotation of annotations.activeAnnotations(); track annotation) {
+  @for (annotation of shownAnnotations(); track annotation) {
     <div>
       <app-annotation-marker [annotation]="annotation" />
       <app-annotation [annotation]="annotation" />
@@ -34,6 +34,7 @@
       </label>
     }
   }
+  <app-iiif-timeline-player />
   <!-- /IIIF -->
 
   @if (processing.mediaType(); as mediaType) {

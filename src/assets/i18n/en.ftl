@@ -254,6 +254,17 @@ k_sequence-editor-hold-tooltip = Hold end state
 k_sequence-editor-duration-label = Duration: { $duration }
 k_sequence-editor-spacer-heading = Spacer
 k_sequence-editor-delete-timeline-tooltip = Delete timeline
+k_sequence-editor-iiif-duration-label = Duration (s)
+k_sequence-editor-iiif-reset-tooltip = Reset to manifest
+k_sequence-editor-iiif-remove-timeline-tooltip = Remove timeline
+k_sequence-editor-iiif-no-timeline = This IIIF scene has no timeline.
+k_sequence-editor-iiif-remove-timeline-confirm = Remove the timeline? All times of this scene are removed.
+k_sequence-editor-iiif-add-timeline = Add timeline
+k_sequence-editor-group-models = Models
+k_sequence-editor-group-lights = Lights
+k_sequence-editor-group-audio = Audio
+k_sequence-editor-group-comments = Comments
+k_sequence-editor-group-interactions = Interactions
 
 # src/app/components/entity-feature-animations/edit-timeline-item-dialog/edit-timeline-item-dialog.component.html
 k_edit-timeline-item-dialog-title = Edit item
@@ -261,6 +272,16 @@ k_edit-timeline-item-dialog-name = Name: { $name }
 k_edit-timeline-item-dialog-duration = Duration: { $duration }
 k_edit-timeline-item-dialog-hold-label = Hold end state
 k_edit-timeline-item-dialog-new-duration-label = New duration
+k_edit-timeline-item-dialog-iiif-start-label = Start of the item (s)
+k_edit-timeline-item-dialog-use-playhead = Use playhead
+k_edit-timeline-item-dialog-iiif-always-label = Always present
+k_edit-timeline-item-dialog-iiif-start-s-label = Start (s)
+k_edit-timeline-item-dialog-iiif-end-s-label = End (s)
+k_edit-timeline-item-dialog-iiif-until-end = Until the end
+k_edit-timeline-item-dialog-iiif-time-s-label = Time (s)
+k_edit-timeline-item-dialog-iiif-no-time = No time
+k_edit-timeline-item-dialog-iiif-interval-label = Shown in an interval
+k_edit-timeline-item-dialog-iiif-runs-at-label = Runs at (s)
 
 # src/app/components/entity-feature-animations/animation-group-controls/animation-group-controls.component.html
 k_animation-group-controls-stop-button = Stop animation

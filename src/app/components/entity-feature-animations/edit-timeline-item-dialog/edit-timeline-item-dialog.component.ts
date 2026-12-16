@@ -1,4 +1,4 @@
-import { Component, inject, InjectionToken, signal } from '@angular/core';
+import { Component, computed, inject, InjectionToken, signal, WritableSignal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {
   ButtonComponent,
@@ -6,12 +6,27 @@ import {
   InputComponent,
   SlideToggleComponent,
 } from '@kompakkt/komponents';
+import type { IIIFItemEdit } from 'src/app/iiif/iiif-sequence';
+import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
+import { FormatClockPipe } from 'src/app/pipes/format-clock.pipe';
 import { TimelineItem } from 'src/app/services/sequence-editor.service';
+
+/** What the dialog closes with: the changed item, or for the IIIF sequence the edit to apply */
+export type EditTimelineItemResult = TimelineItem | { iiif: IIIFItemEdit };
+
+const round = (seconds: number) => Math.round(seconds * 10) / 10;
 
 @Component({
   selector: 'app-edit-timeline-item-dialog',
-  imports: [FluentPipe, InputComponent, SlideToggleComponent, ButtonComponent, ButtonRowComponent],
+  imports: [
+    FluentPipe,
+    FormatClockPipe,
+    InputComponent,
+    SlideToggleComponent,
+    ButtonComponent,
+    ButtonRowComponent,
+  ],
   templateUrl: './edit-timeline-item-dialog.component.html',
 
   styleUrl: './edit-timeline-item-dialog.component.scss',
@@ -19,25 +34,75 @@ import { TimelineItem } from 'src/app/services/sequence-editor.service';
 export class EditTimelineItemDialogComponent {
   timelineItem = inject(MAT_DIALOG_DATA as InjectionToken<TimelineItem>);
   kind = this.timelineItem.kind;
-  #ref = inject(MatDialogRef<EditTimelineItemDialogComponent, TimelineItem>);
+  #ref = inject(MatDialogRef<EditTimelineItemDialogComponent, EditTimelineItemResult>);
+  #player = inject(TimelinePlayerService);
+  /** seconds of the playhead (IIIF items) */
+  playhead = computed(() => round(this.#player.time()));
+  sceneDuration = computed(() => this.#player.duration() ?? 0);
+
   duration = signal(this.timelineItem.duration);
   holdEndState = signal(
     this.timelineItem.kind === 'sequence' ? this.timelineItem.holdEndState : false,
   );
+  /** spacer of an IIIF row: its duration is the start of the row's item, in seconds */
+  isIIIFSpacer = this.timelineItem.kind === 'spacer' && !!this.timelineItem.rowOf;
+  start = signal('start' in this.timelineItem ? this.timelineItem.start : 0);
+  end = signal(
+    'start' in this.timelineItem ? this.timelineItem.start + this.timelineItem.duration : 0,
+  );
+  always = signal(this.timelineItem.kind === 'iiif-presence' && !!this.timelineItem.always);
+  time = signal<number | undefined>(
+    this.timelineItem.kind === 'iiif-comment' ? this.timelineItem.time : undefined,
+  );
+  interval = signal(this.timelineItem.kind === 'iiif-comment' && this.timelineItem.interval);
+
+  /** a number field: empty leaves undefined */
+  numberOf(value: string): number | undefined {
+    return value.trim() === '' ? undefined : Number(value);
+  }
+
+  /** a required number field: an empty or non-numeric value keeps the previous one */
+  setNumber(target: WritableSignal<number>, value: string) {
+    const number = Number(value);
+    if (value.trim() !== '' && Number.isFinite(number)) target.set(number);
+  }
+
+  untilTheEnd() {
+    this.end.set(this.sceneDuration());
+  }
 
   cancel() {
     this.#ref.close();
   }
 
   save() {
-    if (this.timelineItem.kind === 'sequence') {
-      this.#ref.close({
-        ...this.timelineItem,
-        duration: this.duration(),
-        holdEndState: this.holdEndState(),
-      });
-    } else {
-      this.#ref.close({ ...this.timelineItem, duration: this.duration() });
+    const item = this.timelineItem;
+    const range = { start: this.start(), end: this.end() };
+    switch (item.kind) {
+      case 'iiif-presence':
+        this.#ref.close({ iiif: { kind: 'presence', range: this.always() ? undefined : range } });
+        return;
+      case 'iiif-comment':
+        this.#ref.close({
+          iiif: { kind: 'comment', time: this.time(), range: this.interval() ? range : undefined },
+        });
+        return;
+      case 'iiif-interaction':
+        this.#ref.close({ iiif: { kind: 'interaction', start: this.start() } });
+        return;
+      case 'spacer':
+        if (this.isIIIFSpacer) {
+          this.#ref.close({ iiif: { kind: 'spacer', duration: this.duration() } });
+        } else {
+          this.#ref.close({ ...item, duration: this.duration() });
+        }
+        return;
+      case 'sequence':
+        this.#ref.close({
+          ...item,
+          duration: this.duration(),
+          holdEndState: this.holdEndState(),
+        });
     }
   }
 }

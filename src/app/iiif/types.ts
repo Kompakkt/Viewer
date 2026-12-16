@@ -69,7 +69,14 @@ export interface TextualBody {
   label?: LanguageMap;
 }
 
-export type AnnotationBody = Resource | SpecificResource | TextualBody;
+/** An ordered list of bodies, e.g. the steps of an activating annotation (IIIF Presentation 4.0) */
+export interface ListBody {
+  id?: string;
+  type: 'List';
+  items: SpecificResource[];
+}
+
+export type AnnotationBody = Resource | SpecificResource | TextualBody | ListBody;
 export type AnnotationTarget = Reference | SpecificResource;
 
 export interface Annotation {
@@ -82,6 +89,8 @@ export interface Annotation {
   scope?: Reference | Reference[];
   behavior?: string[];
   exclude?: string[];
+  /** time-based content shorter or longer than its time in the Scene: "trim", "loop", … */
+  timeMode?: string;
   label?: LanguageMap;
 }
 
@@ -96,6 +105,8 @@ export interface Scene {
   type: 'Scene';
   label?: LanguageMap;
   backgroundColor?: string;
+  /** seconds */
+  duration?: number;
   items?: AnnotationPage[];
   annotations?: AnnotationPage[];
 }

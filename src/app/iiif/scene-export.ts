@@ -6,6 +6,7 @@
 import type { AbstractMesh } from '@babylonjs/core';
 import type { ManifestExportInput } from './exporter';
 import type { IIIFSceneExport } from './import.service';
+import type { IIIFSceneModel } from './model';
 import type { IIIFModelTransform } from './placement';
 
 /** Effective placement of a loaded model in IIIF space (see loaded-model-placement.ts). */
@@ -21,9 +22,12 @@ export type SceneExportInput = Pick<
   | 'camera'
   | 'cameraAlternatives'
   | 'lights'
+  | 'audio'
   | 'labels'
   | 'commentSources'
   | 'commentActivations'
+  | 'interactions'
+  | 'duration'
 >;
 
 /**
@@ -39,6 +43,7 @@ export const importedSceneExportInput = (
 ): { input: SceneExportInput; warnings: string[] } => {
   const warnings: string[] = [];
   const input: SceneExportInput = {
+    ...(scene.duration ? { duration: scene.duration } : {}),
     models: scene.models.map(model => {
       const placement = placementOf(model.meshes);
       warnings.push(...placement.warnings);
@@ -47,6 +52,7 @@ export const importedSceneExportInput = (
         transform: placement.transform,
         sourceId: model.annotationId,
         ...(model.hidden ? { hidden: true } : {}),
+        ...(model.during ? { during: model.during } : {}),
       };
     }),
     canvases: scene.canvases.map(({ canvas, transforms, position, polygonZ }) => ({
@@ -58,6 +64,7 @@ export const importedSceneExportInput = (
     camera: scene.describeCamera?.() ?? null,
     cameraAlternatives: scene.describeCameraAlternatives(),
     lights: scene.describeLights(),
+    audio: scene.describeAudio(),
     labels: entityName === scene.name ? scene.labels : undefined,
     commentActivations: Object.fromEntries(
       scene.comments
@@ -71,11 +78,31 @@ export const importedSceneExportInput = (
         ]),
     ),
     commentSources: Object.fromEntries(
-      scene.comments.map(({ annotationId, title, description, bodies }) => [
-        annotationId,
-        { title, description, bodies: bodies ?? [] },
-      ]),
+      scene.comments.map(
+        ({ annotationId, title, description, bodies, anchorAnnotationId, point, time, during }) => [
+          annotationId,
+          {
+            title,
+            description,
+            bodies: bodies ?? [],
+            ...(anchorAnnotationId ? { anchor: { sourceId: anchorAnnotationId, point } } : {}),
+            ...(time !== undefined ? { time } : {}),
+            ...(during ? { during } : {}),
+          },
+        ],
+      ),
     ),
+    interactions: scene.interactions.map(({ annotationId, targets, disabled, steps, at }) => ({
+      sourceId: annotationId,
+      targets,
+      disabled,
+      ...(at ? { at } : {}),
+      steps: steps.map(({ annotationId: sourceId, actions, animation }) => ({
+        sourceId,
+        actions,
+        ...(animation ? { animation } : {}),
+      })),
+    })),
   };
   return { input, warnings };
 };
@@ -94,3 +121,24 @@ export const manifestIds = (pageUrl: string, entityId: string) => {
 /** File name of the exported manifest, from the entity name. */
 export const manifestFileName = (entityName: string) =>
   `${entityName.replace(/[^\w-]+/g, '_') || 'entity'}-iiif-manifest.json`;
+
+/**
+ * The export data of an imported scene after its timing was edited: the duration, the presence
+ * of the models, and the comments and interactions with their times. Lights and audio are
+ * described by the scene builder with the edited timing (see rebuildTimeline).
+ */
+export const withSceneTiming = <T extends IIIFSceneExport>(scene: T, model: IIIFSceneModel): T => {
+  const { duration: _duration, ...rest } = scene;
+  const during = new Map(model.models.map(item => [item.annotationId, item.during]));
+  return {
+    ...rest,
+    ...(model.duration ? { duration: model.duration } : {}),
+    models: scene.models.map(loaded => {
+      const { during: _old, ...base } = loaded;
+      const range = during.get(loaded.annotationId);
+      return range ? { ...base, during: range } : base;
+    }),
+    comments: model.comments,
+    interactions: model.interactions ?? [],
+  } as T;
+};

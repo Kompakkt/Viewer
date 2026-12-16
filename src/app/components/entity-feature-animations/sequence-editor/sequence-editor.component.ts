@@ -1,6 +1,17 @@
-import { Component, computed, effect, inject, Pipe, PipeTransform, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  Pipe,
+  PipeTransform,
+  signal,
+  untracked,
+} from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
+import { ProcessingService } from 'src/app/services/processing/processing.service';
+import { TranslateService } from 'src/app/services/translate/translate.service';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 import { PlaybackControllerService } from 'src/app/services/playback/playback-controller.service';
@@ -14,7 +25,19 @@ import {
   TooltipDirective,
 } from '@kompakkt/komponents';
 import { MatDialog } from '@angular/material/dialog';
-import { EditTimelineItemDialogComponent } from '../edit-timeline-item-dialog/edit-timeline-item-dialog.component';
+import { IIIFImportService } from 'src/app/iiif/import.service';
+import {
+  isIIIFItem,
+  rowGroup,
+  timingChange,
+  type IIIFTimelineItem,
+} from 'src/app/iiif/iiif-sequence';
+import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
+import { setDuration } from 'src/app/iiif/timing-edit';
+import {
+  EditTimelineItemDialogComponent,
+  type EditTimelineItemResult,
+} from '../edit-timeline-item-dialog/edit-timeline-item-dialog.component';
 import { firstValueFrom } from 'rxjs';
 
 @Pipe({ name: 'framesToWidth' })
@@ -24,6 +47,30 @@ class FramesToWidthPipe implements PipeTransform {
   }
 }
 
+/** Seconds as shown on IIIF items, to a tenth. */
+@Pipe({ name: 'seconds' })
+class SecondsPipe implements PipeTransform {
+  transform(value: number): string {
+    return String(Math.round(value * 10) / 10);
+  }
+}
+
+/** fluent key of an IIIF row's group */
+const groupKey = (row: TimelineItem[]) => {
+  switch (rowGroup(row)) {
+    case 'Models':
+      return 'k_sequence-editor-group-models';
+    case 'Lights':
+      return 'k_sequence-editor-group-lights';
+    case 'Audio':
+      return 'k_sequence-editor-group-audio';
+    case 'Comments':
+      return 'k_sequence-editor-group-comments';
+    default:
+      return 'k_sequence-editor-group-interactions';
+  }
+};
+
 @Component({
   selector: 'app-sequence-editor',
   imports: [
@@ -32,6 +79,7 @@ class FramesToWidthPipe implements PipeTransform {
     CdkDropList,
     CdkDropListGroup,
     FramesToWidthPipe,
+    SecondsPipe,
     MatIconModule,
     ButtonComponent,
     InputComponent,
@@ -47,32 +95,154 @@ class FramesToWidthPipe implements PipeTransform {
 export class SequenceEditorComponent {
   #overlay = inject(OverlayService);
   #dialog = inject(MatDialog);
+  #processing = inject(ProcessingService);
+  #translate = inject(TranslateService);
   service = inject(SequenceEditorService);
   playback = inject(PlaybackControllerService);
   isAnimationMode = computed(() => this.#overlay.sidenav()?.mode === 'animations');
-  isVisible = computed(() => this.#overlay.sidenav()?.open && this.isAnimationMode());
-  _invisibleStopRef = effect(() => {
-    const visible = this.isVisible();
-    if (!visible && this.playback.transport() !== 'stopped') {
-      this.playback.stop();
-    }
+  isVisible = computed(
+    () =>
+      this.#overlay.sidenav()?.open &&
+      this.isAnimationMode() &&
+      this.#processing.mode() === 'annotation',
+  );
+  iiif = inject(IIIFImportService);
+  player = inject(TimelinePlayerService);
+  isIIIFItem = isIIIFItem;
+  rowGroup = rowGroup;
+
+  /** the IIIF sequence is active: seconds, IIIF player, edits through editTiming */
+  isIIIF = this.service.isIIIFActive;
+  iiifDuration = computed(() => this.service.activeSequence()?.iiif?.duration);
+  /** zoom of the IIIF sequence; undefined: its duration */
+  secondsInView = signal<number | undefined>(undefined);
+  numFramesInView = signal(1000);
+  /** frames (normal sequences) or seconds (IIIF sequence) across the visible width */
+  unitsInView = computed(() =>
+    this.isIIIF() ? (this.secondsInView() ?? this.iiifDuration() ?? 10) : this.numFramesInView(),
+  );
+  isPlaying = computed(() =>
+    this.isIIIF() ? this.player.playing() : this.playback.transport() === 'playing',
+  );
+  isStopped = computed(() =>
+    this.isIIIF()
+      ? !this.player.playing() && this.player.time() === 0
+      : this.playback.transport() === 'stopped',
+  );
+  canEdit = computed(() => {
+    const item = this.service.selectedItem();
+    if (!item) return false;
+    if (item.kind === 'iiif-comment' && item.locked) return false;
+    if (item.kind === 'spacer' && item.rowOf?.locked) return false;
+    return true;
   });
 
-  numFramesInView = signal(1000);
   readonly #minFrames = 100;
   readonly #maxFrames = 5000;
 
+  _invisibleStopRef = effect(() => {
+    const visible = this.isVisible();
+    const iiif = this.isIIIF();
+    if (visible) return;
+    untracked(() => {
+      if (iiif) this.player.pause();
+      else if (this.playback.transport() !== 'stopped') this.playback.stop();
+    });
+  });
+
+  _resetZoom = effect(() => {
+    this.iiifDuration();
+    untracked(() => this.secondsInView.set(undefined));
+  });
+
+  /** Only one player runs: switching sequences stops or pauses the other one. */
+  _switchPlayers = effect(() => {
+    const iiif = this.isIIIF();
+    untracked(() => {
+      if (iiif && this.playback.transport() !== 'stopped') this.playback.stop();
+      if (!iiif) this.player.pause();
+    });
+  });
+
+  play() {
+    if (this.isIIIF()) this.player.play();
+    else {
+      this.player.pause();
+      this.playback.play();
+    }
+  }
+
+  pause() {
+    if (this.isIIIF()) this.player.pause();
+    else this.playback.pause();
+  }
+
+  stop() {
+    if (this.isIIIF()) this.player.stop();
+    else this.playback.stop();
+  }
+
+  /**
+   * Per row of the IIIF sequence: its label (its item's name) and, where it starts a new group
+   * (Models, Lights, …), the fluent key of that group's heading.
+   */
+  iiifRowHeaders = computed(() => {
+    const rows = this.service.timelines();
+    return rows.map((row, index) => ({
+      label: row.find(item => item.kind !== 'spacer')?.name ?? '',
+      group: index === 0 || rowGroup(row) !== rowGroup(rows[index - 1]) ? groupKey(row) : undefined,
+    }));
+  });
+
+  setIIIFDuration(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const seconds = Number(input.value);
+    if (input.value.trim() !== '' && seconds >= 0.1) {
+      this.iiif.editTiming(timing => setDuration(timing, seconds));
+    }
+    input.value = String(this.iiifDuration() ?? '');
+  }
+
+  removeIIIFTimeline() {
+    if (confirm(this.#translate.getTranslation('k_sequence-editor-iiif-remove-timeline-confirm'))) {
+      this.iiif.removeTimeline();
+    }
+  }
+
   zoomIn(): void {
+    if (this.isIIIF()) {
+      this.secondsInView.set(Math.max(1, this.unitsInView() / 1.4));
+      return;
+    }
     this.numFramesInView.update(v => Math.max(this.#minFrames, Math.round(v / 1.4)));
   }
 
   zoomOut(): void {
+    if (this.isIIIF()) {
+      this.secondsInView.set(Math.min(3600, this.unitsInView() * 1.4));
+      return;
+    }
     this.numFramesInView.update(v => Math.min(this.#maxFrames, Math.round(v * 1.4)));
   }
 
   onRowClick(event: MouseEvent, rowIndex: number): void {
     const rowEl = event.currentTarget as HTMLElement;
     const rect = rowEl.getBoundingClientRect();
+    if (this.isIIIF()) {
+      // Seconds from pixels: the rows can be wider than the view (zoomed in), so a ratio of the row
+      // width is wrong. One view is as wide as FramesToWidthPipe makes it; measure that exact CSS
+      // expression with a probe element so both always agree.
+      const probe = document.createElement('div');
+      probe.style.cssText =
+        'position:absolute;visibility:hidden;height:0;width:calc(100vw - var(--sidebar-width) - 32px)';
+      rowEl.parentElement?.appendChild(probe);
+      const viewWidth = probe.getBoundingClientRect().width;
+      probe.remove();
+      const x = event.clientX - rect.left - rowEl.clientLeft;
+      const seconds = viewWidth > 0 ? (x / viewWidth) * this.unitsInView() : 0;
+      this.player.seek(Math.max(0, Math.min(seconds, this.iiifDuration() ?? 0)));
+      return;
+    }
     const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const targetFrame = ratio * this.numFramesInView();
     this.playback.seekRow(rowIndex, targetFrame);
@@ -80,10 +250,14 @@ export class SequenceEditorComponent {
 
   isTimelineContainerScrollable = computed(() => {
     const timelines = this.service.timelines();
-    const totalDuration = timelines.reduce((sum, timeline) => {
-      return sum + timeline.reduce((timelineSum, item) => timelineSum + item.duration, 0);
-    }, 0);
-    return totalDuration > this.numFramesInView();
+    const longest = Math.max(
+      0,
+      ...timelines.map(timeline => timeline.reduce((sum, item) => sum + item.duration, 0)),
+    );
+    const total = this.isIIIF()
+      ? longest
+      : timelines.reduce((sum, t) => sum + t.reduce((s, item) => s + item.duration, 0), 0);
+    return total > this.unitsInView();
   });
 
   drop(event: CdkDragDrop<TimelineItem[]>) {
@@ -92,13 +266,20 @@ export class SequenceEditorComponent {
 
   async editItem() {
     const item = this.service.selectedItem();
-    if (!item) return;
-    const ref = this.#dialog.open<EditTimelineItemDialogComponent, TimelineItem, TimelineItem>(
+    if (!item || !this.canEdit()) return;
+    const ref = this.#dialog.open<
       EditTimelineItemDialogComponent,
-      { data: item },
-    );
+      TimelineItem,
+      EditTimelineItemResult
+    >(EditTimelineItemDialogComponent, { data: item });
     const result = await firstValueFrom(ref.afterClosed());
-    if (result) this.service.updateItem(result);
+    if (!result) return;
+    if ('iiif' in result) {
+      const change = timingChange(item as IIIFTimelineItem, result.iiif);
+      if (change) this.iiif.editTiming(change);
+      return;
+    }
+    this.service.updateItem(result);
   }
 
   duplicateItem() {

@@ -1,0 +1,26 @@
+@if (!hidden() && player.duration(); as duration) {
+  <div class="iiif-timeline-player" role="group" aria-label="Scene timeline">
+    @if (player.playing()) {
+      <button type="button" (click)="player.pause()" aria-label="Pause">
+        <mat-icon>pause</mat-icon>
+      </button>
+    } @else {
+      <button type="button" (click)="player.play()" aria-label="Play">
+        <mat-icon>play_arrow</mat-icon>
+      </button>
+    }
+    <button type="button" (click)="player.stop()" aria-label="Stop">
+      <mat-icon>stop</mat-icon>
+    </button>
+    <input
+      type="range"
+      min="0"
+      step="0.01"
+      [max]="duration"
+      [value]="player.time()"
+      (input)="onSeek($event)"
+      aria-label="Position in the scene"
+    />
+    <span class="time">{{ player.time() | formatClock }} / {{ duration | formatClock }}</span>
+  </div>
+}

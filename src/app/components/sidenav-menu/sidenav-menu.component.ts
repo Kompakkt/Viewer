@@ -5,6 +5,7 @@ import { FluentPipe } from '../../pipes/fluent.pipe';
 import { OverlayService } from '../../services/overlay/overlay.service';
 import { ProcessingService } from '../../services/processing/processing.service';
 import { EntityDescriptionService } from '../../services/entity-description/entity-description.service';
+import { IIIFImportService } from 'src/app/iiif/import.service';
 import { AnnotationService } from 'src/app/services/annotation/annotation.service';
 
 @Component({
@@ -20,6 +21,7 @@ import { AnnotationService } from 'src/app/services/annotation/annotation.servic
 })
 export class SidenavMenuComponent {
   #annotation = inject(AnnotationService);
+  iiif = inject(IIIFImportService);
   overlay = inject(OverlayService);
   processing = inject(ProcessingService);
   entityDescription = inject(EntityDescriptionService);

@@ -3,26 +3,127 @@
 <span class="title">
   {{ 'k_edit-timeline-item-dialog-name' | fluent: { name: timelineItem.name } }}
 </span>
-<span>
-  {{ 'k_edit-timeline-item-dialog-duration' | fluent: { duration: timelineItem.duration } }}
-</span>
 
 @switch (timelineItem.kind) {
   @case ('sequence') {
+    <span>
+      {{ 'k_edit-timeline-item-dialog-duration' | fluent: { duration: timelineItem.duration } }}
+    </span>
     <k-slide-toggle
       [label]="'k_edit-timeline-item-dialog-hold-label' | fluent"
       [(checked)]="holdEndState"
     ></k-slide-toggle>
   }
   @case ('spacer') {
+    @if (isIIIFSpacer) {
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-iiif-start-label' | fluent"
+        type="number"
+        [min]="0"
+        [max]="sceneDuration()"
+        [value]="'' + duration()"
+        (valueChange)="setNumber(duration, $event)"
+      ></k-input>
+      <k-button type="solid-transparent" (click)="duration.set(playhead())">
+        {{ 'k_edit-timeline-item-dialog-use-playhead' | fluent }} ({{ playhead() | formatClock }})
+      </k-button>
+    } @else {
+      <span>
+        {{ 'k_edit-timeline-item-dialog-duration' | fluent: { duration: timelineItem.duration } }}
+      </span>
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-new-duration-label' | fluent"
+        type="number"
+        [min]="1"
+        [max]="10000"
+        [value]="'' + duration()"
+        (valueChange)="duration.set(+$event)"
+      ></k-input>
+    }
+  }
+  @case ('iiif-presence') {
+    <k-slide-toggle
+      [label]="'k_edit-timeline-item-dialog-iiif-always-label' | fluent"
+      [(checked)]="always"
+    ></k-slide-toggle>
+    @if (!always()) {
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-iiif-start-s-label' | fluent"
+        type="number"
+        [min]="0"
+        [max]="sceneDuration()"
+        [value]="'' + start()"
+        (valueChange)="setNumber(start, $event)"
+      ></k-input>
+      <k-button type="solid-transparent" (click)="start.set(playhead())">
+        {{ 'k_edit-timeline-item-dialog-use-playhead' | fluent }} ({{ playhead() | formatClock }})
+      </k-button>
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-iiif-end-s-label' | fluent"
+        type="number"
+        [min]="0"
+        [max]="sceneDuration()"
+        [value]="'' + end()"
+        (valueChange)="setNumber(end, $event)"
+      ></k-input>
+      <k-button type="solid-transparent" (click)="untilTheEnd()">
+        {{ 'k_edit-timeline-item-dialog-iiif-until-end' | fluent }}
+      </k-button>
+    }
+  }
+  @case ('iiif-comment') {
     <k-input
-      [label]="'k_edit-timeline-item-dialog-new-duration-label' | fluent"
+      [label]="'k_edit-timeline-item-dialog-iiif-time-s-label' | fluent"
       type="number"
-      [min]="1"
-      [max]="10000"
-      [value]="'' + duration()"
-      (valueChange)="duration.set(+$event)"
+      [min]="0"
+      [max]="sceneDuration()"
+      [value]="time() === undefined ? '' : '' + time()"
+      (valueChange)="time.set(numberOf($event))"
     ></k-input>
+    <k-button type="solid-transparent" (click)="time.set(playhead())">
+      {{ 'k_edit-timeline-item-dialog-use-playhead' | fluent }} ({{ playhead() | formatClock }})
+    </k-button>
+    <k-button type="solid-transparent" (click)="time.set(undefined)">
+      {{ 'k_edit-timeline-item-dialog-iiif-no-time' | fluent }}
+    </k-button>
+    <k-slide-toggle
+      [label]="'k_edit-timeline-item-dialog-iiif-interval-label' | fluent"
+      [(checked)]="interval"
+    ></k-slide-toggle>
+    @if (interval()) {
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-iiif-start-s-label' | fluent"
+        type="number"
+        [min]="0"
+        [max]="sceneDuration()"
+        [value]="'' + start()"
+        (valueChange)="setNumber(start, $event)"
+      ></k-input>
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-iiif-end-s-label' | fluent"
+        type="number"
+        [min]="0"
+        [max]="sceneDuration()"
+        [value]="'' + end()"
+        (valueChange)="setNumber(end, $event)"
+      ></k-input>
+      <k-button type="solid-transparent" (click)="untilTheEnd()">
+        {{ 'k_edit-timeline-item-dialog-iiif-until-end' | fluent }}
+      </k-button>
+    }
+  }
+  @case ('iiif-interaction') {
+    <k-input
+      [label]="'k_edit-timeline-item-dialog-iiif-runs-at-label' | fluent"
+      type="number"
+      [min]="0"
+      [max]="sceneDuration()"
+      [value]="'' + start()"
+      (valueChange)="setNumber(start, $event)"
+    ></k-input>
+    <k-button type="solid-transparent" (click)="start.set(playhead())">
+      {{ 'k_edit-timeline-item-dialog-use-playhead' | fluent }} ({{ playhead() | formatClock }})
+    </k-button>
   }
 }
 

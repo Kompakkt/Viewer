@@ -8,9 +8,18 @@ import {
   type Vec3,
 } from './coordinates';
 import { NO_LANGUAGE } from './language';
+import { formatTimeFragment } from './time';
 import type { RGB } from './color';
 import type { DescriptiveProperties } from './metadata';
-import type { CameraProjection, IIIFTextBody, IIIFTransform, LightKind } from './model';
+import type {
+  AudioKind,
+  CameraProjection,
+  IIIFAudioSource,
+  IIIFTextBody,
+  IIIFTimeRange,
+  IIIFTransform,
+  LightKind,
+} from './model';
 import {
   kompakktLightDirection,
   modelTransformToIIIFTransforms,
@@ -39,12 +48,28 @@ export interface ExportModel {
   sourceId?: string;
   /** behavior: ["hidden"] (shown by an activating annotation) */
   hidden?: boolean;
+  /** `t=` of the target (exported only with `duration`) */
+  during?: IIIFTimeRange;
 }
 
 /** A show/hide step of an imported activating annotation; `sourceId` names a model or light. */
 export interface ExportActivationStep {
   sourceId: string;
   actions: string[];
+}
+
+/**
+ * An interactive activating annotation of an imported scene (see IIIFInteraction). All ids are
+ * those of the imported manifest: `sourceId` the activating annotation itself, `targets` models or
+ * comments, the steps' `sourceId` models, lights or other interactions.
+ */
+export interface ExportInteraction {
+  sourceId: string;
+  targets: string[];
+  disabled: boolean;
+  steps: Array<ExportActivationStep & { animation?: { name: string; speed?: number } }>;
+  /** runs when the playhead reaches it (`scene#t=…`, exported only with `duration`) */
+  at?: IIIFTimeRange;
 }
 
 /** A Canvas painted into the Scene (from an imported IIIF scene). All vectors in IIIF space. */
@@ -93,6 +118,32 @@ export interface ExportLight {
   intensity?: number;
   /** SpotLight: half angle in degrees */
   angle?: number;
+  /** `t=` of the target (exported only with `duration`) */
+  during?: IIIFTimeRange;
+}
+
+/** An audio emitter of an imported IIIF scene, IIIF space. */
+export interface ExportAudio {
+  kind: AudioKind;
+  /** id of the painting annotation in the imported manifest, for activating annotations */
+  sourceId?: string;
+  /** the Audio content resource */
+  source: IIIFAudioSource;
+  /** behavior: ["hidden"] */
+  hidden?: boolean;
+  label?: LanguageMap;
+  /** PointSelector of the target (PointAudio, SpotAudio) */
+  position?: Vec3;
+  /** SpotAudio: the point it is directed at */
+  lookAt?: Vec3;
+  transforms?: IIIFTransform[];
+  /** relative, 0..1 */
+  volume?: number;
+  /** SpotAudio: half angle in degrees */
+  angle?: number;
+  timeMode?: string;
+  /** `t=` of the target (exported only with `duration`) */
+  during?: IIIFTimeRange;
 }
 
 /** A comment as imported from a manifest, to export it again with its languages. */
@@ -102,9 +153,20 @@ export interface CommentSource {
   description: string;
   /** TextualBodies as in the imported manifest */
   bodies: IIIFTextBody[];
+  /**
+   * The comment targeted a painting annotation (`sourceId`, a model) and was anchored at `point`
+   * (IIIF space): while it stays there, it is exported targeting the model again.
+   */
+  anchor?: { sourceId: string; point: Vec3 };
+  /** PointSelector `instant` */
+  time?: number;
+  /** `t=` of the target */
+  during?: IIIFTimeRange;
 }
 
 export interface ManifestExportInput {
+  /** seconds: the Scene's duration (an imported Scene with a timeline) */
+  duration?: number;
   entityId: string;
   entityName: string;
   /** absolute URL of the model (single-model entities; ignored when `models` is given) */
@@ -135,6 +197,8 @@ export interface ManifestExportInput {
   cameraAlternatives?: ExportCamera[];
   /** Lights of an imported scene, exported before `settings.lights` (lights added in Kompakkt) */
   lights?: ExportLight[];
+  /** Audio emitters of an imported scene */
+  audio?: ExportAudio[];
   annotations: IAnnotation[];
   /**
    * Descriptive properties of the Manifest: summary, metadata, requiredStatement, rights, … (from
@@ -155,6 +219,11 @@ export interface ManifestExportInput {
    * Each step is exported as an activating annotation targeting the comment.
    */
   commentActivations?: Record<string, ExportActivationStep[]>;
+  /**
+   * Interactive activating annotations of an imported scene, exported as in the specification's
+   * light switch: one activating annotation per interaction with a List of steps as its body.
+   */
+  interactions?: ExportInteraction[];
   /** HTTP(S) viewer URL of the entity, used as manifest id */
   manifestId: string;
   /** HTTP(S) prefix for all other ids */
@@ -297,7 +366,10 @@ interface ExportContext {
   sceneId: string;
   sceneRef: Reference;
   warnings: string[];
-  /** Imported painting annotation id → id of the exported painting annotation (for activations) */
+  /**
+   * Imported annotation id → id of the exported annotation (painting annotations, comments and
+   * interactions), for activating annotations
+   */
   exportedIds: Map<string, string>;
 }
 
@@ -307,6 +379,38 @@ const placedAt = (ctx: ExportContext, p: Vec3) => ({
   source: ctx.sceneRef,
   selector: [pointSelector(p)],
 });
+
+/** A temporal FragmentSelector (media fragment `t=start,end`) */
+const timeSelector = (range: IIIFTimeRange) => ({
+  type: 'FragmentSelector',
+  conformsTo: 'http://www.w3.org/TR/media-frags/',
+  value: formatTimeFragment(range),
+});
+
+/**
+ * Target in the Scene: at a point and/or during an interval of its timeline (only in a Scene with a
+ * duration), as in the specification: a Scene URL fragment for an interval alone, a PointSelector
+ * (with its `instant`) and a temporal FragmentSelector otherwise.
+ */
+const placedIn = (
+  ctx: ExportContext,
+  position: Vec3 | undefined,
+  during?: IIIFTimeRange,
+  instant?: number,
+) => {
+  const time = ctx.input.duration ? during : undefined;
+  const at = ctx.input.duration ? instant : undefined;
+  if (!position && !time) return ctx.sceneRef;
+  if (!position) return { id: `${ctx.sceneId}#${formatTimeFragment(time!)}`, type: 'Scene' };
+  return {
+    type: 'SpecificResource' as const,
+    source: ctx.sceneRef,
+    selector: [
+      { ...pointSelector(position), ...(at !== undefined ? { instant: at } : {}) },
+      ...(time ? [timeSelector(time)] : []),
+    ],
+  };
+};
 
 /** Returns undefined (and the caller warns) if the camera vectors are incomplete. */
 const cameraAnnotation = (
@@ -396,7 +500,7 @@ const exportModels = (ctx: ExportContext): Annotation[] => {
       body: transforms.length
         ? { type: 'SpecificResource', source: modelResource, transform: transforms }
         : modelResource,
-      target: position ? placedAt(ctx, position) : ctx.sceneRef,
+      target: placedIn(ctx, position, model.during),
     };
   });
 };
@@ -555,10 +659,73 @@ const exportImportedLights = (ctx: ExportContext): Annotation[] =>
       body: transforms.length
         ? { type: 'SpecificResource', source: resource, transform: transforms }
         : resource,
-      target:
-        type !== 'AmbientLight' && light.position
-          ? placedAt(ctx, round6Vec(light.position))
-          : ctx.sceneRef,
+      target: placedIn(
+        ctx,
+        type !== 'AmbientLight' && light.position ? round6Vec(light.position) : undefined,
+        light.during,
+      ),
+    };
+  });
+
+const IIIF_AUDIO_TYPES: Record<AudioKind, string> = {
+  ambient: 'AmbientAudio',
+  point: 'PointAudio',
+  spot: 'SpotAudio',
+};
+
+/**
+ * An imported scene's audio emitters, as in the manifest: AmbientAudio targets the Scene,
+ * PointAudio and SpotAudio a point of it.
+ */
+const exportAudio = (ctx: ExportContext): Annotation[] =>
+  (ctx.input.audio ?? []).map((audio, index) => {
+    const annotationId = `${ctx.sceneId}/anno/audio/${index + 1}`;
+    if (audio.sourceId) ctx.exportedIds.set(audio.sourceId, annotationId);
+    const { id, format, duration, label } = audio.source;
+    const volume =
+      audio.volume !== undefined && Number.isFinite(audio.volume)
+        ? Math.min(1, Math.max(0, audio.volume))
+        : undefined;
+    const resource = {
+      id: `${annotationId}/emitter`,
+      type: IIIF_AUDIO_TYPES[audio.kind],
+      ...(audio.label ? { label: audio.label } : {}),
+      source: {
+        id,
+        type: 'Audio',
+        ...(format ? { format } : {}),
+        ...(duration !== undefined ? { duration } : {}),
+        ...(label ? { label } : {}),
+      },
+      ...(volume !== undefined
+        ? {
+            volume: {
+              type: 'Quantity',
+              quantityValue: volume,
+              unit: 'relative',
+            } satisfies Quantity,
+          }
+        : {}),
+      ...(audio.kind === 'spot' && audio.angle !== undefined ? { angle: audio.angle } : {}),
+      ...(audio.kind === 'spot' && audio.lookAt
+        ? { lookAt: pointSelector(round6Vec(audio.lookAt)) }
+        : {}),
+    };
+    const transforms = iiifTransforms(audio.transforms);
+    return {
+      id: annotationId,
+      type: 'Annotation',
+      motivation: ['painting'],
+      ...(audio.hidden ? { behavior: ['hidden'] } : {}),
+      ...(audio.timeMode ? { timeMode: audio.timeMode } : {}),
+      body: transforms.length
+        ? { type: 'SpecificResource', source: resource, transform: transforms }
+        : resource,
+      target: placedIn(
+        ctx,
+        audio.kind !== 'ambient' && audio.position ? round6Vec(audio.position) : undefined,
+        audio.during,
+      ),
     };
   });
 
@@ -663,6 +830,7 @@ const exportComments = (ctx: ExportContext) => {
       }
       const key = uniqueKey(rawId, index, position + 1);
       const commentId = `${sceneId}/comment/${key}`;
+      if (rawId !== undefined && rawId !== null) ctx.exportedIds.set(String(rawId), commentId);
       const content = annotation.body?.content;
       const title = content?.title ?? '';
       const description = content?.description;
@@ -733,6 +901,17 @@ const exportComments = (ctx: ExportContext) => {
         !!source?.bodies.length &&
         source.title === title &&
         source.description === (description ?? '');
+      const point = pointToIIIF(toVec3(referencePoint));
+      const anchorId =
+        source?.anchor && samePoint(source.anchor.point, point)
+          ? ctx.exportedIds.get(source.anchor.sourceId)
+          : undefined;
+      if (anchorId && (source?.time !== undefined || source?.during)) {
+        const when = source.during ? formatTimeFragment(source.during) : `t=${source.time}`;
+        warnings.push(
+          `Comment ${label0} is anchored on an annotation; its time (${when}) cannot be exported`,
+        );
+      }
       comments.push({
         id: commentId,
         type: 'Annotation',
@@ -745,11 +924,90 @@ const exportComments = (ctx: ExportContext) => {
               format: 'text/markdown',
               label: { [NO_LANGUAGE]: [title] },
             },
-        target: placedAt(ctx, pointToIIIF(toVec3(referencePoint))),
+        target: anchorId
+          ? { id: anchorId, type: 'Annotation' }
+          : placedIn(ctx, point, source?.during, source?.time),
         ...(scope ? { scope } : {}),
       });
     });
   return { cameras, comments, activations };
+};
+
+/** Points closer than this (in Scene units) count as the same, e.g. an unmoved comment. */
+const POINT_TOLERANCE = 1e-6;
+const samePoint = (a: Vec3, b: Vec3) =>
+  Math.abs(a.x - b.x) <= POINT_TOLERANCE &&
+  Math.abs(a.y - b.y) <= POINT_TOLERANCE &&
+  Math.abs(a.z - b.z) <= POINT_TOLERANCE;
+
+/**
+ * Interactive activating annotations, as in the specification's light switch: one per interaction,
+ * targeting its models and comments, with a List of steps (SpecificResources with `action` and, for
+ * animations, an AnimationSelector) as body. Steps and targets on resources that were not exported
+ * are skipped with a warning. Run after the models, lights and comments got their ids.
+ */
+const exportInteractions = (ctx: ExportContext): Annotation[] => {
+  const interactions = ctx.input.interactions ?? [];
+  // Ids first: interactions enable and disable each other (and themselves).
+  interactions.forEach((interaction, index) =>
+    ctx.exportedIds.set(interaction.sourceId, `${ctx.sceneId}/interaction/${index + 1}`),
+  );
+  return interactions.flatMap(interaction => {
+    const id = ctx.exportedIds.get(interaction.sourceId)!;
+    const exported = (sourceId: string, what: string) => {
+      const exportedId = ctx.exportedIds.get(sourceId);
+      if (!exportedId) {
+        ctx.warnings.push(
+          `Interaction ${interaction.sourceId}: ${what} ${sourceId} was not exported, skipped`,
+        );
+      }
+      return exportedId;
+    };
+    const targets = interaction.targets
+      .map(target => exported(target, 'target'))
+      .filter((target): target is string => target !== undefined);
+    const at = ctx.input.duration ? interaction.at : undefined;
+    if (!targets.length && !at) {
+      ctx.warnings.push(`Interaction ${interaction.sourceId}: no exported target, skipped`);
+      return [];
+    }
+    const items = interaction.steps.flatMap((step, index) => {
+      const source = exported(step.sourceId, 'step on');
+      if (!source) return [];
+      return [
+        {
+          id: `${id}/body/${index + 1}`,
+          type: 'SpecificResource' as const,
+          source: { id: source, type: 'Annotation' },
+          ...(step.animation
+            ? {
+                selector: [
+                  {
+                    type: 'AnimationSelector',
+                    value: step.animation.name,
+                    ...(step.animation.speed !== undefined ? { speed: step.animation.speed } : {}),
+                  },
+                ],
+              }
+            : {}),
+          action: step.actions,
+        },
+      ];
+    });
+    const targetRefs: Reference[] = [
+      ...targets.map(target => ({ id: target, type: 'Annotation' })),
+      ...(at ? [{ id: `${ctx.sceneId}#${formatTimeFragment(at)}`, type: 'Scene' }] : []),
+    ];
+    const annotation: Annotation = {
+      id,
+      type: 'Annotation',
+      motivation: ['activating'],
+      ...(interaction.disabled ? { behavior: ['disabled'] } : {}),
+      target: targetRefs.length === 1 ? targetRefs[0] : targetRefs,
+      body: { id: `${id}/body`, type: 'List', items },
+    };
+    return [annotation];
+  });
 };
 
 export const exportManifest = (input: ManifestExportInput): ManifestExportResult => {
@@ -774,18 +1032,21 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
   const camera = exportDefaultCamera(ctx);
   const importedLights = exportImportedLights(ctx);
   const settingsLights = exportSettingsLights(ctx);
+  const audio = exportAudio(ctx);
   const { cameras, comments, activations } = exportComments(ctx);
+  const interactions = exportInteractions(ctx);
   const painting = [
     ...models,
     ...canvases.painting,
     ...(camera ? [camera] : []),
     ...importedLights,
     ...settingsLights,
+    ...audio,
     ...cameras,
   ];
 
   // The 4.0 schema requires an id on every SpecificResource (as in the IIIF 3D examples).
-  [...painting, ...comments, ...activations].forEach(withSpecificResourceIds);
+  [...painting, ...comments, ...activations, ...interactions].forEach(withSpecificResourceIds);
 
   const label = { [NO_LANGUAGE]: [input.entityName] };
   const scene: Scene = {
@@ -795,9 +1056,14 @@ export const exportManifest = (input: ManifestExportInput): ManifestExportResult
     items: [{ id: `${sceneId}/page/1`, type: 'AnnotationPage', items: painting }],
   };
   if (settings.background?.color) scene.backgroundColor = rgbToHex(settings.background.color);
-  if (comments.length) {
+  if (input.duration) scene.duration = input.duration;
+  if (comments.length || interactions.length) {
     scene.annotations = [
-      { id: `${sceneId}/comments`, type: 'AnnotationPage', items: [...comments, ...activations] },
+      {
+        id: `${sceneId}/comments`,
+        type: 'AnnotationPage',
+        items: [...comments, ...activations, ...interactions],
+      },
     ];
   }
 
