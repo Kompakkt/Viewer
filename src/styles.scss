@@ -329,3 +329,14 @@ color-chrome {
     outline: 1px solid #4a5b6c;
   }
 }
+
+// k-select does not limit the height of its list; the IIIF example list has about 50 entries
+app-dialog-iiif-import k-select div.dropdown {
+  max-height: 50vh;
+  overflow-y: auto;
+
+  // the list is a flex column: keep the options at their height so the list scrolls
+  k-menu-option {
+    flex-shrink: 0;
+  }
+}

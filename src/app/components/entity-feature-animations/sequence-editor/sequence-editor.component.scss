@@ -260,15 +260,8 @@ div.iiif.item {
   }
 }
 
-label.iiif-duration {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-small);
-
-  input {
-    width: 5em;
-  }
+k-input.iiif-duration {
+  width: 7em;
 }
 
 p.iiif-empty {

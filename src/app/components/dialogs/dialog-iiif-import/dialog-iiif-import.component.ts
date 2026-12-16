@@ -1,6 +1,13 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
-import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
+import {
+  ButtonComponent,
+  ButtonRowComponent,
+  InputComponent,
+  MenuOptionComponent,
+  SelectComponent,
+  TextareaComponent,
+} from '@kompakkt/komponents';
 import { EXAMPLE_MANIFEST_GROUPS } from '../../../iiif/example-manifests';
 import { IIIFExportService } from '../../../iiif/export.service';
 import { IIIFImportService } from '../../../iiif/import.service';
@@ -13,7 +20,15 @@ import { FluentPipe } from '../../../pipes/fluent.pipe';
   selector: 'app-dialog-iiif-import',
   templateUrl: './dialog-iiif-import.component.html',
   styleUrls: ['./dialog-iiif-import.component.scss'],
-  imports: [ButtonComponent, ButtonRowComponent, FluentPipe],
+  imports: [
+    ButtonComponent,
+    ButtonRowComponent,
+    InputComponent,
+    MenuOptionComponent,
+    SelectComponent,
+    TextareaComponent,
+    FluentPipe,
+  ],
 })
 export class DialogIiifImportComponent {
   // Optional so the component also works when embedded outside a MatDialog
@@ -52,8 +67,7 @@ export class DialogIiifImportComponent {
     }
   }
 
-  onExampleManifestSelect(event: Event) {
-    const value = (event.target as HTMLSelectElement).value;
+  onExampleManifestSelect(value: string) {
     const selected = this.exampleManifestGroups
       .flatMap(group => group.manifests)
       .find(ex => ex.value === value);

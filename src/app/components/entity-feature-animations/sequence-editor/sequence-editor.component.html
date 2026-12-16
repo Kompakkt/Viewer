@@ -79,18 +79,19 @@
 
   <div class="top-row-divider"></div>
   @if (isIIIF()) {
-    <label class="iiif-duration">
-      {{ 'k_sequence-editor-iiif-duration-label' | fluent }}
-      <input
-        type="number"
-        min="0.1"
-        step="0.1"
-        [value]="iiifDurationText()"
-        [disabled]="!iiifDuration()"
-        (input)="iiifDurationText.set($any($event.target).value)"
-        (change)="applyIIIFDuration()"
-      />
-    </label>
+    <!-- applied on Enter or when the field loses focus, not on every keystroke -->
+    <k-input
+      class="iiif-duration"
+      floatingLabel
+      type="number"
+      [label]="'k_sequence-editor-iiif-duration-label' | fluent"
+      [min]="0.1"
+      [value]="iiifDurationText()"
+      [disabled]="!iiifDuration()"
+      (valueChange)="iiifDurationText.set($event)"
+      (keydown.enter)="applyIIIFDuration()"
+      (touch)="applyIIIFDuration()"
+    />
 
     <k-button
       icon-button

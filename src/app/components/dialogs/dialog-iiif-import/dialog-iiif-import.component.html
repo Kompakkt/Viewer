@@ -22,30 +22,32 @@
 
   <section>
     <h2>{{ 'k_dialog-iiif-import-examples-heading' | fluent }}</h2>
-    <select (change)="onExampleManifestSelect($event)">
-      <option value="" selected disabled>
-        {{ 'k_dialog-iiif-import-examples-placeholder' | fluent }}
-      </option>
+    <k-select
+      [placeholder]="'k_dialog-iiif-import-examples-placeholder' | fluent"
+      (valueChange)="onExampleManifestSelect($event)"
+    >
       @for (group of exampleManifestGroups; track group.label) {
-        <optgroup [label]="group.label">
-          @for (ex of group.manifests; track ex.value) {
-            <option [value]="ex.value" [disabled]="!ex.url">{{ ex.label }}</option>
-          }
-        </optgroup>
+        <!-- k-select has no option groups: a disabled option heads each group -->
+        <k-menu-option class="group-label" disabled="">{{ group.label }}</k-menu-option>
+        @for (ex of group.manifests; track ex.value) {
+          <k-menu-option [value]="ex.value" [disabled]="ex.url ? undefined : ''">
+            {{ ex.label }}
+          </k-menu-option>
+        }
       }
-    </select>
+    </k-select>
   </section>
 
   <section>
     <h2>{{ 'k_dialog-iiif-import-url-heading' | fluent }}</h2>
-    <textarea
-      class="url-field"
-      rows="1"
-      wrap="off"
+    <k-input
+      type="url"
+      [label]="'k_dialog-iiif-import-url-label' | fluent"
       placeholder="https://example.org/iiif/manifest.json"
       [value]="manifestUrl()"
-      (input)="manifestUrl.set($any($event.target).value)"
-    ></textarea>
+      (valueChange)="manifestUrl.set($event)"
+      (keydown.enter)="importFromUrl()"
+    />
     <k-button-row>
       <k-button type="solid-primary" (click)="importFromUrl()" [disabled]="isImportingUrl()">
         {{
@@ -58,15 +60,22 @@
 
   <section>
     <h2>{{ 'k_dialog-iiif-import-file-heading' | fluent }}</h2>
+    <!-- komponents has no file field: a k-button opens the hidden native one -->
     <input
       #fileInput
+      hidden
       type="file"
       accept=".json,.jsonld,application/json,application/ld+json"
       (change)="onManifestFileSelected($event)"
     />
-    @if (manifestFile(); as file) {
-      <p class="filename">{{ file.name }}</p>
-    }
+    <k-button-row>
+      <k-button type="outlined-primary" (click)="fileInput.click()" [disabled]="isImportingFile()">
+        {{ 'k_dialog-iiif-import-file-choose' | fluent }}
+      </k-button>
+      <span class="filename">
+        {{ manifestFile()?.name ?? ('k_dialog-iiif-import-file-none' | fluent) }}
+      </span>
+    </k-button-row>
     <k-button-row>
       <k-button
         type="solid-primary"
@@ -85,13 +94,13 @@
 
   <section>
     <h2>{{ 'k_dialog-iiif-import-json-heading' | fluent }}</h2>
-    <textarea
-      rows="8"
-      wrap="off"
+    <k-textarea
+      min-rows="8"
+      [label]="'k_dialog-iiif-import-json-label' | fluent"
       [placeholder]="'k_dialog-iiif-import-json-placeholder' | fluent"
       [value]="manifestJsonText()"
-      (input)="manifestJsonText.set($any($event.target).value)"
-    ></textarea>
+      (valueChange)="manifestJsonText.set($event)"
+    />
     <k-button-row>
       <k-button type="solid-primary" (click)="importFromJsonText()">{{
         'k_dialog-iiif-import-json-button' | fluent

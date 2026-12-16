@@ -110,6 +110,8 @@ k_dialog-iiif-import-example-error = Das Beispielmanifest konnte nicht geladen w
 
 k_dialog-iiif-import-url-heading = Von URL
 
+k_dialog-iiif-import-url-label = Manifest-URL
+
 k_dialog-iiif-import-url-button = URL importieren
 
 k_dialog-iiif-import-url-error = Das Manifest konnte nicht von der URL geladen werden.
@@ -120,11 +122,17 @@ k_dialog-iiif-import-file-heading = Aus Datei
 
 k_dialog-iiif-import-file-button = Datei importieren
 
+k_dialog-iiif-import-file-choose = Datei auswählen
+
+k_dialog-iiif-import-file-none = Keine Datei ausgewählt
+
 k_dialog-iiif-import-file-error = Die Manifestdatei konnte nicht importiert werden.
 
 k_dialog-iiif-import-file-invalid-json = „{ $name }“ ist keine gültige JSON-Datei.
 
 k_dialog-iiif-import-json-heading = Aus JSON
+
+k_dialog-iiif-import-json-label = Manifest-JSON
 
 k_dialog-iiif-import-json-placeholder = IIIF-3D-Manifest als JSON hier einfügen
 
