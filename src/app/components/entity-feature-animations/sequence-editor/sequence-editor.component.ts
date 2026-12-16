@@ -11,12 +11,12 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 import { pxToUnits } from 'src/app/services/playback/playback-math';
+import { placeItem, snapStart, type Placed } from 'src/app/services/playback/track-math';
 import { PlaybackControllerService } from 'src/app/services/playback/playback-controller.service';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -47,6 +47,23 @@ import {
   type EditTimelineItemResult,
 } from '../edit-timeline-item-dialog/edit-timeline-item-dialog.component';
 import { firstValueFrom } from 'rxjs';
+
+/** pointer movement before a press becomes a drag */
+const DRAG_THRESHOLD_PX = 4;
+/** distance within which a dragged item snaps to an edge or the playhead */
+const SNAP_PX = 8;
+
+/** An item being dragged: where it was grabbed and where it would land (null: no room there) */
+type ItemDrag = {
+  id: string;
+  duration: number;
+  startAtDown: number;
+  xAtDown: number;
+  yAtDown: number;
+  moved: boolean;
+  row: number;
+  start: number | null;
+};
 
 /** CSS width of one view of the timeline: what numFramesInView (or secondsInView) spans */
 const VIEW_WIDTH = '(100vw - var(--sidebar-width) - 32px)';
@@ -86,9 +103,6 @@ const groupKey = (row: TimelineItem[]) => {
   selector: 'app-sequence-editor',
   imports: [
     FluentPipe,
-    CdkDrag,
-    CdkDropList,
-    CdkDropListGroup,
     FramesToWidthPipe,
     SecondsPipe,
     MatIconModule,
@@ -101,6 +115,7 @@ const groupKey = (row: TimelineItem[]) => {
     SequenceRulerComponent,
   ],
   templateUrl: './sequence-editor.component.html',
+  host: { '(document:keydown.escape)': 'cancelDrag()' },
 
   styleUrl: './sequence-editor.component.scss',
 })
@@ -255,6 +270,93 @@ export class SequenceEditorComponent {
   /** CSS width of one view of the timeline, measured by the probe in the template */
   viewWidthCss = `calc${VIEW_WIDTH}`;
   private viewWidthProbe = viewChild<ElementRef<HTMLElement>>('viewWidthProbe');
+  readonly drag = signal<ItemDrag | null>(null);
+  /** Set after a drag: the click that follows it must not select or seek. */
+  #suppressClick = false;
+
+  /** Click on an item: selects the current object with its id, except right after a drag. */
+  onItemClick(item: TimelineItem): void {
+    if (this.#suppressClick) {
+      this.#suppressClick = false;
+      return;
+    }
+    this.service.selectItemById(item.id);
+  }
+
+  onItemPointerDown(event: PointerEvent, item: TimelineItem): void {
+    this.#suppressClick = false;
+    if (this.isIIIF() || event.button !== 0 || !('start' in item)) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.drag.set({
+      id: item.id,
+      duration: item.duration,
+      startAtDown: item.start,
+      xAtDown: event.clientX,
+      yAtDown: event.clientY,
+      moved: false,
+      row: this.service.rowOf(item.id),
+      start: item.start,
+    });
+  }
+
+  onItemPointerMove(event: PointerEvent): void {
+    const drag = this.drag();
+    if (!drag) return;
+    const dx = event.clientX - drag.xAtDown;
+    const dy = event.clientY - drag.yAtDown;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    const rowEl = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('.timeline[data-row]');
+    const row = rowEl ? Number(rowEl.dataset['row']) : drag.row;
+    const units = (px: number) => pxToUnits(px, this.#viewWidth(), this.unitsInView());
+    let wanted = drag.startAtDown + units(dx);
+    if (!event.shiftKey) {
+      wanted = snapStart(wanted, drag.duration, this.#snapTargets(drag.id), units(SNAP_PX));
+    }
+    const track = (this.service.timelines()[row] ?? []) as Placed[];
+    this.drag.set({
+      ...drag,
+      moved: true,
+      row,
+      start: placeItem(track, drag.duration, wanted, drag.id),
+    });
+  }
+
+  onItemPointerUp(event: PointerEvent): void {
+    const drag = this.drag();
+    if (!drag) return;
+    (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
+    this.drag.set(null);
+    if (drag.moved) {
+      this.#suppressClick = true;
+      // the click (if any) follows in the same task; touch drags send none
+      setTimeout(() => (this.#suppressClick = false));
+    }
+    if (drag.moved && drag.start !== null) this.service.moveItem(drag.id, drag.row, drag.start);
+  }
+
+  /** Escape: the item stays where it was. */
+  cancelDrag(): void {
+    this.drag.set(null);
+  }
+
+  /** Arrow keys move the item by a frame, with Shift by 10. */
+  onItemKeyDown(event: KeyboardEvent, item: TimelineItem): void {
+    if (this.isIIIF() || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 10 : 1;
+    this.service.nudgeItem(item.id, event.key === 'ArrowLeft' ? -step : step);
+  }
+
+  /** Edges of all other items, the playhead and 0. */
+  #snapTargets(id: string): number[] {
+    const edges = (this.service.timelines().flat() as Placed[])
+      .filter(item => item.id !== id)
+      .flatMap(item => [item.start, item.start + item.duration]);
+    return [0, this.playback.time(), ...edges];
+  }
+
   /** pixels of one view of the timeline (as wide as FramesToWidthPipe makes unitsInView) */
   #viewWidth = signal(0);
   _observeViewWidth = effect(onCleanup => {
@@ -287,6 +389,10 @@ export class SequenceEditorComponent {
    * can be wider than the view (zoomed in).
    */
   onRowClick(event: MouseEvent): void {
+    if (this.#suppressClick) {
+      this.#suppressClick = false;
+      return;
+    }
     if (!this.isIIIF() && (event.target as HTMLElement).closest('.item')) return;
     const rowEl = event.currentTarget as HTMLElement;
     const rect = rowEl.getBoundingClientRect();
@@ -306,23 +412,17 @@ export class SequenceEditorComponent {
   }
 
   isTimelineContainerScrollable = computed(() => {
-    const timelines = this.service.timelines();
-    const longest = Math.max(
-      0,
-      ...timelines.map(timeline => timeline.reduce((sum, item) => sum + item.duration, 0)),
-    );
-    const total = this.isIIIF()
-      ? longest
-      : timelines.reduce((sum, t) => sum + t.reduce((s, item) => s + item.duration, 0), 0);
-    return total > this.unitsInView();
+    const longest = this.isIIIF()
+      ? Math.max(
+          0,
+          ...this.service.timelines().map(t => t.reduce((sum, it) => sum + it.duration, 0)),
+        )
+      : this.playback.length();
+    return longest > this.unitsInView();
   });
 
-  drop(event: CdkDragDrop<TimelineItem[]>) {
-    this.service.moveItem(event);
-  }
-
   async editItem() {
-    const item = this.service.selectedItem();
+    const item = this.service.currentSelectedItem();
     if (!item || !this.canEdit()) return;
     const ref = this.#dialog.open<
       EditTimelineItemDialogComponent,
@@ -340,7 +440,7 @@ export class SequenceEditorComponent {
   }
 
   duplicateItem() {
-    const item = this.service.selectedItem();
+    const item = this.service.currentSelectedItem();
     if (!item) return;
     this.service.duplicateItem(item);
   }

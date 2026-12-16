@@ -10,7 +10,7 @@ import type { IIIFItemEdit } from 'src/app/iiif/iiif-sequence';
 import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { FormatClockPipe } from 'src/app/pipes/format-clock.pipe';
-import { TimelineItem } from 'src/app/services/sequence-editor.service';
+import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 
 /** What the dialog closes with: the changed item, or for the IIIF sequence the edit to apply */
 export type EditTimelineItemResult = TimelineItem | { iiif: IIIFItemEdit };
@@ -36,6 +36,7 @@ export class EditTimelineItemDialogComponent {
   kind = this.timelineItem.kind;
   #ref = inject(MatDialogRef<EditTimelineItemDialogComponent, EditTimelineItemResult>);
   #player = inject(TimelinePlayerService);
+  #sequences = inject(SequenceEditorService);
   /** seconds of the playhead (IIIF items) */
   playhead = computed(() => round(this.#player.time()));
   sceneDuration = computed(() => this.#player.duration() ?? 0);
@@ -57,6 +58,15 @@ export class EditTimelineItemDialogComponent {
   );
   interval = signal(this.timelineItem.kind === 'iiif-comment' && this.timelineItem.interval);
 
+  /** items of a normal sequence: the start and duration fit between the neighbours */
+  fits = computed(
+    () =>
+      this.isIIIFSpacer ||
+      !(this.kind === 'sequence' || this.kind === 'spacer') ||
+      ((this.kind !== 'spacer' || this.duration() >= 1) &&
+        this.#sequences.canPlace(this.timelineItem.id, this.start(), this.duration())),
+  );
+
   /** a number field: empty leaves undefined */
   numberOf(value: string): number | undefined {
     return value.trim() === '' ? undefined : Number(value);
@@ -77,6 +87,7 @@ export class EditTimelineItemDialogComponent {
   }
 
   save() {
+    if (!this.fits()) return;
     const item = this.timelineItem;
     const range = { start: this.start(), end: this.end() };
     switch (item.kind) {
@@ -95,12 +106,13 @@ export class EditTimelineItemDialogComponent {
         if (this.isIIIFSpacer) {
           this.#ref.close({ iiif: { kind: 'spacer', duration: this.duration() } });
         } else {
-          this.#ref.close({ ...item, duration: this.duration() });
+          this.#ref.close({ ...item, start: this.start(), duration: this.duration() });
         }
         return;
       case 'sequence':
         this.#ref.close({
           ...item,
+          start: this.start(),
           duration: this.duration(),
           holdEndState: this.holdEndState(),
           reverse: this.reverse(),

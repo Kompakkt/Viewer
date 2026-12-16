@@ -2,7 +2,8 @@ import { computed, effect, Service, inject, signal, untracked } from '@angular/c
 import { AnimationGroup } from '@babylonjs/core';
 import { AnimationService } from '../animation/animation.service';
 import { Sequence, SequenceEditorService, TimelineItem } from '../sequence-editor.service';
-import { Direction, itemFrameRange, trackPosition } from './playback-math';
+import { Direction, itemFrameRange } from './playback-math';
+import { trackEnd, trackPosition, type Placed } from './track-math';
 
 export type TransportState = 'stopped' | 'playing' | 'paused';
 
@@ -20,9 +21,8 @@ export class PlaybackControllerService {
   readonly transport = signal<TransportState>('stopped');
   /** the one time of the sequence, in frames */
   readonly time = signal(0);
-  readonly rowTotals = computed(() =>
-    this.#seq.timelines().map(row => row.reduce((s, it) => s + it.duration, 0)),
-  );
+  /** where each track ends */
+  readonly rowTotals = computed(() => this.#seq.timelines().map(row => trackEnd(row as Placed[])));
   /** length of the sequence: its longest track */
   readonly length = computed(() => Math.max(0, ...this.rowTotals()));
   /** where each track stands: the time, or its end when the track is shorter */
@@ -105,8 +105,9 @@ export class PlaybackControllerService {
   }
 
   stop(): void {
-    this.forEachActiveSequence(group => this.resetGroup(group));
-    this.resetPosedGroups();
+    // all groups, not only the playing ones: items left into a gap or at a track's end keep
+    // their end pose until here
+    this.resetAllGroups();
     this.playingRowItem = this.#seq.timelines().map(() => null);
     this.time.set(0);
     this.cancelRaf();
@@ -129,14 +130,7 @@ export class PlaybackControllerService {
     timelines.forEach((_, row) => this.stopPrev(row));
     // Reset every group once, so later items (and other tracks) don't keep an earlier pose.
     // Groups posed earlier are included, also those no item uses any more.
-    const groups = new Set<AnimationGroup>(this.#posedGroups);
-    this.#posedGroups.clear();
-    for (const row of timelines) {
-      for (const item of row) {
-        if (item.kind === 'sequence' && item.animationGroup) groups.add(item.animationGroup);
-      }
-    }
-    groups.forEach(group => this.resetGroup(group));
+    this.resetAllGroups();
     this.time.set(time);
     // Merge the tracks: a frame from any track wins over a reset, the later track wins between
     // frames. Groups left at `null` stay reset.
@@ -185,6 +179,8 @@ export class PlaybackControllerService {
     const times = this.trackTimes();
     for (let r = 0; r < times.length; r++) {
       if (this.isRowRunning(r, times[r])) this.enterItemAt(r, times[r]);
+      // The track ran out while others go on: its last item is left like an item before a gap.
+      else if (this.playingRowItem[r] != null) this.stopPrev(r);
     }
     const ended = direction === 1 ? time >= length : time <= 0;
     if (ended) {
@@ -214,30 +210,29 @@ export class PlaybackControllerService {
   /** Starts the item under `time` when it is not the one playing in that row. */
   private enterItemAt(row: number, time: number): void {
     const span = this.spanAt(row, time);
+    if (!span.item) {
+      if (this.playingRowItem[row] != null) this.dispatchItemChange(row, time, span);
+      return;
+    }
     if (
-      span.item &&
-      (span.item.id !== this.playingRowItem[row] ||
-        this.playingRowDirection[row] !== this.direction())
+      span.item.id !== this.playingRowItem[row] ||
+      this.playingRowDirection[row] !== this.direction()
     ) {
       this.dispatchItemChange(row, time, span);
     }
   }
 
   private rewindAndContinue(): void {
-    this.forEachActiveSequence(group => this.resetGroup(group));
+    this.resetAllGroups();
     this.restartAt(this.direction() === 1 ? 0 : this.length());
     this.lastTimestamp = null;
     this.rafHandle = requestAnimationFrame(this.tick);
   }
 
-  /** The item of a row under `time` in the current direction (see trackPosition). */
+  /** The item of a row under `time` in the current direction; none in a gap (see trackPosition). */
   private spanAt(row: number, time: number): ItemSpan {
-    const items = this.#seq.timelines()[row] ?? [];
-    const position = trackPosition(
-      items.map(item => item.duration),
-      time,
-      this.direction(),
-    );
+    const items = (this.#seq.timelines()[row] ?? []) as (TimelineItem & Placed)[];
+    const position = trackPosition(items, time, this.direction());
     if (!position) return { item: null as never, startFrame: 0, endFrame: 0 };
     const item = items[position.index];
     return { item, startFrame: position.start, endFrame: position.start + item.duration };
@@ -278,12 +273,21 @@ export class PlaybackControllerService {
     }
   }
 
+  /**
+   * Leaves the item playing in `row`: stops its group (and resets it unless it holds its end
+   * state). When another row is playing an item of the same group, the group now belongs to that
+   * row: only this row's entry is cleared and the group is left running.
+   */
   private stopPrev(row: number): void {
     const id = this.playingRowItem[row];
     if (id == null) return;
     const timelines = this.#seq.timelines();
     const prev = timelines[row]?.find(it => it.id === id);
-    if (prev?.kind === 'sequence' && prev.animationGroup) {
+    if (
+      prev?.kind === 'sequence' &&
+      prev.animationGroup &&
+      !this.groupPlayingElsewhere(row, prev.animationGroup)
+    ) {
       prev.animationGroup.stop();
       if (!prev.holdEndState) {
         try {
@@ -296,29 +300,38 @@ export class PlaybackControllerService {
     this.playingRowItem[row] = null;
   }
 
+  /** Whether the item playing in a row other than `row` uses `group`. */
+  private groupPlayingElsewhere(row: number, group: AnimationGroup): boolean {
+    const timelines = this.#seq.timelines();
+    return this.playingRowItem.some((otherId, r) => {
+      if (r === row || otherId == null) return false;
+      const other = timelines[r]?.find(it => it.id === otherId);
+      return other?.kind === 'sequence' && other.animationGroup === group;
+    });
+  }
+
   /**
    * The pose of each group a track touches at `time`, walking its items in order (later items
    * overwrite earlier ones for the same group): a finished item gives its end frame when it holds
    * it (holdEndState), else `null` (reset, as playback does when it leaves the item); the item
-   * under `time` gives its frame. Items after the one under `time` are not looked at.
+   * under `time` gives its frame. Items that start after `time` are not touched.
    */
   private trackPoses(row: number, time: number): Map<AnimationGroup, number | null> {
     const poses = new Map<AnimationGroup, number | null>();
-    let start = 0;
-    for (const item of this.#seq.timelines()[row] ?? []) {
-      const end = start + item.duration;
+    for (const item of (this.#seq.timelines()[row] ?? []) as (TimelineItem & Placed)[]) {
+      if (time < item.start) break;
+      const end = item.start + item.duration;
       if (item.kind === 'sequence' && item.animationGroup) {
         if (time >= end) {
           poses.set(
             item.animationGroup,
             item.holdEndState ? this.frameAt(item, item.duration) : null,
           );
-        } else if (time >= start) {
-          poses.set(item.animationGroup, this.frameAt(item, time - start));
+        } else {
+          poses.set(item.animationGroup, this.frameAt(item, time - item.start));
         }
       }
       if (time < end) break;
-      start = end;
     }
     return poses;
   }
@@ -354,6 +367,18 @@ export class PlaybackControllerService {
     }
   }
 
+  /** Resets every group the sequence uses, and groups an earlier seek posed (also unused ones). */
+  private resetAllGroups(): void {
+    const groups = new Set<AnimationGroup>(this.#posedGroups);
+    this.#posedGroups.clear();
+    for (const row of this.#seq.timelines()) {
+      for (const item of row) {
+        if (item.kind === 'sequence' && item.animationGroup) groups.add(item.animationGroup);
+      }
+    }
+    groups.forEach(group => this.resetGroup(group));
+  }
+
   private resetPosedGroups(): void {
     this.#posedGroups.forEach(group => this.resetGroup(group));
     this.#posedGroups.clear();
@@ -379,7 +404,10 @@ export class PlaybackControllerService {
     return timelines
       .map(row =>
         row
-          .map(it => `${it.id}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}`)
+          .map(
+            it =>
+              `${it.id}:${'start' in it ? it.start : 0}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}`,
+          )
           .join(','),
       )
       .join('|');

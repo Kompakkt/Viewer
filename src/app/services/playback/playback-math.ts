@@ -33,27 +33,6 @@ export function itemFrameRange(args: {
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
 /**
- * The item under `time` in a track whose items have these durations, and the frame it starts at.
- * Forwards an item covers [start, end), backwards (start, end]. At or past the end of the track:
- * the last item. An empty track has none.
- */
-export function trackPosition(
-  durations: number[],
-  time: number,
-  direction: Direction,
-): { index: number; start: number } | null {
-  if (durations.length === 0) return null;
-  let start = 0;
-  for (let index = 0; index < durations.length; index++) {
-    const end = start + durations[index];
-    if (direction === 1 ? time < end : time <= end) return { index, start };
-    start = end;
-  }
-  const last = durations.length - 1;
-  return { index: last, start: start - durations[last] };
-}
-
-/**
  * Step between labelled ticks of a ruler spanning `units` on `widthPx` pixels: the smallest of
  * 1, 2, 5 × 10^k that is at least `minStep` and keeps the ticks `minLabelPx` apart. Without a
  * width yet, one step over everything.

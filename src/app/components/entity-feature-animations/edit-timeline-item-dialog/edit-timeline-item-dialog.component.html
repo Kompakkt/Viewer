@@ -9,6 +9,16 @@
     <span>
       {{ 'k_edit-timeline-item-dialog-duration' | fluent: { duration: timelineItem.duration } }}
     </span>
+    <k-input
+      [label]="'k_edit-timeline-item-dialog-start-label' | fluent"
+      type="number"
+      [min]="0"
+      [value]="'' + start()"
+      (valueChange)="setNumber(start, $event)"
+    ></k-input>
+    @if (!fits()) {
+      <span class="hint">{{ 'k_edit-timeline-item-dialog-overlap-hint' | fluent }}</span>
+    }
     <k-slide-toggle
       [label]="'k_edit-timeline-item-dialog-hold-label' | fluent"
       [(checked)]="holdEndState"
@@ -35,6 +45,16 @@
       <span>
         {{ 'k_edit-timeline-item-dialog-duration' | fluent: { duration: timelineItem.duration } }}
       </span>
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-start-label' | fluent"
+        type="number"
+        [min]="0"
+        [value]="'' + start()"
+        (valueChange)="setNumber(start, $event)"
+      ></k-input>
+      @if (!fits()) {
+        <span class="hint">{{ 'k_edit-timeline-item-dialog-overlap-hint' | fluent }}</span>
+      }
       <k-input
         [label]="'k_edit-timeline-item-dialog-new-duration-label' | fluent"
         type="number"
@@ -135,7 +155,7 @@
   <k-button full-width type="solid-transparent" (click)="cancel()">
     {{ 'k_button-cancel' | fluent }}
   </k-button>
-  <k-button full-width type="solid-primary" (click)="save()">
+  <k-button full-width type="solid-primary" (click)="save()" [disabled]="!fits()">
     {{ 'k_button-save' | fluent }}
   </k-button>
 </k-button-row>

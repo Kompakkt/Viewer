@@ -482,6 +482,8 @@ k_sequence-editor-zoom-in-tooltip = Zoomen
 
 k_sequence-editor-ruler-label = Zeitleiste: klicken oder ziehen, um den Abspielkopf zu bewegen
 
+k_sequence-editor-item-drag-tooltip = Ziehen zum Verschieben (Shift: ohne Einrasten); Pfeiltasten verschieben um ein Bild (Shift: 10 Bilder)
+
 k_sequence-editor-time-readout-tooltip = Abspielkopf / Länge der Sequenz
 
 k_sequence-editor-timeline-empty = Füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder ziehe eine Gruppe von einer anderen Spur hierher.
@@ -553,6 +555,10 @@ k_edit-timeline-item-dialog-iiif-no-time = Kein Zeitpunkt
 k_edit-timeline-item-dialog-iiif-interval-label = In einem Zeitraum angezeigt
 
 k_edit-timeline-item-dialog-iiif-runs-at-label = Startet bei (s)
+
+k_edit-timeline-item-dialog-start-label = Start (Bilder)
+
+k_edit-timeline-item-dialog-overlap-hint = Das überlappt einen anderen Eintrag dieser Spur: Wähle einen anderen Start oder eine andere Dauer.
 
 k_animation-group-controls-stop-button = Animation stoppen
 

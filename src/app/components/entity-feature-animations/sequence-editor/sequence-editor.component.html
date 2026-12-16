@@ -235,7 +235,6 @@
 <div
   class="timelines"
   #timelines
-  cdkDropListGroup
   [class.scrollable]="isTimelineContainerScrollable()"
   [class.iiif-rows]="isIIIF()"
 >
@@ -269,11 +268,8 @@
       }
       <div
         class="timeline"
-        cdkDropList
-        [cdkDropListDisabled]="isIIIF()"
-        cdkDropListOrientation="horizontal"
-        [cdkDropListData]="timeline"
-        (cdkDropListDropped)="drop($event)"
+        [attr.data-row]="$index"
+        [style.min-width]="isIIIF() ? null : (rulerEnd() | framesToWidth: unitsInView())"
         (click)="onRowClick($event)"
       >
         @if (isIIIF()) {
@@ -293,10 +289,8 @@
                 [class.is-never]="item.duration === 0"
                 [class.is-locked]="item.kind === 'iiif-comment' && !!item.locked"
                 [attr.title]="item.kind === 'iiif-comment' && item.locked ? item.locked : item.name"
-                cdkDrag
-                [cdkDragDisabled]="true"
                 [style.width]="item.duration | framesToWidth: unitsInView()"
-                (click)="service.selectedItem.set(item)"
+                (click)="onItemClick(item)"
               >
                 <span
                   >{{ $any(item).start | seconds }}–{{
@@ -313,10 +307,21 @@
                     [class.selected]="item.id === service.selectedItem()?.id"
                     [class.is-stale]="!item.animationGroup"
                     [class.is-hold]="item.holdEndState"
-                    cdkDrag
-                    [cdkDragDisabled]="isIIIF()"
+                    [class.placed]="!isIIIF()"
+                    [style.left]="
+                      isIIIF() ? null : ($any(item).start | framesToWidth: unitsInView())
+                    "
                     [style.width]="item.duration | framesToWidth: unitsInView()"
-                    (click)="service.selectedItem.set(item)"
+                    (click)="onItemClick(item)"
+                    [attr.tabindex]="isIIIF() ? null : 0"
+                    [class.dragging]="drag()?.id === item.id && drag()?.moved"
+                    [tooltip]="isIIIF() ? '' : ('k_sequence-editor-item-drag-tooltip' | fluent)"
+                    (pointerdown)="onItemPointerDown($event, item)"
+                    (pointermove)="onItemPointerMove($event)"
+                    (pointerup)="onItemPointerUp($event)"
+                    (pointercancel)="cancelDrag()"
+                    (lostpointercapture)="cancelDrag()"
+                    (keydown)="onItemKeyDown($event, item)"
                   >
                     @if (item.reverse || !item.holdEndState) {
                       <span class="badges">
@@ -342,10 +347,21 @@
                   <div
                     class="spacer item"
                     [class.selected]="item.id === service.selectedItem()?.id"
-                    cdkDrag
-                    [cdkDragDisabled]="isIIIF()"
+                    [class.placed]="!isIIIF()"
+                    [style.left]="
+                      isIIIF() ? null : ($any(item).start | framesToWidth: unitsInView())
+                    "
                     [style.width]="item.duration | framesToWidth: unitsInView()"
-                    (click)="service.selectedItem.set(item)"
+                    (click)="onItemClick(item)"
+                    [attr.tabindex]="isIIIF() ? null : 0"
+                    [class.dragging]="drag()?.id === item.id && drag()?.moved"
+                    [tooltip]="isIIIF() ? '' : ('k_sequence-editor-item-drag-tooltip' | fluent)"
+                    (pointerdown)="onItemPointerDown($event, item)"
+                    (pointermove)="onItemPointerMove($event)"
+                    (pointerup)="onItemPointerUp($event)"
+                    (pointercancel)="cancelDrag()"
+                    (lostpointercapture)="cancelDrag()"
+                    (keydown)="onItemKeyDown($event, item)"
                   >
                     <span class="title">{{ 'k_sequence-editor-spacer-heading' | fluent }}</span>
                     <span>{{
@@ -370,11 +386,24 @@
             ></div>
           }
         }
+        @if (drag(); as d) {
+          @if (d.moved && d.row === $index && d.start !== null) {
+            <div
+              class="item placed drag-preview"
+              [style.left]="d.start | framesToWidth: unitsInView()"
+              [style.width]="d.duration | framesToWidth: unitsInView()"
+            ></div>
+          }
+        }
         @if (!first && !isIIIF()) {
           <k-button
             icon-button
             style="opacity: 0.8"
             class="delete-timeline-btn"
+            [class.on-empty-track]="!timeline.length"
+            [style.left]="
+              timeline.length ? (playback.rowTotals()[$index] | framesToWidth: unitsInView()) : null
+            "
             [tooltip]="'k_sequence-editor-delete-timeline-tooltip' | fluent"
             tooltipPosition="left"
             (click)="service.removeTimeline($index); $event.stopPropagation()"

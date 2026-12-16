@@ -279,6 +279,7 @@ k_sequence-editor-fps-tooltip = Playback speed of the whole sequence, in frames 
 k_sequence-editor-zoom-out-tooltip = Zoom out
 k_sequence-editor-zoom-in-tooltip = Zoom in
 k_sequence-editor-ruler-label = Timeline: click or drag to move the playhead
+k_sequence-editor-item-drag-tooltip = Drag to move (Shift: no snapping); arrow keys move it by a frame (Shift: 10 frames)
 k_sequence-editor-time-readout-tooltip = Playhead / length of the sequence
 k_sequence-editor-timeline-empty = Add an animation group from the animations menu on the left, or drag one here from a different track
 k_sequence-editor-timeline-empty-hint = To create a track, add an animation group from the animations menu on the left, or click "Add track" below.
@@ -317,6 +318,8 @@ k_edit-timeline-item-dialog-iiif-time-s-label = Time (s)
 k_edit-timeline-item-dialog-iiif-no-time = No time
 k_edit-timeline-item-dialog-iiif-interval-label = Shown in an interval
 k_edit-timeline-item-dialog-iiif-runs-at-label = Runs at (s)
+k_edit-timeline-item-dialog-start-label = Start (frames)
+k_edit-timeline-item-dialog-overlap-hint = It overlaps another item of this track: choose another start or duration.
 
 # src/app/components/entity-feature-animations/animation-group-controls/animation-group-controls.component.html
 k_animation-group-controls-stop-button = Stop animation

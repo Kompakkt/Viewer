@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { itemFrameRange, minorStep, pxToUnits, rulerStep, trackPosition } from './playback-math';
+import { itemFrameRange, minorStep, pxToUnits, rulerStep } from './playback-math';
 
 // an animation group from frame 10 to 40, in an item as long as the animation
 const group = { first: 10, last: 40, duration: 30 };
@@ -70,34 +70,6 @@ describe('itemFrameRange', () => {
       from: 40,
       to: 10,
     });
-  });
-});
-
-describe('trackPosition', () => {
-  // items of 100, 50 and 30 frames: [0, 100), [100, 150), [150, 180)
-  const durations = [100, 50, 30];
-
-  test('forwards an item covers [start, end)', () => {
-    expect(trackPosition(durations, 0, 1)).toEqual({ index: 0, start: 0 });
-    expect(trackPosition(durations, 99.5, 1)).toEqual({ index: 0, start: 0 });
-    expect(trackPosition(durations, 100, 1)).toEqual({ index: 1, start: 100 });
-    expect(trackPosition(durations, 160, 1)).toEqual({ index: 2, start: 150 });
-  });
-
-  test('backwards an item covers (start, end]', () => {
-    expect(trackPosition(durations, 100, -1)).toEqual({ index: 0, start: 0 });
-    expect(trackPosition(durations, 100.5, -1)).toEqual({ index: 1, start: 100 });
-    expect(trackPosition(durations, 150, -1)).toEqual({ index: 1, start: 100 });
-    expect(trackPosition(durations, 0, -1)).toEqual({ index: 0, start: 0 });
-  });
-
-  test('at or past the end: the last item', () => {
-    expect(trackPosition(durations, 180, 1)).toEqual({ index: 2, start: 150 });
-    expect(trackPosition(durations, 500, -1)).toEqual({ index: 2, start: 150 });
-  });
-
-  test('an empty track has no item', () => {
-    expect(trackPosition([], 10, 1)).toBeNull();
   });
 });
 

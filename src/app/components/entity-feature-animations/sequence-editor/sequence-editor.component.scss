@@ -103,11 +103,18 @@ div.timelines {
       flex: 1;
     }
 
+    // right after the track's last item
     .delete-timeline-btn {
-      margin-left: auto;
-      margin-right: 16px;
-      align-self: center;
-      flex-shrink: 0;
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      margin-left: 8px;
+
+      // an empty track has no item to follow: right-aligned
+      &.on-empty-track {
+        right: 16px;
+        margin-left: 0;
+      }
     }
   }
 
@@ -153,6 +160,30 @@ div.item {
   &.selected {
     border-color: var(--color-accent);
   }
+}
+
+// items of a normal sequence sit at their start time (IIIF rows stay packed)
+div.item.placed {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  touch-action: none;
+  user-select: none;
+
+  &.dragging {
+    opacity: 0.4;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+  }
+}
+
+// where a dragged item would land
+div.item.drag-preview {
+  border: 2px dashed var(--color-accent);
+  background: transparent;
+  pointer-events: none;
 }
 
 div.sequence.item {
