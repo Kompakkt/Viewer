@@ -1,9 +1,7 @@
 import {
   type AudioEngineV2,
-  CreateAudioEngineAsync,
   CreateSoundAsync,
   type IStaticSoundOptions,
-  type Scene,
   SoundState,
   type StaticSound,
   type StaticSoundBuffer,
@@ -47,27 +45,6 @@ const SPOT_OUTER_VOLUME = 0;
 const SPOT_FADE_DEGREES = 10;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
-
-let audioEngine: Promise<AudioEngineV2> | undefined;
-let listenerScene: Scene | undefined;
-
-/**
- * The audio engine of IIIF scenes (Babylon's AudioEngineV2), created on first use. Its listener
- * follows the scene's active camera. Until the user interacts with the page, the browser keeps it
- * locked and Babylon shows its unmute button; a click anywhere unlocks it.
- */
-const audioEngineFor = async (scene: Scene): Promise<AudioEngineV2> => {
-  audioEngine ??= CreateAudioEngineAsync();
-  const engine = await audioEngine;
-  if (listenerScene !== scene) {
-    listenerScene = scene;
-    engine.listener.attach(scene.activeCamera);
-    scene.onActiveCameraChanged.add(() => {
-      if (listenerScene === scene) engine.listener.attach(scene.activeCamera);
-    });
-  }
-  return engine;
-};
 
 /** Loads and decodes an audio file; throws with the reason if it cannot be played. */
 const loadAudioBuffer = async (engine: AudioEngineV2, url: string): Promise<StaticSoundBuffer> => {
@@ -122,10 +99,12 @@ const spatialOptions = (
  *
  * Browsers only play audio after the user interacted with the page: until then, audio that should
  * play waits (Babylon shows its unmute button), and starts once the page is clicked.
+ *
+ * `audioEngine` is the engine to play it with (see IIIFAudioEngineService).
  */
 export const createAudioEmitter = (
   item: IIIFAudioItem,
-  scene: Scene,
+  audioEngine: Promise<AudioEngineV2>,
   options: AudioEmitterOptions,
 ): AudioEmitter => {
   const volume = Math.min(Math.max(item.volume ?? 1, 0), 1);
@@ -174,7 +153,7 @@ export const createAudioEmitter = (
     whenUnlocked(() => (from ? playFrom(from.offset, from.at) : play()));
   };
 
-  audioEngineFor(scene)
+  audioEngine
     .then(async created => {
       engine = created;
       const buffer = await loadAudioBuffer(created, item.source.id);

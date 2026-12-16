@@ -88,6 +88,62 @@ k_dialog-share-annotation-connection-refused-error = Verbindung zum Server abgel
 
 k_dialog-share-annotation-collection-not-found-error = Sammlung mit der Id { $collectionId } nicht gefunden.
 
+k_dialog-iiif-import-title = IIIF 3D importieren
+
+k_dialog-iiif-import-export-heading = Export
+
+k_dialog-iiif-import-export-hint = Lade die geladene Szene als IIIF-4.0-Manifest herunter, mit ihren Kommentaren und Interaktionen.
+
+k_dialog-iiif-import-export-button = IIIF-Manifest exportieren
+
+k_dialog-iiif-import-export-not-3d-error = Der IIIF-Export ist nur für 3D-Modelle verfügbar.
+
+k_dialog-iiif-import-export-no-model-error = Dieses Objekt hat keine Modelldatei, die exportiert werden könnte.
+
+k_dialog-iiif-import-exporting = Wird exportiert …
+
+k_dialog-iiif-import-examples-heading = Beispiele
+
+k_dialog-iiif-import-examples-placeholder = Beispielmanifest auswählen
+
+k_dialog-iiif-import-example-error = Das Beispielmanifest konnte nicht geladen werden.
+
+k_dialog-iiif-import-url-heading = Von URL
+
+k_dialog-iiif-import-url-label = Manifest-URL
+
+k_dialog-iiif-import-url-button = URL importieren
+
+k_dialog-iiif-import-url-error = Das Manifest konnte nicht von der URL geladen werden.
+
+k_dialog-iiif-import-importing = Wird importiert …
+
+k_dialog-iiif-import-file-heading = Aus Datei
+
+k_dialog-iiif-import-file-button = Datei importieren
+
+k_dialog-iiif-import-file-choose = Datei auswählen
+
+k_dialog-iiif-import-file-none = Keine Datei ausgewählt
+
+k_dialog-iiif-import-file-error = Die Manifestdatei konnte nicht importiert werden.
+
+k_dialog-iiif-import-file-invalid-json = „{ $name }“ ist keine gültige JSON-Datei.
+
+k_dialog-iiif-import-json-heading = Aus JSON
+
+k_dialog-iiif-import-json-label = Manifest-JSON
+
+k_dialog-iiif-import-json-placeholder = IIIF-3D-Manifest als JSON hier einfügen
+
+k_dialog-iiif-import-json-button = JSON importieren
+
+k_dialog-iiif-import-json-error = Ungültiges JSON-Manifest.
+
+k_dialog-iiif-import-parse-error = Das IIIF-Manifest konnte nicht gelesen werden.
+
+k_dialog-iiif-import-build-error = Die IIIF-Szene konnte nicht aufgebaut werden.
+
 k_point-cloud-settings-title = Punktwolken-Einstellungen
 
 k_point-cloud-settings-level-of-detail-heading = Detailgrad

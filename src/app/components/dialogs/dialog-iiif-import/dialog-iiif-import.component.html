@@ -1,78 +1,110 @@
 <div class="iiif-import-dialog">
-  <h1>Import IIIF 3D</h1>
+  <h1>{{ 'k_dialog-iiif-import-title' | fluent }}</h1>
 
   @if (canExport()) {
     <section>
-      <h2>Export</h2>
+      <h2>{{ 'k_dialog-iiif-import-export-heading' | fluent }}</h2>
       <p class="hint">
-        Download the loaded scene as a IIIF 4.0 manifest, with its comments and interactions.
+        {{ 'k_dialog-iiif-import-export-hint' | fluent }}
       </p>
       <k-button-row>
         <k-button type="solid-primary" (click)="exportManifest()" [disabled]="isExporting()">
-          {{ isExporting() ? 'Exporting...' : 'Export IIIF Manifest' }}
+          {{
+            (isExporting()
+              ? 'k_dialog-iiif-import-exporting'
+              : 'k_dialog-iiif-import-export-button'
+            ) | fluent
+          }}
         </k-button>
       </k-button-row>
     </section>
   }
 
   <section>
-    <h2>Examples</h2>
-    <select (change)="onExampleManifestSelect($event)">
-      <option value="" selected disabled>Select an Example Manifest</option>
-      <optgroup *ngFor="let group of exampleManifestGroups" [label]="group.label">
-        <option *ngFor="let ex of group.manifests" [value]="ex.value" [disabled]="!ex.url">
-          {{ ex.label }}
-        </option>
-      </optgroup>
-    </select>
+    <h2>{{ 'k_dialog-iiif-import-examples-heading' | fluent }}</h2>
+    <k-select
+      [placeholder]="'k_dialog-iiif-import-examples-placeholder' | fluent"
+      (valueChange)="onExampleManifestSelect($event)"
+    >
+      @for (group of exampleManifestGroups; track group.label) {
+        <!-- k-select has no option groups: a disabled option heads each group -->
+        <k-menu-option class="group-label" disabled="">{{ group.label }}</k-menu-option>
+        @for (ex of group.manifests; track ex.value) {
+          <k-menu-option [value]="ex.value" [disabled]="ex.url ? undefined : ''">
+            {{ ex.label }}
+          </k-menu-option>
+        }
+      }
+    </k-select>
   </section>
 
   <section>
-    <h2>From URL</h2>
-    <textarea
-      class="url-field"
-      rows="1"
-      wrap="off"
+    <h2>{{ 'k_dialog-iiif-import-url-heading' | fluent }}</h2>
+    <k-input
+      type="url"
+      [label]="'k_dialog-iiif-import-url-label' | fluent"
       placeholder="https://example.org/iiif/manifest.json"
-      [(ngModel)]="manifestUrl"
-    ></textarea>
+      [value]="manifestUrl()"
+      (valueChange)="manifestUrl.set($event)"
+      (keydown.enter)="importFromUrl()"
+    />
     <k-button-row>
-      <k-button type="solid-primary" (click)="importFromUrl()" [disabled]="isImportingUrl">
-        {{ isImportingUrl ? 'Importing...' : 'Import URL' }}
+      <k-button type="solid-primary" (click)="importFromUrl()" [disabled]="isImportingUrl()">
+        {{
+          (isImportingUrl() ? 'k_dialog-iiif-import-importing' : 'k_dialog-iiif-import-url-button')
+            | fluent
+        }}
       </k-button>
     </k-button-row>
   </section>
 
   <section>
-    <h2>From File</h2>
+    <h2>{{ 'k_dialog-iiif-import-file-heading' | fluent }}</h2>
+    <!-- komponents has no file field: a k-button opens the hidden native one -->
     <input
       #fileInput
+      hidden
       type="file"
       accept=".json,.jsonld,application/json,application/ld+json"
       (change)="onManifestFileSelected($event)"
     />
-    <p class="filename" *ngIf="manifestFile">{{ manifestFile.name }}</p>
+    <k-button-row>
+      <k-button type="outlined-primary" (click)="fileInput.click()" [disabled]="isImportingFile()">
+        {{ 'k_dialog-iiif-import-file-choose' | fluent }}
+      </k-button>
+      <span class="filename">
+        {{ manifestFile()?.name ?? ('k_dialog-iiif-import-file-none' | fluent) }}
+      </span>
+    </k-button-row>
     <k-button-row>
       <k-button
         type="solid-primary"
-        (click)="importFromFile(fileInput)"
-        [disabled]="!manifestFile || isImportingFile"
+        (click)="importFromFile()"
+        [disabled]="!manifestFile() || isImportingFile()"
       >
-        {{ isImportingFile ? 'Importing...' : 'Import File' }}
+        {{
+          (isImportingFile()
+            ? 'k_dialog-iiif-import-importing'
+            : 'k_dialog-iiif-import-file-button'
+          ) | fluent
+        }}
       </k-button>
     </k-button-row>
   </section>
 
   <section>
-    <h2>From JSON</h2>
-    <textarea
-      rows="8"
-      wrap="off"
-      placeholder="Paste IIIF 3D manifest JSON here"
-      [(ngModel)]="manifestJsonText"
-    ></textarea>
+    <h2>{{ 'k_dialog-iiif-import-json-heading' | fluent }}</h2>
+    <k-textarea
+      min-rows="8"
+      [label]="'k_dialog-iiif-import-json-label' | fluent"
+      [placeholder]="'k_dialog-iiif-import-json-placeholder' | fluent"
+      [value]="manifestJsonText()"
+      (valueChange)="manifestJsonText.set($event)"
+    />
     <k-button-row>
-      <k-button type="solid-primary" (click)="importFromJsonText()">Import JSON</k-button>
+      <k-button type="solid-primary" (click)="importFromJsonText()">{{
+        'k_dialog-iiif-import-json-button' | fluent
+      }}</k-button>
     </k-button-row>
   </section>
 </div>

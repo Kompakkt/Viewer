@@ -4,6 +4,7 @@ import { AnnotationService } from '../services/annotation/annotation.service';
 import { EntityDescriptionService } from '../services/entity-description/entity-description.service';
 import { MessageService } from '../services/message/message.service';
 import { ProcessingService } from '../services/processing/processing.service';
+import { TranslateService } from '../services/translate/translate.service';
 import { exportManifest, type ManifestExportInput } from './exporter';
 import { IIIFImportService } from './import.service';
 import { getEffectiveModelTransform } from './loaded-model-placement';
@@ -29,6 +30,7 @@ export class IIIFExportService {
   #iiifImport = inject(IIIFImportService);
   #entityDescription = inject(EntityDescriptionService);
   #message = inject(MessageService);
+  #translate = inject(TranslateService);
 
   /** IIIF export is only offered for 3D models */
   public isExportable = computed(() => isExportableMediaType(this.#processing.mediaType()));
@@ -37,7 +39,9 @@ export class IIIFExportService {
     const entity = this.#processing.entity();
     if (!entity) return;
     if (!isExportableMediaType(entity.mediaType)) {
-      this.#message.error('IIIF export is only available for 3D models.');
+      this.#message.error(
+        this.#translate.getTranslation('k_dialog-iiif-import-export-not-3d-error'),
+      );
       return;
     }
 
@@ -58,7 +62,9 @@ export class IIIFExportService {
     } else {
       const resolvedUrl = this.#processing.resolveEntityModelUrl(entity);
       if (!resolvedUrl) {
-        this.#message.error('This object has no model file that could be exported.');
+        this.#message.error(
+          this.#translate.getTranslation('k_dialog-iiif-import-export-no-model-error'),
+        );
         return;
       }
       // Kompakkt auto-places the model; export where it is actually displayed.

@@ -26,6 +26,7 @@ import { hexToRgb } from './color';
 import { commentToAnnotation, perspectiveAlongNormal, perspectiveFromCamera } from './comments';
 import { pointToBabylon, pointToIIIF, type Vec3 } from './coordinates';
 import { createAudioEmitter, type AudioEmitter } from './audio-emitters';
+import { IIIFAudioEngineService } from './audio-engine.service';
 import type { ExportAudio, ExportCamera, ExportLight } from './exporter';
 import {
   createInteractionRunner,
@@ -283,6 +284,7 @@ export const IIIF_SCENE_PREVIEW = 'assets/image-not-found.png';
 @Service()
 export class IIIFSceneBuilderService {
   private babylon = inject(BabylonService);
+  private audioEngine = inject(IIIFAudioEngineService);
   /** fov/near/far of a Babylon camera before a IIIF camera was applied to it */
   private cameraDefaults = new WeakMap<object, { fov: number; minZ: number; maxZ: number }>();
 
@@ -484,11 +486,11 @@ export class IIIFSceneBuilderService {
     const emitters = new Map<string, AudioEmitter>();
     if (!items.length) return emitters;
     const waiting = startedByInteraction(model);
-    const scene = this.babylon.getScene();
+    const audioEngine = this.audioEngine.get();
     for (const item of items) {
       emitters.set(
         item.annotationId,
-        createAudioEmitter(item, scene, {
+        createAudioEmitter(item, audioEngine, {
           position: item.position ? toBabylonVector(item.position) : undefined,
           lookAt: item.kind === 'spot' ? this.resolveLookAt(item, positions) : undefined,
           autoplay: !model.duration && !waiting.has(item.annotationId),

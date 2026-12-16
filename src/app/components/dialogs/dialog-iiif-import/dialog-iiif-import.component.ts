@@ -1,19 +1,34 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
-import { ButtonComponent, ButtonRowComponent } from '@kompakkt/komponents';
+import {
+  ButtonComponent,
+  ButtonRowComponent,
+  InputComponent,
+  MenuOptionComponent,
+  SelectComponent,
+  TextareaComponent,
+} from '@kompakkt/komponents';
 import { EXAMPLE_MANIFEST_GROUPS } from '../../../iiif/example-manifests';
 import { IIIFExportService } from '../../../iiif/export.service';
 import { IIIFImportService } from '../../../iiif/import.service';
 import { MessageService } from '../../../services/message/message.service';
 import { ProcessingService } from '../../../services/processing/processing.service';
-import { CommonModule } from '@angular/common';
+import { TranslateService } from '../../../services/translate/translate.service';
+import { FluentPipe } from '../../../pipes/fluent.pipe';
 
 @Component({
   selector: 'app-dialog-iiif-import',
   templateUrl: './dialog-iiif-import.component.html',
   styleUrls: ['./dialog-iiif-import.component.scss'],
-  imports: [CommonModule, FormsModule, ButtonComponent, ButtonRowComponent],
+  imports: [
+    ButtonComponent,
+    ButtonRowComponent,
+    InputComponent,
+    MenuOptionComponent,
+    SelectComponent,
+    TextareaComponent,
+    FluentPipe,
+  ],
 })
 export class DialogIiifImportComponent {
   // Optional so the component also works when embedded outside a MatDialog
@@ -22,6 +37,7 @@ export class DialogIiifImportComponent {
   private message = inject(MessageService);
   private iiifExport = inject(IIIFExportService);
   private processing = inject(ProcessingService);
+  private translate = inject(TranslateService);
 
   /**
    * An imported scene is loaded: it can be exported again (with the changes made in Kompakkt),
@@ -32,11 +48,12 @@ export class DialogIiifImportComponent {
   );
   isExporting = signal(false);
 
-  manifestUrl = '';
-  manifestJsonText = '';
-  isImportingUrl = false;
-  manifestFile: File | undefined;
-  isImportingFile = false;
+  manifestUrl = signal('');
+  manifestJsonText = signal('');
+  isImportingUrl = signal(false);
+  manifestFile = signal<File | undefined>(undefined);
+  isImportingFile = signal(false);
+  fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
 
   exampleManifestGroups = EXAMPLE_MANIFEST_GROUPS;
 
@@ -46,12 +63,11 @@ export class DialogIiifImportComponent {
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Failed to load example manifest.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-example-error'));
     }
   }
 
-  onExampleManifestSelect(event: Event) {
-    const value = (event.target as HTMLSelectElement).value;
+  onExampleManifestSelect(value: string) {
     const selected = this.exampleManifestGroups
       .flatMap(group => group.manifests)
       .find(ex => ex.value === value);
@@ -75,58 +91,65 @@ export class DialogIiifImportComponent {
   }
 
   async importFromUrl() {
-    const manifestUrl = this.manifestUrl.trim().replace(/^['"]|['"]$/g, '');
-    if (!manifestUrl || this.isImportingUrl) return;
-    this.isImportingUrl = true;
+    const manifestUrl = this.manifestUrl()
+      .trim()
+      .replace(/^['"]|['"]$/g, '');
+    if (!manifestUrl || this.isImportingUrl()) return;
+    this.isImportingUrl.set(true);
     try {
       await this.iiifImport.importFromUrl(manifestUrl);
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Manifest could not be loaded from URL.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-url-error'));
     } finally {
-      this.isImportingUrl = false;
+      this.isImportingUrl.set(false);
     }
   }
 
   onManifestFileSelected(event: Event) {
-    this.manifestFile = (event.target as HTMLInputElement).files?.[0];
+    this.manifestFile.set((event.target as HTMLInputElement).files?.[0]);
   }
 
-  async importFromFile(fileInput: HTMLInputElement) {
-    const file = this.manifestFile;
-    if (!file || this.isImportingFile) return;
-    this.isImportingFile = true;
+  async importFromFile() {
+    const file = this.manifestFile();
+    if (!file || this.isImportingFile()) return;
+    this.isImportingFile.set(true);
     try {
       let parsed: unknown;
       try {
         parsed = JSON.parse(await file.text());
       } catch (error) {
         console.error(error);
-        this.message.error(`"${file.name}" is not a valid JSON file.`);
+        this.message.error(
+          this.translate.getTranslation('k_dialog-iiif-import-file-invalid-json', {
+            name: file.name,
+          }),
+        );
         return;
       }
       await this.iiifImport.importJson(parsed as object);
-      this.manifestFile = undefined;
-      fileInput.value = '';
+      this.manifestFile.set(undefined);
+      this.fileInput().nativeElement.value = '';
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Manifest file could not be imported.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-file-error'));
     } finally {
-      this.isImportingFile = false;
+      this.isImportingFile.set(false);
     }
   }
 
   async importFromJsonText() {
-    if (!this.manifestJsonText.trim()) return;
+    const text = this.manifestJsonText();
+    if (!text.trim()) return;
     try {
-      const parsed = JSON.parse(this.manifestJsonText);
+      const parsed = JSON.parse(text);
       await this.iiifImport.importJson(parsed);
       this.closeDialogIfPresent();
     } catch (error) {
       console.error(error);
-      this.message.error('Invalid JSON manifest.');
+      this.message.error(this.translate.getTranslation('k_dialog-iiif-import-json-error'));
     }
   }
 }

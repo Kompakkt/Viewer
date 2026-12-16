@@ -180,6 +180,16 @@ small.demo-string {
 }
 
 // IIIF sequence: widths are seconds; no margins between items so the boxes line up in time
+// measures one view of the timeline (see viewWidthCss) without taking space or overflowing
+div.timelines div.view-width-probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 div.timelines.iiif-rows {
   // the row label takes the top line, the items the rest
   div.timeline {
@@ -250,15 +260,8 @@ div.iiif.item {
   }
 }
 
-label.iiif-duration {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-small);
-
-  input {
-    width: 5em;
-  }
+k-input.iiif-duration {
+  width: 7em;
 }
 
 p.iiif-empty {
