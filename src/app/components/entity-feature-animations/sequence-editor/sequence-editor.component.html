@@ -375,13 +375,10 @@
         {{ 'k_sequence-editor-timeline-empty-hint' | fluent }}
       </p>
     }
-    @if (!isIIIF()) {
+    <!-- Hidden while the last track is empty: a disabled k-button looks enabled. -->
+    @if (!isIIIF() && service.canAddTimeline()) {
       <div class="add-track">
-        <k-button
-          type="outlined-primary"
-          (click)="service.addTimeline()"
-          [disabled]="!service.canAddTimeline()"
-        >
+        <k-button type="outlined-primary" (click)="service.addTimeline()">
           <mat-icon>add</mat-icon>
           {{ 'k_sequence-editor-add-track-button' | fluent }}
         </k-button>
