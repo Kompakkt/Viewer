@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [feature-iiif-sequences-animations]
+    branches: [feature-animation-reverse]
 
 permissions:
   contents: read
