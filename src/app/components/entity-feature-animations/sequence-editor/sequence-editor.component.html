@@ -2,7 +2,8 @@
   <h2>{{ 'k_sequence-editor-title' | fluent }}</h2>
 
   <k-select [value]="service.activeSequenceId()" (valueChange)="service.switchSequence($event)">
-    @for (seq of service.sequences(); track seq.id) {
+    <!-- Tracked by name too: k-select reads the trigger text only when its options change. -->
+    @for (seq of service.sequences(); track seq.id + ':' + seq.name) {
       <k-menu-option [value]="seq.id">{{ seq.name }}</k-menu-option>
     }
   </k-select>
