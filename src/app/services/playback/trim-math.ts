@@ -100,3 +100,25 @@ export function splitAt(
     result(item, cut, end, hasContent ? head + firstFrames : 0, hasContent ? tail : 0),
   ];
 }
+
+/** A trim read from a file: missing, negative or broken values are 0. */
+const cleanTrim = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+
+/**
+ * Trims read from a file. Missing, negative or broken values are 0. With the animation's `length`
+ * known, trims that leave less than one frame on the time axis at `speed` are dropped (both 0).
+ */
+export function normalizeTrims(
+  trimStart: unknown,
+  trimEnd: unknown,
+  length: number | undefined,
+  speed: number,
+): { trimStart: number; trimEnd: number } {
+  const start = cleanTrim(trimStart);
+  const end = cleanTrim(trimEnd);
+  if (length !== undefined && (length - start - end) / speed < MIN_LENGTH) {
+    return { trimStart: 0, trimEnd: 0 };
+  }
+  return { trimStart: start, trimEnd: end };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { splitAt, trimEdge } from './trim-math';
+import { normalizeTrims, splitAt, trimEdge } from './trim-math';
 
 const none = { previousEnd: 0, nextStart: Infinity };
 // an animation of 100 frames placed at 10, untrimmed
@@ -154,5 +154,28 @@ describe('splitAt', () => {
       { start: 0, duration: 20, trimStart: 0, trimEnd: 0 },
       { start: 20, duration: 40, trimStart: 0, trimEnd: 0 },
     ]);
+  });
+});
+
+describe('normalizeTrims', () => {
+  test('keeps valid trims', () => {
+    expect(normalizeTrims(10, 20, 150, 1)).toEqual({ trimStart: 10, trimEnd: 20 });
+  });
+
+  test('missing, negative or broken values are 0', () => {
+    expect(normalizeTrims(undefined, -5, 150, 1)).toEqual({ trimStart: 0, trimEnd: 0 });
+    expect(normalizeTrims('x', NaN, 150, 1)).toEqual({ trimStart: 0, trimEnd: 0 });
+    expect(normalizeTrims(Infinity, 5, 150, 1)).toEqual({ trimStart: 0, trimEnd: 5 });
+  });
+
+  test('drops trims that leave less than one frame on the time axis', () => {
+    expect(normalizeTrims(100, 49.5, 150, 1)).toEqual({ trimStart: 0, trimEnd: 0 });
+    // 9 animation frames at 10× are 0.9 frames on the time axis
+    expect(normalizeTrims(100, 41, 150, 10)).toEqual({ trimStart: 0, trimEnd: 0 });
+    expect(normalizeTrims(100, 40, 150, 10)).toEqual({ trimStart: 100, trimEnd: 40 });
+  });
+
+  test('without the animation the trims are only cleaned', () => {
+    expect(normalizeTrims(100, 80, undefined, 1)).toEqual({ trimStart: 100, trimEnd: 80 });
   });
 });

@@ -47,8 +47,12 @@
     @if (!validSpeed()) {
       <span class="hint">{{ 'k_edit-timeline-item-dialog-speed-hint' | fluent }}</span>
     }
-    @if (validSpeed() && validClip() && !fits()) {
-      <span class="hint">{{ 'k_edit-timeline-item-dialog-speed-overlap-hint' | fluent }}</span>
+    @if (validSpeed() && validClip()) {
+      @if (speedDurationFrames() < 1) {
+        <span class="hint">{{ 'k_edit-timeline-item-dialog-short-hint' | fluent }}</span>
+      } @else if (!fits()) {
+        <span class="hint">{{ 'k_edit-timeline-item-dialog-speed-overlap-hint' | fluent }}</span>
+      }
     }
     <k-slide-toggle
       [label]="'k_edit-timeline-item-dialog-hold-label' | fluent"
@@ -83,7 +87,7 @@
         [value]="'' + start()"
         (valueChange)="setNumber(start, $event)"
       ></k-input>
-      @if (!fits()) {
+      @if (duration() >= 1 && !fits()) {
         <span class="hint">{{ 'k_edit-timeline-item-dialog-overlap-hint' | fluent }}</span>
       }
       <k-input
@@ -94,6 +98,9 @@
         [value]="'' + duration()"
         (valueChange)="duration.set(+$event)"
       ></k-input>
+      @if (duration() < 1) {
+        <span class="hint">{{ 'k_edit-timeline-item-dialog-short-hint' | fluent }}</span>
+      }
     }
   }
   @case ('iiif-presence') {

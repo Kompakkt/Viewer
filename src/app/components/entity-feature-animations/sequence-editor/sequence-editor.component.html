@@ -344,7 +344,9 @@
                             [tooltip]="
                               'k_sequence-editor-speed-tooltip' | fluent: { speed: item.speed }
                             "
-                            >{{ item.speed }}×</span
+                            >{{
+                              'k_sequence-editor-speed-badge' | fluent: { speed: item.speed }
+                            }}</span
                           >
                         }
                         @if (item.reverse) {

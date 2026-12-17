@@ -14,6 +14,7 @@ import {
 } from '../iiif/iiif-sequence';
 import { normalizeSpeed, speedDuration } from './playback/playback-math';
 import {
+  normalizeTrims,
   splitAt,
   trimEdge,
   type Edge,
@@ -21,10 +22,6 @@ import {
   type TrimResult,
 } from './playback/trim-math';
 import { normalizeTrack, placeItem, trackEnd, type Placed } from './playback/track-math';
-
-/** A trim read from a file: missing, negative or broken values are 0. */
-const cleanTrim = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 
 export type Sequence = {
   id: string;
@@ -428,12 +425,12 @@ export class SequenceEditorService {
                     // files written before items had a speed play at 1×
                     const speed = normalizeSpeed(item.speed);
                     const length = animationGroup ? animationGroup.to - animationGroup.from : 0;
-                    let trimStart = cleanTrim(item.trimStart);
-                    let trimEnd = cleanTrim(item.trimEnd);
-                    // trims that leave less than one frame on the time axis are dropped
-                    if (animationGroup && (length - trimStart - trimEnd) / speed < 1) {
-                      trimStart = trimEnd = 0;
-                    }
+                    const { trimStart, trimEnd } = normalizeTrims(
+                      item.trimStart,
+                      item.trimEnd,
+                      animationGroup ? length : undefined,
+                      speed,
+                    );
                     return {
                       ...item,
                       id: uuid(),

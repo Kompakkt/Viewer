@@ -498,6 +498,8 @@ k_sequence-editor-reset-tooltip = Setzt am Ende die Pose zurück
 
 k_sequence-editor-speed-tooltip = Spielt mit { $speed }-facher Geschwindigkeit
 
+k_sequence-editor-speed-badge = { $speed }×
+
 k_sequence-editor-duration-label = Dauer: { $duration }
 
 k_sequence-editor-spacer-heading = Spacer
@@ -577,6 +579,8 @@ k_edit-timeline-item-dialog-clip-from-label = Animation von (Bild)
 k_edit-timeline-item-dialog-clip-to-label = Animation bis (Bild)
 
 k_edit-timeline-item-dialog-clip-hint = Der Bereich muss zwischen Bild { $first } und { $last } liegen und nach seinem Anfang enden.
+
+k_edit-timeline-item-dialog-short-hint = Ein Eintrag muss mindestens ein Bild lang sein.
 
 k_animation-group-controls-stop-button = Animation stoppen
 
