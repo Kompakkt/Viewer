@@ -23,7 +23,9 @@
                   "type": "anyComponentStyle"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": true,
+              "sourceMap": false
             },
             "docker": {
               "fileReplacements": [

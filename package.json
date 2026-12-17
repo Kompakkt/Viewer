@@ -68,8 +68,6 @@
     "file-saver": "^2.0.5",
     "fscreen": "^1.2.0",
     "laz-perf": "^0.0.7",
-    "lazts": "^1.0.0",
-    "localforage": "^1.10.0",
     "marked": "^17.0.5",
     "ngx-color": "^10.1.0",
     "pepjs": "^0.5.3",
