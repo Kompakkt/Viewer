@@ -13,6 +13,10 @@
       [label]="'k_edit-timeline-item-dialog-hold-label' | fluent"
       [(checked)]="holdEndState"
     ></k-slide-toggle>
+    <k-slide-toggle
+      [label]="'k_edit-timeline-item-dialog-reverse-label' | fluent"
+      [(checked)]="reverse"
+    ></k-slide-toggle>
   }
   @case ('spacer') {
     @if (isIIIFSpacer) {

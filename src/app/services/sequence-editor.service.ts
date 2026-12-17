@@ -21,6 +21,8 @@ export type Sequence = {
   duration: number;
   animationGroup: AnimationGroup | undefined;
   holdEndState: boolean;
+  /** plays its animation backwards (from its last frame to its first) */
+  reverse: boolean;
 };
 
 export type Spacer = {
@@ -162,6 +164,7 @@ export class SequenceEditorService {
       name: animationGroup.name,
       duration: animationGroup.to - animationGroup.from,
       holdEndState: false,
+      reverse: false,
     });
   }
 
@@ -287,6 +290,8 @@ export class SequenceEditorService {
                 id: uuid(),
                 animationGroup: groups.find(g => g.name === item.name),
                 holdEndState: item.holdEndState ?? false,
+                // files written before items had a direction play forwards
+                reverse: item.reverse ?? false,
               }
             : {
                 // ponytail: same as sequence above

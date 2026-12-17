@@ -36,6 +36,7 @@
           [target]="node.group"
           [isActive]="activeGroup() === node.group"
           (play)="play($event)"
+          (playReverse)="playReverse($event)"
           (stop)="stop()"
           (addToSequenceEditor)="addToSequenceEditor($event)"
         />

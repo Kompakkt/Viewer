@@ -142,15 +142,20 @@ div.sequence.item {
     filter: grayscale(1);
   }
 
-  .hold-badge {
+  // direction and hold badges in the top right corner of an item
+  .badges {
     position: absolute;
     top: 2px;
     right: 2px;
-    font-size: 14px;
-    width: 14px;
-    height: 14px;
-    color: var(--color-accent);
-    pointer-events: none;
+    display: flex;
+    gap: 2px;
+
+    mat-icon {
+      font-size: 14px;
+      width: 14px;
+      height: 14px;
+      color: var(--color-accent);
+    }
   }
 }
 

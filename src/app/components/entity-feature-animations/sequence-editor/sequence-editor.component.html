@@ -48,6 +48,17 @@
     <mat-icon>play_arrow</mat-icon>
   </k-button>
 
+  @if (!isIIIF()) {
+    <k-button
+      icon-button
+      [tooltip]="'k_sequence-editor-play-reverse-tooltip' | fluent"
+      (click)="playReverse()"
+      [disabled]="isPlaying()"
+    >
+      <mat-icon>fast_rewind</mat-icon>
+    </k-button>
+  }
+
   <k-button
     icon-button
     [tooltip]="'k_sequence-editor-pause-tooltip' | fluent"
@@ -289,12 +300,19 @@
                     [style.width]="item.duration | framesToWidth: unitsInView()"
                     (click)="service.selectedItem.set(item)"
                   >
-                    @if (item.holdEndState) {
-                      <mat-icon
-                        class="hold-badge"
-                        [tooltip]="'k_sequence-editor-hold-tooltip' | fluent"
-                        >push_pin</mat-icon
-                      >
+                    @if (item.reverse || item.holdEndState) {
+                      <span class="badges">
+                        @if (item.reverse) {
+                          <mat-icon [tooltip]="'k_sequence-editor-reverse-tooltip' | fluent"
+                            >fast_rewind</mat-icon
+                          >
+                        }
+                        @if (item.holdEndState) {
+                          <mat-icon [tooltip]="'k_sequence-editor-hold-tooltip' | fluent"
+                            >push_pin</mat-icon
+                          >
+                        }
+                      </span>
                     }
                     <span class="title">{{ item.name }}</span>
                     <span>{{

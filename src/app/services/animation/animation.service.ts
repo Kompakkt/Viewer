@@ -1,6 +1,7 @@
 import { Service, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AnimationGroup, TransformNode } from '@babylonjs/core';
 import { BabylonService } from '../babylon/babylon.service';
+import type { Direction } from '../playback/playback-math';
 
 export type AnimTarget = {
   name: string;
@@ -20,6 +21,8 @@ export class AnimationService {
 
   readonly animationGroups$ = signal<AnimationGroup[] | undefined>(undefined);
   readonly activeGroup$ = signal<AnimationGroup | null>(null);
+  /** direction of the active preview */
+  readonly activeDirection$ = signal<Direction>(1);
 
   readonly tree$ = computed(() => this.buildTree(this.animationGroups$()));
 
@@ -54,12 +57,15 @@ export class AnimationService {
     }
   }
 
-  play(group: AnimationGroup): void {
+  /** Plays a group in a loop, forwards or (direction -1) from its last frame to its first. */
+  play(group: AnimationGroup, direction: Direction = 1): void {
     this.runBeforePlay();
-    if (this.activeGroup$() === group) return;
+    if (this.activeGroup$() === group && this.activeDirection$() === direction) return;
     this.stop();
-    group.play(true);
+    if (direction === 1) group.play(true);
+    else group.start(true, 1, group.to, group.from);
     this.activeGroup$.set(group);
+    this.activeDirection$.set(direction);
   }
 
   stop(): void {

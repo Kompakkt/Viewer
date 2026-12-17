@@ -57,6 +57,10 @@ export class EntityFeatureAnimationsComponent implements OnDestroy {
     this.anim.play(group);
   }
 
+  playReverse(group: AnimationGroup) {
+    this.anim.play(group, -1);
+  }
+
   stop() {
     this.anim.stop();
   }
