@@ -39,8 +39,6 @@ import {
   ShadowGenerator,
   Observable,
 } from '@babylonjs/core';
-import '@babylonjs/core/Debug/debugLayer';
-import '@babylonjs/inspector';
 // tslint:disable-next-line:no-import-side-effect
 import '@babylonjs/loaders';
 import { DracoDecoder } from '@babylonjs/core';
@@ -59,7 +57,7 @@ import { beforeAudioRender } from './strategies/render-strategies';
 import { EptImporter } from './importers/ept/ept-importer';
 import { CopcImporter } from './importers/copc/copc-importer';
 import { LoadingScreenService } from './loadingscreen';
-import { InspectorToken, ShowInspector } from '@babylonjs/inspector';
+import type { InspectorToken } from '@babylonjs/inspector';
 import { createOrbitGizmo } from './orbit-gizmo';
 import { SKYBOX_PRESETS } from './skyboxes';
 
@@ -301,13 +299,16 @@ export class BabylonService {
   }
 
   private inspectorTokens: Record<string, InspectorToken> = {};
-  public enableInspector(name = 'main') {
+  // The inspector is a large debugging tool, so it is only loaded when it is first opened.
+  public async enableInspector(name = 'main') {
     if (this.inspectorTokens[name]) return;
     const scene = this.scenes[name];
     if (!scene) {
       console.warn(`No scene found with name ${name}`);
       return;
     }
+    const { ShowInspector } = await import('@babylonjs/inspector');
+    if (this.inspectorTokens[name]) return;
     this.inspectorTokens[name] = ShowInspector(scene);
   }
 
