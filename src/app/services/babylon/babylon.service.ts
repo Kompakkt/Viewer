@@ -533,6 +533,9 @@ export class BabylonService {
       video.video.pause();
       video.video.remove();
     }
+    // Nothing may keep using the disposed clip or the removed video element
+    this.containers.audio.set(undefined);
+    this.containers.video.set(undefined);
     // Meshes
     this.scene.meshes.forEach(mesh => mesh.dispose());
     this.scene.meshes = [];

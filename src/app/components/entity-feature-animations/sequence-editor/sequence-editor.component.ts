@@ -333,7 +333,7 @@ export class SequenceEditorComponent {
     if (item.source.kind !== 'file') return;
     const name = item.source.name;
     const file = await pickAudioFile();
-    if (file) this.audio.provideFile(new File([file], name, { type: file.type }));
+    if (file) this.audio.setFile(name, file);
   }
 
   /** the volume of an audio item in whole percent */

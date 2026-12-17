@@ -10,6 +10,7 @@ import {
   firstFreeStart,
   normalizeAudioItem,
   trackKindsFor,
+  uniqueFileName,
   type AudioItem,
 } from './audio-math';
 
@@ -219,5 +220,22 @@ describe('audioRangeFromSeconds', () => {
     expect(audioRangeFromSeconds(NaN, 1, 100, init)).toBeNull();
     // shorter than a frame once rounded
     expect(audioRangeFromSeconds(0.5, 0.505, 100, init)).toBeNull();
+  });
+});
+
+describe('uniqueFileName', () => {
+  test('numbers the name before the extension', () => {
+    const taken = new Set(['click.wav']);
+    expect(uniqueFileName('click.wav', n => taken.has(n))).toBe('click (2).wav');
+  });
+
+  test('skips numbers already taken', () => {
+    const taken = new Set(['click.wav', 'click (2).wav', 'click (3).wav']);
+    expect(uniqueFileName('click.wav', n => taken.has(n))).toBe('click (4).wav');
+  });
+
+  test('names without an extension get the number at the end', () => {
+    expect(uniqueFileName('hum', n => n === 'hum')).toBe('hum (2)');
+    expect(uniqueFileName('.wav', n => n === '.wav')).toBe('.wav (2)');
   });
 });

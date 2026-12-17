@@ -172,3 +172,16 @@ export function audioActions(
     silence: ids.filter(id => !cued.has(id) && (force || sounding.has(id))),
   };
 }
+
+/**
+ * A variant of file name `name` that `taken` does not hold: "click (2).wav", "click (3).wav", …
+ * (the number goes before the extension; names without one get it at the end).
+ */
+export function uniqueFileName(name: string, taken: (name: string) => boolean): string {
+  const dot = name.lastIndexOf('.');
+  const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+  for (let n = 2; ; n++) {
+    const candidate = `${base} (${n})${ext}`;
+    if (!taken(candidate)) return candidate;
+  }
+}

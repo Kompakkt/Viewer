@@ -31,12 +31,12 @@ export class AddAudioDialogComponent {
     this.#ref.close({ kind: 'url', url: this.url().trim() });
   }
 
-  /** A chosen file is handed to the audio service before the dialog closes with its name. */
+  /** A chosen file is handed to the audio service; the dialog closes with the name it is kept under. */
   async chooseFile() {
     const file = await pickAudioFile();
     if (!file) return;
-    this.#audio.provideFile(file);
-    this.#ref.close({ kind: 'file', name: file.name });
+    const name = this.#audio.addFile(file);
+    this.#ref.close({ kind: 'file', name });
   }
 
   cancel() {
