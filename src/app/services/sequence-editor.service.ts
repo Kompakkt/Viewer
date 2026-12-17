@@ -12,6 +12,16 @@ import {
   type IIIFPresenceItem,
   type IIIFRowRef,
 } from '../iiif/iiif-sequence';
+import {
+  audioName,
+  cleanTracks,
+  firstFreeStart,
+  normalizeAudioItem,
+  trackKindsFor,
+  type AudioItem,
+  type AudioSource,
+  type TrackKind,
+} from './playback/audio-math';
 import { normalizeSpeed, speedDuration } from './playback/playback-math';
 import {
   normalizeTrims,
@@ -22,6 +32,8 @@ import {
   type TrimResult,
 } from './playback/trim-math';
 import { normalizeTrack, placeItem, trackEnd, type Placed } from './playback/track-math';
+
+export type { AudioItem, AudioSource, TrackKind } from './playback/audio-math';
 
 export type Sequence = {
   id: string;
@@ -56,6 +68,7 @@ export type Spacer = {
 export type TimelineItem =
   | Sequence
   | Spacer
+  | AudioItem
   | IIIFPresenceItem
   | IIIFCommentItem
   | IIIFInteractionItem;
@@ -64,6 +77,8 @@ export type NamedSequence = {
   id: string;
   name: string;
   timelines: TimelineItem[][];
+  /** one per track; missing entries are animation tracks */
+  trackKinds?: TrackKind[];
   /** the timeline of an imported IIIF scene (see iiif-sequence.ts); its times are seconds */
   iiif?: { duration?: number };
 };
@@ -85,14 +100,16 @@ export class SequenceEditorService {
   });
   readonly latestItem = signal<TimelineItem | undefined>(undefined);
   readonly selectedItem = signal<TimelineItem | undefined>(undefined);
-  readonly canAddTimeline = computed(() => {
-    const timelines = this.timelines();
-    if (timelines.length === 0) return true;
-    const lastTimeline = timelines.at(-1);
-    return (lastTimeline ?? []).length !== 0;
-  });
+  /** a track of either kind can be added (see canAddTrack) */
+  readonly canAddTimeline = computed(
+    () => this.canAddTrack('animation') || this.canAddTrack('audio'),
+  );
   readonly activeSequence = computed(() =>
     this.sequences().find(s => s.id === this.activeSequenceId()),
+  );
+  /** the kind of each track of the active sequence */
+  readonly trackKinds = computed(() =>
+    trackKindsFor(this.activeSequence()?.trackKinds, this.timelines().length),
   );
   /** the IIIF sequence is active: its items are edited through IIIFImportService.editTiming */
   readonly isIIIFActive = computed(() => !!this.activeSequence()?.iiif);
@@ -107,10 +124,32 @@ export class SequenceEditorService {
     );
   }
 
+  /** Changes the active sequence's tracks and their kinds in one step. */
+  private updateActiveTracks(
+    fn: (
+      tracks: TimelineItem[][],
+      kinds: TrackKind[],
+    ) => { tracks: TimelineItem[][]; kinds: TrackKind[] },
+  ): void {
+    this.sequences.update(seqs =>
+      seqs.map(s => {
+        if (s.id !== this.activeSequenceId()) return s;
+        const next = fn(s.timelines, trackKindsFor(s.trackKinds, s.timelines.length));
+        return { ...s, timelines: next.tracks, trackKinds: next.kinds };
+      }),
+    );
+  }
+
   private insertItem(item: TimelineItem & { start: number }): void {
     if (this.isIIIFActive()) this.switchSequence(this.sequences().find(s => !s.iiif)!.id);
     const selected = this.selectedItem();
-    const row = Math.max(0, selected ? this.rowOf(selected.id) : 0);
+    const kinds = this.trackKinds();
+    const wantedKind: TrackKind = item.kind === 'audio' ? 'audio' : 'animation';
+    const selectedRow = selected ? this.rowOf(selected.id) : -1;
+    const row =
+      selectedRow !== -1 && (item.kind === 'spacer' || kinds[selectedRow] === wantedKind)
+        ? selectedRow
+        : Math.max(0, kinds.indexOf(wantedKind));
     this.updateActiveTimelines(timelines => {
       const next = timelines.length === 0 ? [[]] : [...timelines];
       const track = next[row] ?? [];
@@ -165,6 +204,8 @@ export class SequenceEditorService {
   }
 
   addSequenceItem(animationGroup: AnimationGroup) {
+    if (this.isIIIFActive()) this.switchSequence(this.sequences().find(s => !s.iiif)!.id);
+    if (!this.trackKinds().includes('animation')) this.addTimeline('animation');
     this.insertItem({
       id: uuid(),
       kind: 'sequence',
@@ -226,9 +267,110 @@ export class SequenceEditorService {
     this.selectedItem.set(flat.length > 0 ? flat.at(-1) : undefined);
   }
 
-  addTimeline() {
+  /** Adds an empty track: animation tracks before the audio tracks, audio tracks at the end. */
+  addTimeline(kind: TrackKind = 'animation') {
     if (this.isIIIFActive()) return;
-    this.updateActiveTimelines(t => [...t, []]);
+    this.updateActiveTracks((tracks, kinds) => {
+      const at = kind === 'audio' ? tracks.length : kinds.filter(k => k === 'animation').length;
+      return {
+        tracks: [...tracks.slice(0, at), [], ...tracks.slice(at)],
+        kinds: [...kinds.slice(0, at), kind, ...kinds.slice(at)],
+      };
+    });
+  }
+
+  /** A track of `kind` can be added unless the last track of that kind is still empty. */
+  canAddTrack(kind: TrackKind): boolean {
+    const kinds = this.trackKinds();
+    const last = kinds.lastIndexOf(kind);
+    return last === -1 || (this.timelines()[last] ?? []).length !== 0;
+  }
+
+  /** Whether `item` may lie in track `row`: audio items on audio tracks, animations on animation tracks, spacers anywhere. */
+  canHold(row: number, item: TimelineItem): boolean {
+    const kind = this.trackKinds()[row];
+    if (kind === undefined) return false;
+    if (item.kind === 'spacer') return true;
+    return (item.kind === 'audio') === (kind === 'audio');
+  }
+
+  /**
+   * Adds an audio item at the end of audio track `row`; its length is set once its file loads.
+   * Returns its id, or undefined when it was rejected (IIIF sequence active, `row` no audio track).
+   */
+  addAudioItem(row: number, source: AudioSource): string | undefined {
+    const id = uuid();
+    if (this.isIIIFActive() || this.trackKinds()[row] !== 'audio') return undefined;
+    this.updateActiveTimelines(timelines =>
+      timelines.map((track, i) =>
+        i === row
+          ? [
+              ...track,
+              {
+                id,
+                kind: 'audio',
+                name: audioName(source),
+                start: Math.ceil(trackEnd(track as Placed[])),
+                duration: 0,
+                trimStart: 0,
+                trimEnd: 0,
+                volume: 1,
+                source,
+              } satisfies AudioItem,
+            ]
+          : track,
+      ),
+    );
+    this.selectItemById(id);
+    return id;
+  }
+
+  /**
+   * The file of an audio item was loaded: a new item (duration 0) gets the file's length; an
+   * imported item whose trims no longer fit the file is cut to it.
+   */
+  setAudioLength(id: string, frames: number): void {
+    const item = this.#findInAll(id);
+    if (!item || item.kind !== 'audio' || frames <= 0) return;
+    const trimStart = Math.min(item.trimStart, frames - 1);
+    const visible =
+      item.duration === 0 ? frames - trimStart : Math.min(item.duration, frames - trimStart);
+    const trimEnd = Math.max(0, frames - trimStart - visible);
+    if (visible === item.duration && trimStart === item.trimStart && trimEnd === item.trimEnd) {
+      return;
+    }
+    const loaded: AudioItem = { ...item, duration: visible, trimStart, trimEnd };
+    let changed = loaded;
+    this.sequences.update(seqs =>
+      seqs.map(s => ({
+        ...s,
+        timelines: s.timelines.map(row => {
+          if (!row.some(it => it.id === id)) return row;
+          // the item may now overlap its neighbours (several were added before they loaded)
+          const others = row.filter(it => it.id !== id) as Placed[];
+          const start = firstFreeStart(others, visible, loaded.start);
+          changed = { ...loaded, start };
+          return this.#sorted([...others, changed] as TimelineItem[]);
+        }),
+      })),
+    );
+    if (this.selectedItem()?.id === id) this.selectedItem.set(changed);
+  }
+
+  /** Finds an item in any sequence (audio loads may finish after a switch). */
+  #findInAll(id: string): TimelineItem | undefined {
+    for (const s of this.sequences()) {
+      for (const row of s.timelines) {
+        const found = row.find(it => it.id === id);
+        if (found) return found;
+      }
+    }
+    return undefined;
+  }
+
+  /** items whose trims are content (animation frames or audio frames) */
+  #hasContent(item: TimelineItem): item is Sequence | AudioItem {
+    return item.kind === 'sequence' || item.kind === 'audio';
   }
 
   /**
@@ -241,6 +383,7 @@ export class SequenceEditorService {
     const item = this.#find(id);
     const timelines = this.timelines();
     if (from === -1 || !item || !timelines[row]) return false;
+    if (!this.canHold(row, item)) return false;
     const placed = placeItem(timelines[row] as Placed[], item.duration, start, id);
     if (placed === null) return false;
     const moved = { ...item, start: placed } as TimelineItem;
@@ -270,8 +413,8 @@ export class SequenceEditorService {
   trimPreview(id: string, edge: Edge, wanted: number): TrimResult | null {
     if (this.isIIIFActive()) return null;
     const item = this.#find(id);
-    if (!item || (item.kind !== 'sequence' && item.kind !== 'spacer')) return null;
-    return trimEdge(item, edge, wanted, this.#neighbours(id), item.kind === 'sequence');
+    if (!item || (!this.#hasContent(item) && item.kind !== 'spacer')) return null;
+    return trimEdge(item, edge, wanted, this.#neighbours(id), this.#hasContent(item));
   }
 
   /** Drags one edge of an item; false when nothing changes. */
@@ -282,15 +425,14 @@ export class SequenceEditorService {
     if (
       trimmed.start === item.start &&
       trimmed.duration === item.duration &&
-      (item.kind !== 'sequence' ||
+      (!this.#hasContent(item) ||
         (trimmed.trimStart === item.trimStart && trimmed.trimEnd === item.trimEnd))
     ) {
       return false;
     }
-    const changed =
-      item.kind === 'sequence'
-        ? { ...item, ...trimmed }
-        : { ...item, start: trimmed.start, duration: trimmed.duration };
+    const changed = this.#hasContent(item)
+      ? { ...item, ...trimmed }
+      : { ...item, start: trimmed.start, duration: trimmed.duration };
     this.updateActiveTimelines(timelines =>
       timelines.map(row => row.map(it => (it.id === id ? (changed as TimelineItem) : it))),
     );
@@ -302,17 +444,17 @@ export class SequenceEditorService {
   canSplit(id: string, at: number): boolean {
     if (this.isIIIFActive()) return false;
     const item = this.#find(id);
-    if (!item || (item.kind !== 'sequence' && item.kind !== 'spacer')) return false;
-    return splitAt(item, at, item.kind === 'sequence') !== null;
+    if (!item || (!this.#hasContent(item) && item.kind !== 'spacer')) return false;
+    return splitAt(item, at, this.#hasContent(item)) !== null;
   }
 
   /** Splits an item at `at` into two; the second part gets a new id and is selected. */
   splitItem(id: string, at: number): boolean {
     if (!this.canSplit(id, at)) return false;
     const item = this.#find(id)!;
-    const [first, second] = splitAt(item, at, item.kind === 'sequence')!;
+    const [first, second] = splitAt(item, at, this.#hasContent(item))!;
     const part = (values: TrimResult, partId: string) =>
-      (item.kind === 'sequence'
+      (this.#hasContent(item)
         ? { ...item, ...values, id: partId }
         : { ...item, id: partId, start: values.start, duration: values.duration }) as TimelineItem;
     const secondId = uuid();
@@ -382,11 +524,15 @@ export class SequenceEditorService {
 
   removeTimeline(index: number) {
     if (this.isIIIFActive()) return;
-    const currentTimelines = this.timelines();
-    const removedTimeline = currentTimelines[index];
-    const filtered = currentTimelines.filter((_, i) => i !== index);
-    this.updateActiveTimelines(() => (filtered.length === 0 ? [[]] : filtered));
-    if (this.selectedItem() && removedTimeline.some(it => it.id === this.selectedItem()!.id)) {
+    const removed = this.timelines()[index] ?? [];
+    this.updateActiveTracks((tracks, kinds) => {
+      const nextTracks = tracks.filter((_, i) => i !== index);
+      const nextKinds = kinds.filter((_, i) => i !== index);
+      return nextTracks.length === 0
+        ? { tracks: [[]], kinds: ['animation'] }
+        : { tracks: nextTracks, kinds: nextKinds };
+    });
+    if (this.selectedItem() && removed.some(it => it.id === this.selectedItem()!.id)) {
       this.selectedItem.set(undefined);
     }
   }
@@ -411,50 +557,56 @@ export class SequenceEditorService {
     const data = JSON.parse(json) as NamedSequence[];
     const normal = this.sequences().filter(s => !s.iiif);
     const isEmpty = normal.length === 1 && normal[0].timelines.every(row => row.length === 0);
-    const imported: NamedSequence[] = data.map(seq => ({
-      id: uuid(),
-      name: seq.name,
-      timelines: seq.timelines.map(
+    const imported: NamedSequence[] = data.map(seq => {
+      const rows = seq.timelines.map(
         row =>
           // files written before items had a start are packed back to back
           normalizeTrack(
-            row.map(item =>
-              item.kind === 'sequence'
-                ? (() => {
-                    const animationGroup = groups.find(g => g.name === item.name);
-                    // files written before items had a speed play at 1×
-                    const speed = normalizeSpeed(item.speed);
-                    const length = animationGroup ? animationGroup.to - animationGroup.from : 0;
-                    const { trimStart, trimEnd } = normalizeTrims(
-                      item.trimStart,
-                      item.trimEnd,
-                      animationGroup ? length : undefined,
-                      speed,
-                    );
-                    return {
+            row.flatMap((item): Placed[] => {
+              if (item.kind === 'audio') {
+                const clean = normalizeAudioItem(item);
+                return clean ? [{ ...clean, id: uuid() }] : [];
+              }
+              return [
+                item.kind === 'sequence'
+                  ? (() => {
+                      const animationGroup = groups.find(g => g.name === item.name);
+                      // files written before items had a speed play at 1×
+                      const speed = normalizeSpeed(item.speed);
+                      const length = animationGroup ? animationGroup.to - animationGroup.from : 0;
+                      const { trimStart, trimEnd } = normalizeTrims(
+                        item.trimStart,
+                        item.trimEnd,
+                        animationGroup ? length : undefined,
+                        speed,
+                      );
+                      return {
+                        ...item,
+                        id: uuid(),
+                        animationGroup,
+                        holdEndState: item.holdEndState ?? false,
+                        // files written before items had a direction play forwards
+                        reverse: item.reverse ?? false,
+                        speed,
+                        trimStart,
+                        trimEnd,
+                        duration: animationGroup
+                          ? speedDuration(length - trimStart - trimEnd, speed)
+                          : item.duration,
+                      };
+                    })()
+                  : {
+                      // ponytail: same as sequence above
                       ...item,
                       id: uuid(),
-                      animationGroup,
-                      holdEndState: item.holdEndState ?? false,
-                      // files written before items had a direction play forwards
-                      reverse: item.reverse ?? false,
-                      speed,
-                      trimStart,
-                      trimEnd,
-                      duration: animationGroup
-                        ? speedDuration(length - trimStart - trimEnd, speed)
-                        : item.duration,
-                    };
-                  })()
-                : {
-                    // ponytail: same as sequence above
-                    ...item,
-                    id: uuid(),
-                  },
-            ),
+                    },
+              ];
+            }),
           ) as TimelineItem[],
-      ),
-    }));
+      );
+      const clean = cleanTracks(rows, trackKindsFor(seq.trackKinds, rows.length));
+      return { id: uuid(), name: seq.name, trackKinds: clean.kinds, timelines: clean.rows };
+    });
     if (imported.length === 0) return;
     if (isEmpty) this.sequences.update(seqs => [...seqs.filter(s => s.iiif), ...imported]);
     else this.sequences.update(seqs => [...seqs, ...imported]);

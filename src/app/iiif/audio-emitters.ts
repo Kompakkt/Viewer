@@ -1,12 +1,5 @@
-import {
-  type AudioEngineV2,
-  CreateSoundAsync,
-  type IStaticSoundOptions,
-  SoundState,
-  type StaticSound,
-  type StaticSoundBuffer,
-  Vector3,
-} from '@babylonjs/core';
+import { type AudioEngineV2, type IStaticSoundOptions, Vector3 } from '@babylonjs/core';
+import { createAudioClip } from '../services/audio/audio-clip';
 import type { IIIFAudioItem } from './model';
 
 /** An audio emitter as played in the scene. */
@@ -46,17 +39,6 @@ const SPOT_FADE_DEGREES = 10;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
-/** Loads and decodes an audio file; throws with the reason if it cannot be played. */
-const loadAudioBuffer = async (engine: AudioEngineV2, url: string): Promise<StaticSoundBuffer> => {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
-  try {
-    return await engine.createSoundBufferAsync(await response.arrayBuffer());
-  } catch {
-    throw new Error('the file is no audio format the browser can play');
-  }
-};
-
 /** The spatial options of point and spot audio (Babylon space). */
 const spatialOptions = (
   item: IIIFAudioItem,
@@ -93,139 +75,38 @@ const spatialOptions = (
  * distance to the camera (the listener), spot audio only within its cone (`angle` is its half
  * angle, as for a SpotLight). `timeMode: "loop"` repeats the audio, otherwise it plays once.
  *
- * The audio is loaded in the background; until then, actions only change what happens once it is
- * loaded. Audio that cannot be loaded or decoded stays silent, with a warning in the console.
- * A timeline places audio with `seek`.
+ * It plays on an audio clip (see createAudioClip): loading, waiting for the browser to allow audio
+ * and seeking are handled there. Audio that cannot be loaded stays silent, with a warning in the
+ * console. A timeline places audio with `seek`.
  *
- * Browsers only play audio after the user interacted with the page: until then, audio that should
- * play waits (Babylon shows its unmute button), and starts once the page is clicked.
- *
- * `audioEngine` is the engine to play it with (see IIIFAudioEngineService).
+ * `audioEngine` is the engine to play it with (see AudioEngineService).
  */
 export const createAudioEmitter = (
   item: IIIFAudioItem,
   audioEngine: Promise<AudioEngineV2>,
   options: AudioEmitterOptions,
 ): AudioEmitter => {
-  const volume = Math.min(Math.max(item.volume ?? 1, 0), 1);
-  let hidden = !!item.hidden;
-  let wanted = options.autoplay;
-  let disposed = false;
-  let engine: AudioEngineV2 | undefined;
-  let sound: StaticSound | undefined;
-  let length: number | undefined;
-  /** where to play from once loaded or unlocked, and when that was asked (ms) */
-  let pending: { offset: number; at: number } | undefined;
-  /** counts requests to play, so a play that waited for the unlock is dropped if overtaken */
-  let request = 0;
-
-  const isPlaying = () =>
-    sound?.state === SoundState.Started || sound?.state === SoundState.Starting;
-  const isPaused = () => sound?.state === SoundState.Paused;
-
-  /** Plays once the browser allows audio (at once if it already does). */
-  const whenUnlocked = (play: () => void) => {
-    const ticket = ++request;
-    if (!engine) return;
-    void engine.unlockAsync().then(() => {
-      if (!disposed && wanted && ticket === request) play();
-    });
-  };
-
-  const play = () => {
-    if (!sound || isPlaying()) return;
-    if (isPaused()) sound.resume();
-    else sound.play();
-  };
-
-  /** Plays from `offset` seconds, asked at `at` (time spent waiting for the unlock is added). */
-  const playFrom = (offset: number, at: number) => {
-    if (!sound) return;
-    if (isPlaying() || isPaused()) sound.stop();
-    const waited = (performance.now() - at) / 1000;
-    sound.play({ startOffset: Math.max(offset + waited, 0) });
-  };
-
-  const onLoaded = () => {
-    if (!wanted) return;
-    const from = pending;
-    pending = undefined;
-    whenUnlocked(() => (from ? playFrom(from.offset, from.at) : play()));
-  };
-
-  audioEngine
-    .then(async created => {
-      engine = created;
-      const buffer = await loadAudioBuffer(created, item.source.id);
-      if (disposed) return;
-      length = buffer.duration;
-      const loaded = await CreateSoundAsync(
-        item.annotationId,
-        buffer,
-        {
-          autoplay: false,
-          loop: item.timeMode === 'loop',
-          volume: hidden ? 0 : volume,
-          ...spatialOptions(item, options),
-        },
-        created,
-      );
-      if (disposed) {
-        loaded.dispose();
-        return;
-      }
-      sound = loaded;
-      onLoaded();
-    })
-    .catch((error: unknown) => {
-      if (disposed) return;
-      const reason = error instanceof Error ? error.message : String(error);
-      console.warn(
-        `[IIIF] Audio ${item.annotationId} could not be loaded from ${item.source.id} and stays silent: ${reason}`,
-      );
-    });
-
+  const clip = createAudioClip({ url: item.source.id, name: item.annotationId }, audioEngine, {
+    autoplay: options.autoplay,
+    loop: item.timeMode === 'loop',
+    volume: Math.min(Math.max(item.volume ?? 1, 0), 1),
+    spatial: spatialOptions(item, options),
+  });
+  clip.setHidden(!!item.hidden);
+  clip.onStateChange(state => {
+    if (state.status !== 'failed') return;
+    console.warn(
+      `[IIIF] Audio ${item.annotationId} could not be loaded from ${item.source.id} and stays silent: ${state.reason}`,
+    );
+  });
   return {
     annotationId: item.annotationId,
-    start: () => {
-      wanted = true;
-      // A click started it: the browser allows audio now.
-      if (sound) whenUnlocked(play);
-    },
-    stop: () => {
-      wanted = false;
-      request++;
-      if (isPlaying()) sound?.pause();
-    },
-    reset: () => {
-      wanted = false;
-      request++;
-      pending = undefined;
-      if (isPlaying() || isPaused()) sound?.stop();
-    },
-    seek: (offset, playing) => {
-      wanted = playing;
-      const at = performance.now();
-      if (!sound) {
-        pending = { offset, at };
-        return;
-      }
-      if (playing) {
-        whenUnlocked(() => playFrom(offset, at));
-      } else {
-        request++;
-        if (isPlaying() || isPaused()) sound.stop();
-      }
-    },
-    setHidden: value => {
-      hidden = value;
-      if (sound) sound.volume = hidden ? 0 : volume;
-    },
-    length: () => length,
-    dispose: () => {
-      disposed = true;
-      request++;
-      sound?.dispose();
-    },
+    start: () => clip.play(),
+    stop: () => clip.pause(),
+    reset: () => clip.stop(),
+    seek: (offset, playing) => clip.seek(offset, playing),
+    setHidden: hidden => clip.setHidden(hidden),
+    length: () => clip.length(),
+    dispose: () => clip.dispose(),
   };
 };

@@ -35,6 +35,7 @@ type Tick = { at: number; percent: number; major: boolean; label: string; sub: s
     '(pointermove)': 'onPointerMove($event)',
     '(pointerup)': 'onPointerUp($event)',
     '(pointercancel)': 'onPointerUp($event)',
+    '(lostpointercapture)': 'onPointerUp($event)',
     '(keydown)': 'onKeyDown($event)',
   },
 })
@@ -48,6 +49,8 @@ export class SequenceRulerComponent {
   readonly fps = input(60);
   readonly label = input('');
   readonly seek = output<number>();
+  /** true when a drag (or click) on the ruler starts, false when it ends */
+  readonly scrub = output<boolean>();
 
   #host = inject<ElementRef<HTMLElement>>(ElementRef);
   #widthPx = signal(0);
@@ -94,6 +97,7 @@ export class SequenceRulerComponent {
   onPointerDown(event: PointerEvent): void {
     if (event.button !== 0) return;
     this.#dragging = true;
+    this.scrub.emit(true);
     this.#host.nativeElement.focus({ preventScroll: true });
     this.#host.nativeElement.setPointerCapture(event.pointerId);
     this.#emitAt(event.clientX);
@@ -107,7 +111,9 @@ export class SequenceRulerComponent {
   onPointerUp(event: PointerEvent): void {
     if (!this.#dragging) return;
     this.#dragging = false;
-    this.#host.nativeElement.releasePointerCapture(event.pointerId);
+    this.scrub.emit(false);
+    const host = this.#host.nativeElement;
+    if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
   }
 
   onKeyDown(event: KeyboardEvent): void {

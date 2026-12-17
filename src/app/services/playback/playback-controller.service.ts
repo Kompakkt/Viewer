@@ -1,6 +1,8 @@
-import { computed, effect, Service, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, computed, effect, Service, inject, signal, untracked } from '@angular/core';
 import { AnimationGroup } from '@babylonjs/core';
 import { AnimationService } from '../animation/animation.service';
+import { SequenceAudioService } from '../audio/sequence-audio.service';
+import { AUDIO_FPS } from './audio-math';
 import { Sequence, SequenceEditorService, TimelineItem } from '../sequence-editor.service';
 import { Direction, itemFrameRange } from './playback-math';
 import { trackEnd, trackPosition, type Placed } from './track-math';
@@ -13,6 +15,11 @@ type ItemSpan = { item: TimelineItem; startFrame: number; endFrame: number };
 export class PlaybackControllerService {
   #animation = inject(AnimationService);
   #seq = inject(SequenceEditorService);
+  #audio = inject(SequenceAudioService);
+  /** the ruler is being dragged: seeks move the time but stay silent */
+  #scrubbing = false;
+  /** whether audio may sound: playing forwards and not scrubbing */
+  #audible = () => this.direction() === 1 && !this.#scrubbing;
 
   readonly fps = signal(60);
   readonly loop = signal(false);
@@ -43,6 +50,17 @@ export class PlaybackControllerService {
   #posedGroups = new Set<AnimationGroup>();
 
   constructor() {
+    this.#audio.setRate(this.fps() / AUDIO_FPS);
+    // A hidden tab gets no animation frames: a sounding clip would play on past its item. On
+    // return the next tick jumps the time by the hidden period (dt is not clamped) and starts the
+    // clips at that time, since silence() cleared what was sounding.
+    const onVisibility = () => {
+      if (document.hidden) this.#audio.silence();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    inject(DestroyRef).onDestroy(() =>
+      document.removeEventListener('visibilitychange', onVisibility),
+    );
     this.#animation.registerBeforePlayHook(() => {
       if (this.transport() !== 'stopped') this.stop();
     });
@@ -86,6 +104,7 @@ export class PlaybackControllerService {
   private start(direction: Direction): void {
     this.#animation.stop();
     this.cancelRaf();
+    this.#scrubbing = false;
     this.direction.set(direction);
     const length = this.length();
     const fresh = this.transport() === 'stopped';
@@ -93,6 +112,8 @@ export class PlaybackControllerService {
     if (direction === -1 && (fresh || this.time() <= 0)) this.restartAt(length);
     this.dispatchRunningRows();
     this.transport.set('playing');
+    if (this.#audible()) this.#audio.sync(this.time(), true, true);
+    else this.#audio.silence();
     this.lastTimestamp = null;
     this.rafHandle = requestAnimationFrame(this.tick);
   }
@@ -102,6 +123,7 @@ export class PlaybackControllerService {
     this.forEachActiveSequence(group => group.pause());
     this.cancelRaf();
     this.transport.set('paused');
+    this.#audio.silence();
   }
 
   stop(): void {
@@ -110,8 +132,10 @@ export class PlaybackControllerService {
     this.resetAllGroups();
     this.playingRowItem = this.#seq.timelines().map(() => null);
     this.time.set(0);
+    this.#scrubbing = false;
     this.cancelRaf();
     this.transport.set('stopped');
+    this.#audio.silence();
   }
 
   /**
@@ -150,6 +174,18 @@ export class PlaybackControllerService {
       this.cancelRaf();
       this.transport.set('paused');
     }
+    if (playing && this.#audible()) this.#audio.sync(time, true, true);
+    else this.#audio.silence();
+  }
+
+  /** While scrubbing, seeks are silent; at its end a forward playback sounds from the playhead. */
+  setScrubbing(on: boolean): void {
+    if (on === this.#scrubbing) return;
+    this.#scrubbing = on;
+    if (on) this.#audio.silence();
+    else if (this.transport() === 'playing' && this.#audible()) {
+      this.#audio.sync(this.time(), true, true);
+    }
   }
 
   toggleLoop(v = !this.loop()): void {
@@ -158,6 +194,8 @@ export class PlaybackControllerService {
 
   setFps(v: number): void {
     this.fps.set(Math.max(1, v));
+    // setPlaybackRate keeps the position, so no restart is needed
+    this.#audio.setRate(this.fps() / AUDIO_FPS);
     if (this.transport() !== 'playing') return;
     const timelines = this.#seq.timelines();
     this.playingRowItem.forEach((id, row) => {
@@ -181,6 +219,7 @@ export class PlaybackControllerService {
     const length = this.length();
     const time = Math.max(0, Math.min(length, this.time() + direction * dt * this.fps()));
     this.time.set(time);
+    if (this.#audible()) this.#audio.sync(time, true);
     const times = this.trackTimes();
     for (let r = 0; r < times.length; r++) {
       if (this.isRowRunning(r, times[r])) this.enterItemAt(r, times[r]);
@@ -230,6 +269,7 @@ export class PlaybackControllerService {
   private rewindAndContinue(): void {
     this.resetAllGroups();
     this.restartAt(this.direction() === 1 ? 0 : this.length());
+    if (this.#audible()) this.#audio.sync(this.time(), true, true);
     this.lastTimestamp = null;
     this.rafHandle = requestAnimationFrame(this.tick);
   }
@@ -413,7 +453,7 @@ export class PlaybackControllerService {
         row
           .map(
             it =>
-              `${it.id}:${'start' in it ? it.start : 0}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}${it.kind === 'sequence' ? `:s${it.speed}:t${it.trimStart}-${it.trimEnd}` : ''}`,
+              `${it.id}:${'start' in it ? it.start : 0}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}${it.kind === 'sequence' ? `:s${it.speed}:t${it.trimStart}-${it.trimEnd}` : ''}${it.kind === 'audio' ? `:a${it.trimStart}-${it.trimEnd}` : ''}`,
           )
           .join(','),
       )

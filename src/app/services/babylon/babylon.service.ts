@@ -44,6 +44,7 @@ import '@babylonjs/loaders';
 import { DracoDecoder } from '@babylonjs/core';
 import { RenderCanvasComponent } from '../../components/render-canvas/render-canvas.component';
 import { CameraHandlerService } from './camera-handler.service';
+import { AudioEngineService } from '../audio/audio-engine.service';
 import { IAudioContainer, IImageContainer, IVideoContainer } from './container.interfaces';
 import {
   load3DEntity,
@@ -79,6 +80,7 @@ export class BabylonService {
   private environmentInjector = inject(EnvironmentInjector);
   private loadingScreen = inject(LoadingScreenService);
   private cameraHandler = inject(CameraHandlerService);
+  #audioEngine = inject(AudioEngineService);
 
   // Create instances of RenderCanvasComponent, which will be injected into SceneComponent
   // One for the main canvas, and one for the OrbitGizmo
@@ -237,7 +239,6 @@ export class BabylonService {
     this.canvas.id = 'renderCanvas';
 
     this.engine = new Engine(this.canvas, true, {
-      audioEngine: true,
       preserveDrawingBuffer: true,
       stencil: true,
     });
@@ -246,6 +247,7 @@ export class BabylonService {
     this.engine.maxFPS = 144;
 
     this.scene = new Scene(this.engine);
+    this.#audioEngine.followCamera(this.scene);
     this.scene.createDefaultEnvironment(
       this.isTransparent()
         ? {
@@ -524,9 +526,7 @@ export class BabylonService {
     const audio = this.containers.audio();
     const video = this.containers.video();
     if (audio) {
-      audio.audio.dispose();
-      audio.analyzer?.disconnect();
-      audio.analyzerSink?.disconnect();
+      audio.clip.dispose();
       audio.spectrogram.dispose();
     }
     if (video) {
@@ -577,7 +577,9 @@ export class BabylonService {
 
     switch (mediaType) {
       case 'audio':
-        return loadAudio(rootUrl, this.scene).then(({ container, meshes }) => {
+        return loadAudio(rootUrl, this.scene, this.#audioEngine.get(), () =>
+          this.#audioEngine.sampleRate(),
+        ).then(({ container, meshes }) => {
           this.containers.audio.set(container);
           return meshes;
         });

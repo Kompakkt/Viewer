@@ -1,0 +1,19 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: white;
+  padding: 16px;
+  min-width: 320px;
+}
+
+.hint {
+  font-size: var(--font-size-small);
+  opacity: 0.7;
+}
+
+.or {
+  margin: 4px 0;
+  text-align: center;
+  opacity: 0.7;
+}

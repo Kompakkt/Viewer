@@ -536,6 +536,40 @@ k_sequence-editor-group-comments = Kommentare
 
 k_sequence-editor-group-interactions = Interaktionen
 
+k_sequence-editor-add-animation-track = Animationsspur
+
+k_sequence-editor-add-audio-track = Audiospur
+
+k_sequence-editor-audio-track-label = Audiospur
+
+k_sequence-editor-add-audio-tooltip = Audio zu dieser Spur hinzufügen
+
+k_sequence-editor-audio-empty = Füge Audio mit dem +-Knopf dieser Spur hinzu
+
+k_sequence-editor-audio-loading = { $name } wird geladen …
+
+k_sequence-editor-audio-failed = Audio konnte nicht geladen werden: { $reason }
+
+k_sequence-editor-audio-missing = { $name } fehlt. Klicke, um die Datei auszuwählen.
+
+k_sequence-editor-audio-volume-badge = { $volume } %
+
+k_add-audio-dialog-title = Audio hinzufügen
+
+k_add-audio-dialog-url-label = Link zu einer Audiodatei
+
+k_add-audio-dialog-url-hint = Der Server muss dem Viewer das Laden erlauben (CORS).
+
+k_add-audio-dialog-or = oder
+
+k_add-audio-dialog-file-button = Datei auswählen …
+
+k_add-audio-dialog-file-hint = Eine lokale Datei gilt nur für diese Sitzung; ein Export behält ihren Namen.
+
+k_add-audio-dialog-add-button = Hinzufügen
+
+k_add-audio-dialog-cancel-button = Abbrechen
+
 k_edit-timeline-item-dialog-title = Artikel bearbeiten
 
 k_edit-timeline-item-dialog-name = Name: { $name }
@@ -587,6 +621,14 @@ k_edit-timeline-item-dialog-clip-to-label = Animation bis (Bild)
 k_edit-timeline-item-dialog-clip-hint = Der Bereich muss zwischen Bild { $first } und { $last } liegen und nach seinem Anfang enden.
 
 k_edit-timeline-item-dialog-short-hint = Ein Eintrag muss mindestens ein Bild lang sein.
+
+k_edit-timeline-item-dialog-audio-from-label = Audio von (s)
+
+k_edit-timeline-item-dialog-audio-to-label = Audio bis (s)
+
+k_edit-timeline-item-dialog-volume-label = Lautstärke (%)
+
+k_edit-timeline-item-dialog-audio-hint = Der Bereich muss innerhalb der Datei liegen (0 bis { $length } s) und nach seinem Anfang enden; die Lautstärke muss zwischen 0 und 100 % liegen.
 
 k_animation-group-controls-stop-button = Animation stoppen
 

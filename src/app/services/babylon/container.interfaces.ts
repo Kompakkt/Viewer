@@ -5,14 +5,12 @@ import {
   Skeleton,
   StandardMaterial,
   Texture,
-  Sound,
 } from '@babylonjs/core';
+import type { AudioClip } from '../audio/audio-clip';
 import { AudioSpectrogram } from './audio-spectrogram';
 
 export interface IAudioContainer {
-  audio: Sound;
-  analyzer?: AnalyserNode;
-  analyzerSink?: GainNode;
+  clip: AudioClip;
   spectrogram: AudioSpectrogram;
 }
 

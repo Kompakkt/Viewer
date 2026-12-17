@@ -244,6 +244,81 @@ div.sequence.item {
   }
 }
 
+// audio tracks: tinted, with a header strip (icon and "add audio") on top and the items below it;
+// the strip sticks to the left edge when the track scrolls horizontally
+$audio-header-height: 24px;
+
+div.timelines div.timeline.audio-track {
+  flex-direction: column;
+  height: 64px + $audio-header-height;
+  min-height: 64px + $audio-header-height;
+  background-color: color-mix(in srgb, var(--color-accent) 8%, rgba(128, 128, 128, 0.25));
+
+  div.item.placed {
+    top: $audio-header-height;
+  }
+}
+
+.track-kind {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: 0 0 $audio-header-height;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+
+  > mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+// komponents marks a disabled menu option only with a class
+k-menu-option.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+div.audio.item {
+  // a file that is not loaded yet has duration 0
+  min-width: 24px;
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+
+  &.is-loading {
+    opacity: 0.6;
+  }
+
+  &.is-failed,
+  &.is-missing {
+    outline: 1px dashed currentColor;
+  }
+
+  // state and volume badges in the top right corner, as on animation items
+  .badges {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    display: flex;
+    gap: 2px;
+
+    mat-icon {
+      font-size: 14px;
+      width: 14px;
+      height: 14px;
+    }
+
+    .volume-badge {
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 14px;
+    }
+  }
+}
+
 div.spacer.item {
   background: repeating-linear-gradient(
     135deg,

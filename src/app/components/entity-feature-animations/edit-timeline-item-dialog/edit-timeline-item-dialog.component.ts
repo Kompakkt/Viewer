@@ -11,6 +11,7 @@ import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { FormatClockPipe } from 'src/app/pipes/format-clock.pipe';
 import { isValidSpeed, speedDuration } from 'src/app/services/playback/playback-math';
+import { audioRangeFromSeconds, audioSeconds } from 'src/app/services/playback/audio-math';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 
 /** What the dialog closes with: the changed item, or for the IIIF sequence the edit to apply */
@@ -96,18 +97,65 @@ export class EditTimelineItemDialogComponent {
   );
   interval = signal(this.timelineItem.kind === 'iiif-comment' && this.timelineItem.interval);
 
+  /** audio items: the whole file in frames (0 until it was loaded once) and in seconds */
+  readonly #audioFrames =
+    this.timelineItem.kind === 'audio'
+      ? this.timelineItem.trimStart + this.timelineItem.duration + this.timelineItem.trimEnd
+      : 0;
+  readonly audioLength = audioSeconds(this.#audioFrames);
+  /** a file not loaded yet has no length: its range cannot be edited, only start and volume */
+  readonly audioLoaded = this.#audioFrames > 0;
+  /** what the range fields show when the dialog opens (seconds, two decimals) */
+  readonly #audioInitial =
+    this.timelineItem.kind === 'audio'
+      ? {
+          fromS: audioSeconds(this.timelineItem.trimStart),
+          toS: audioSeconds(this.timelineItem.trimStart + this.timelineItem.duration),
+          trimStart: this.timelineItem.trimStart,
+          duration: this.timelineItem.duration,
+        }
+      : { fromS: 0, toS: 0, trimStart: 0, duration: 0 };
+  /** audio items: the part of the file that is heard, in seconds, and the volume in percent */
+  audioFrom = signal(this.#audioInitial.fromS);
+  audioTo = signal(this.#audioInitial.toS);
+  volume = signal(
+    this.timelineItem.kind === 'audio' ? Math.round(this.timelineItem.volume * 100) : 100,
+  );
+  /** the entered range in frames (unchanged fields keep their exact frames); null: unusable */
+  audioRange = computed(() =>
+    this.audioLoaded
+      ? audioRangeFromSeconds(
+          this.audioFrom(),
+          this.audioTo(),
+          this.#audioFrames,
+          this.#audioInitial,
+        )
+      : null,
+  );
+  validVolume = computed(() => this.volume() >= 0 && this.volume() <= 100);
+  validAudio = computed(
+    () =>
+      this.kind !== 'audio' ||
+      ((!this.audioLoaded || this.audioRange() !== null) && this.validVolume()),
+  );
+  /** frames an audio item lasts with the entered range (unloaded: as it is) */
+  audioDurationFrames = computed(() => this.audioRange()?.duration ?? this.#audioInitial.duration);
+
   /** items of a normal sequence: the start and duration fit between the neighbours */
   fits = computed(
     () =>
       this.isIIIFSpacer ||
-      !(this.kind === 'sequence' || this.kind === 'spacer') ||
-      (this.kind === 'sequence'
-        ? this.validSpeed() &&
-          this.validClip() &&
-          this.speedDurationFrames() >= 1 &&
-          this.#sequences.canPlace(this.timelineItem.id, this.start(), this.speedDurationFrames())
-        : this.duration() >= 1 &&
-          this.#sequences.canPlace(this.timelineItem.id, this.start(), this.duration())),
+      !(this.kind === 'sequence' || this.kind === 'spacer' || this.kind === 'audio') ||
+      (this.kind === 'audio'
+        ? this.validAudio() &&
+          this.#sequences.canPlace(this.timelineItem.id, this.start(), this.audioDurationFrames())
+        : this.kind === 'sequence'
+          ? this.validSpeed() &&
+            this.validClip() &&
+            this.speedDurationFrames() >= 1 &&
+            this.#sequences.canPlace(this.timelineItem.id, this.start(), this.speedDurationFrames())
+          : this.duration() >= 1 &&
+            this.#sequences.canPlace(this.timelineItem.id, this.start(), this.duration())),
   );
 
   formatFrames(n: number) {
@@ -167,6 +215,22 @@ export class EditTimelineItemDialogComponent {
           holdEndState: this.holdEndState(),
           reverse: this.reverse(),
         });
+        return;
+      case 'audio': {
+        if (!this.audioLoaded) {
+          this.#ref.close({ ...item, start: this.start(), volume: this.volume() / 100 });
+          return;
+        }
+        const range = this.audioRange();
+        if (!range) return;
+        this.#ref.close({
+          ...item,
+          ...range,
+          start: this.start(),
+          volume: this.volume() / 100,
+        });
+        return;
+      }
     }
   }
 }
