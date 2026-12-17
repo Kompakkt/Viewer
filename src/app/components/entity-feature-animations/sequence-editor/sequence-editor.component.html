@@ -2,7 +2,8 @@
   <h2>{{ 'k_sequence-editor-title' | fluent }}</h2>
 
   <k-select [value]="service.activeSequenceId()" (valueChange)="service.switchSequence($event)">
-    @for (seq of service.sequences(); track seq.id) {
+    <!-- Tracked by name too: k-select reads the trigger text only when its options change. -->
+    @for (seq of service.sequences(); track seq.id + ':' + seq.name) {
       <k-menu-option [value]="seq.id">{{ seq.name }}</k-menu-option>
     }
   </k-select>
@@ -88,6 +89,10 @@
     </k-button>
   }
 
+  <span class="time-readout" [tooltip]="'k_sequence-editor-time-readout-tooltip' | fluent">{{
+    timeReadout()
+  }}</span>
+
   <div class="top-row-divider"></div>
   @if (isIIIF()) {
     <!-- applied on Enter or when the field loses focus, not on every keystroke -->
@@ -138,7 +143,7 @@
       (click)="service.addTimeline()"
       [disabled]="!service.canAddTimeline()"
     >
-      <mat-icon>timeline</mat-icon>
+      <mat-icon>playlist_add</mat-icon>
     </k-button>
 
     <k-button
@@ -166,6 +171,15 @@
       [disabled]="!service.selectedItem()"
     >
       <mat-icon>content_copy</mat-icon>
+    </k-button>
+
+    <k-button
+      icon-button
+      [tooltip]="'k_sequence-editor-split-tooltip' | fluent"
+      (click)="splitItem()"
+      [disabled]="!canSplit()"
+    >
+      <mat-icon>content_cut</mat-icon>
     </k-button>
 
     <k-button
@@ -204,6 +218,7 @@
 
     <k-input
       class="fps-input"
+      [tooltip]="'k_sequence-editor-fps-tooltip' | fluent"
       floatingLabel
       [label]="'k_sequence-editor-fps-label' | fluent"
       type="number"
@@ -229,13 +244,24 @@
 <div
   class="timelines"
   #timelines
-  cdkDropListGroup
   [class.scrollable]="isTimelineContainerScrollable()"
   [class.iiif-rows]="isIIIF()"
 >
   <div class="view-width-probe" aria-hidden="true">
     <div #viewWidthProbe [style.width]="viewWidthCss"></div>
   </div>
+  @if (!isIIIF() || iiifDuration()) {
+    <app-sequence-ruler
+      class="ruler"
+      [style.width]="rulerEnd() | framesToWidth: unitsInView()"
+      [end]="rulerEnd()"
+      [time]="isIIIF() ? player.time() : playback.time()"
+      [unit]="isIIIF() ? 'seconds' : 'frames'"
+      [fps]="playback.fps()"
+      [label]="'k_sequence-editor-ruler-label' | fluent"
+      (seek)="seekTo($event)"
+    />
+  }
   @if (isIIIF() && !iiifDuration()) {
     <p class="iiif-empty">
       {{ 'k_sequence-editor-iiif-no-timeline' | fluent }}
@@ -251,12 +277,9 @@
       }
       <div
         class="timeline"
-        cdkDropList
-        [cdkDropListDisabled]="isIIIF()"
-        cdkDropListOrientation="horizontal"
-        [cdkDropListData]="timeline"
-        (cdkDropListDropped)="drop($event)"
-        (click)="onRowClick($event, $index)"
+        [attr.data-row]="$index"
+        [style.min-width]="isIIIF() ? null : (rulerEnd() | framesToWidth: unitsInView())"
+        (click)="onRowClick($event)"
       >
         @if (isIIIF()) {
           <span class="iiif-row-label">{{ header.label }}</span>
@@ -275,10 +298,8 @@
                 [class.is-never]="item.duration === 0"
                 [class.is-locked]="item.kind === 'iiif-comment' && !!item.locked"
                 [attr.title]="item.kind === 'iiif-comment' && item.locked ? item.locked : item.name"
-                cdkDrag
-                [cdkDragDisabled]="true"
                 [style.width]="item.duration | framesToWidth: unitsInView()"
-                (click)="service.selectedItem.set(item)"
+                (click)="onItemClick(item)"
               >
                 <span
                   >{{ $any(item).start | seconds }}–{{
@@ -295,28 +316,55 @@
                     [class.selected]="item.id === service.selectedItem()?.id"
                     [class.is-stale]="!item.animationGroup"
                     [class.is-hold]="item.holdEndState"
-                    cdkDrag
-                    [cdkDragDisabled]="isIIIF()"
+                    [class.placed]="!isIIIF()"
+                    [style.left]="
+                      isIIIF() ? null : ($any(item).start | framesToWidth: unitsInView())
+                    "
                     [style.width]="item.duration | framesToWidth: unitsInView()"
-                    (click)="service.selectedItem.set(item)"
+                    (click)="onItemClick(item)"
+                    [attr.tabindex]="isIIIF() ? null : 0"
+                    [class.dragging]="drag()?.id === item.id && drag()?.moved"
+                    [tooltip]="isIIIF() ? '' : ('k_sequence-editor-item-drag-tooltip' | fluent)"
+                    (pointerdown)="onItemPointerDown($event, item)"
+                    (pointermove)="onItemPointerMove($event)"
+                    (pointerup)="onItemPointerUp($event)"
+                    (pointercancel)="cancelDrag()"
+                    (lostpointercapture)="cancelDrag()"
+                    (keydown)="onItemKeyDown($event, item)"
                   >
-                    @if (item.reverse || item.holdEndState) {
+                    @if (!isIIIF()) {
+                      <span class="trim-handle left" data-edge="left"></span>
+                      <span class="trim-handle right" data-edge="right"></span>
+                    }
+                    @if (item.reverse || !item.holdEndState || item.speed !== 1) {
                       <span class="badges">
+                        @if (item.speed !== 1) {
+                          <span
+                            class="speed-badge"
+                            [tooltip]="
+                              'k_sequence-editor-speed-tooltip' | fluent: { speed: item.speed }
+                            "
+                            >{{
+                              'k_sequence-editor-speed-badge' | fluent: { speed: item.speed }
+                            }}</span
+                          >
+                        }
                         @if (item.reverse) {
                           <mat-icon [tooltip]="'k_sequence-editor-reverse-tooltip' | fluent"
                             >fast_rewind</mat-icon
                           >
                         }
-                        @if (item.holdEndState) {
-                          <mat-icon [tooltip]="'k_sequence-editor-hold-tooltip' | fluent"
-                            >push_pin</mat-icon
+                        @if (!item.holdEndState) {
+                          <mat-icon [tooltip]="'k_sequence-editor-reset-tooltip' | fluent"
+                            >restart_alt</mat-icon
                           >
                         }
                       </span>
                     }
                     <span class="title">{{ item.name }}</span>
                     <span>{{
-                      'k_sequence-editor-duration-label' | fluent: { duration: item.duration }
+                      'k_sequence-editor-duration-label'
+                        | fluent: { duration: roundFrames(item.duration) }
                     }}</span>
                   </div>
                 }
@@ -324,11 +372,26 @@
                   <div
                     class="spacer item"
                     [class.selected]="item.id === service.selectedItem()?.id"
-                    cdkDrag
-                    [cdkDragDisabled]="isIIIF()"
+                    [class.placed]="!isIIIF()"
+                    [style.left]="
+                      isIIIF() ? null : ($any(item).start | framesToWidth: unitsInView())
+                    "
                     [style.width]="item.duration | framesToWidth: unitsInView()"
-                    (click)="service.selectedItem.set(item)"
+                    (click)="onItemClick(item)"
+                    [attr.tabindex]="isIIIF() ? null : 0"
+                    [class.dragging]="drag()?.id === item.id && drag()?.moved"
+                    [tooltip]="isIIIF() ? '' : ('k_sequence-editor-item-drag-tooltip' | fluent)"
+                    (pointerdown)="onItemPointerDown($event, item)"
+                    (pointermove)="onItemPointerMove($event)"
+                    (pointerup)="onItemPointerUp($event)"
+                    (pointercancel)="cancelDrag()"
+                    (lostpointercapture)="cancelDrag()"
+                    (keydown)="onItemKeyDown($event, item)"
                   >
+                    @if (!isIIIF()) {
+                      <span class="trim-handle left" data-edge="left"></span>
+                      <span class="trim-handle right" data-edge="right"></span>
+                    }
                     <span class="title">{{ 'k_sequence-editor-spacer-heading' | fluent }}</span>
                     <span>{{
                       'k_sequence-editor-duration-label'
@@ -347,9 +410,17 @@
               class="playhead"
               [class.is-playing]="isPlaying()"
               [style.left]="
-                (isIIIF() ? player.time() : playback.cursors()[$index])
-                  | framesToWidth: unitsInView()
+                (isIIIF() ? player.time() : playback.time()) | framesToWidth: unitsInView()
               "
+            ></div>
+          }
+        }
+        @if (drag(); as d) {
+          @if (d.moved && d.row === $index && d.start !== null) {
+            <div
+              class="item placed drag-preview"
+              [style.left]="d.start | framesToWidth: unitsInView()"
+              [style.width]="d.duration | framesToWidth: unitsInView()"
             ></div>
           }
         }
@@ -358,6 +429,10 @@
             icon-button
             style="opacity: 0.8"
             class="delete-timeline-btn"
+            [class.on-empty-track]="!timeline.length"
+            [style.left]="
+              timeline.length ? (playback.rowTotals()[$index] | framesToWidth: unitsInView()) : null
+            "
             [tooltip]="'k_sequence-editor-delete-timeline-tooltip' | fluent"
             tooltipPosition="left"
             (click)="service.removeTimeline($index); $event.stopPropagation()"
@@ -373,6 +448,15 @@
       <p>
         {{ 'k_sequence-editor-timeline-empty-hint' | fluent }}
       </p>
+    }
+    <!-- Hidden while the last track is empty: a disabled k-button looks enabled. -->
+    @if (!isIIIF() && service.canAddTimeline()) {
+      <div class="add-track">
+        <k-button type="outlined-primary" (click)="service.addTimeline()">
+          <mat-icon>add</mat-icon>
+          {{ 'k_sequence-editor-add-track-button' | fluent }}
+        </k-button>
+      </div>
     }
   }
 </div>

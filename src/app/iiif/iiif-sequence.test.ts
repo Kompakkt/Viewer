@@ -74,6 +74,7 @@ describe('iiifSequence', () => {
       id: `iiif-spacer:${HUM}`,
       kind: 'spacer',
       name: 'Spacer',
+      start: 0,
       duration: 4,
       rowOf: { annotationId: HUM, kind: 'presence' },
     });

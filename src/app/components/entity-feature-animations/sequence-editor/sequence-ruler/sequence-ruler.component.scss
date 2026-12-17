@@ -1,0 +1,69 @@
+:host {
+  display: block;
+  position: relative;
+  height: 34px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-bottom: solid 1px var(--color-gray-font);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background-color: var(--color-gray-font);
+  pointer-events: none;
+
+  &.major {
+    height: 10px;
+  }
+}
+
+.label,
+.sub {
+  position: absolute;
+  left: 3px;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.label {
+  bottom: 21px;
+  font-size: 10px;
+}
+
+.sub {
+  bottom: 11px;
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+// the playhead's handle: a line with a triangle on top
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background-color: var(--color-accent);
+  pointer-events: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -5px;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid var(--color-accent);
+  }
+}

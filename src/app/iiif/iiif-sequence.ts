@@ -37,6 +37,7 @@ export type IIIFSpacer = {
   id: string;
   kind: 'spacer';
   name: 'Spacer';
+  start: 0;
   duration: number;
   rowOf: IIIFRowRef;
 };
@@ -108,6 +109,7 @@ const spacer = (
           id: `iiif-spacer:${annotationId}`,
           kind: 'spacer',
           name: 'Spacer',
+          start: 0,
           duration: round(seconds),
           rowOf: { annotationId, kind, ...(locked ? { locked } : {}) },
         },

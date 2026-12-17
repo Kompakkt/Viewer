@@ -29,3 +29,12 @@
 div.settings {
   padding: 16px;
 }
+
+div.selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px;
+  font-weight: 600;
+}

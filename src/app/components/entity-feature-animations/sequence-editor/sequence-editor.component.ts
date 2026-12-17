@@ -11,11 +11,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
+import { pxToUnits } from 'src/app/services/playback/playback-math';
+import { placeItem, snapStart, type Placed } from 'src/app/services/playback/track-math';
+import type { Edge } from 'src/app/services/playback/trim-math';
 import { PlaybackControllerService } from 'src/app/services/playback/playback-controller.service';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -34,6 +36,7 @@ import {
   timingChange,
   type IIIFTimelineItem,
 } from 'src/app/iiif/iiif-sequence';
+import { SequenceRulerComponent } from './sequence-ruler/sequence-ruler.component';
 import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
 import {
   DialogConfirmComponent,
@@ -45,6 +48,29 @@ import {
   type EditTimelineItemResult,
 } from '../edit-timeline-item-dialog/edit-timeline-item-dialog.component';
 import { firstValueFrom } from 'rxjs';
+
+/** pointer movement before a press becomes a drag */
+const DRAG_THRESHOLD_PX = 4;
+/** distance within which a dragged item snaps to an edge or the playhead */
+const SNAP_PX = 8;
+
+/** An item being dragged: where it was grabbed and where it would land (null: no room there) */
+type ItemDrag = {
+  id: string;
+  duration: number;
+  startAtDown: number;
+  xAtDown: number;
+  yAtDown: number;
+  moved: boolean;
+  row: number;
+  start: number | null;
+  /** what the drag does: move the item, or trim it at one edge */
+  mode: 'move' | Edge;
+  /** end of the item when the drag began */
+  endAtDown: number;
+  /** the dragged edge's wanted position (trim modes), applied on release */
+  wanted: number;
+};
 
 /** CSS width of one view of the timeline: what numFramesInView (or secondsInView) spans */
 const VIEW_WIDTH = '(100vw - var(--sidebar-width) - 32px)';
@@ -84,9 +110,6 @@ const groupKey = (row: TimelineItem[]) => {
   selector: 'app-sequence-editor',
   imports: [
     FluentPipe,
-    CdkDrag,
-    CdkDropList,
-    CdkDropListGroup,
     FramesToWidthPipe,
     SecondsPipe,
     MatIconModule,
@@ -96,8 +119,10 @@ const groupKey = (row: TimelineItem[]) => {
     MenuOptionComponent,
     SelectComponent,
     TooltipDirective,
+    SequenceRulerComponent,
   ],
   templateUrl: './sequence-editor.component.html',
+  host: { '(document:keydown.escape)': 'cancelDrag()' },
 
   styleUrl: './sequence-editor.component.scss',
 })
@@ -129,6 +154,28 @@ export class SequenceEditorComponent {
   unitsInView = computed(() =>
     this.isIIIF() ? (this.secondsInView() ?? this.iiifDuration() ?? 10) : this.numFramesInView(),
   );
+
+  /** units the ruler spans: the IIIF duration, or the sequence's length but at least one view */
+  rulerEnd = computed(() =>
+    this.isIIIF()
+      ? (this.iiifDuration() ?? 0)
+      : Math.max(this.playback.length(), this.unitsInView()),
+  );
+
+  /** a duration in frames as shown on an item (fractional at speeds other than 1×) */
+  roundFrames(frames: number): number {
+    return Math.round(frames * 100) / 100;
+  }
+
+  /** time and length next to the transport buttons */
+  timeReadout = computed(() => {
+    if (this.isIIIF()) {
+      return `${this.player.time().toFixed(1)} / ${(this.iiifDuration() ?? 0).toFixed(1)} s`;
+    }
+    const time = this.playback.time();
+    const seconds = (time / this.playback.fps()).toFixed(1);
+    return `${Math.round(time)} / ${Math.round(this.playback.length())} · ${seconds} s`;
+  });
   isPlaying = computed(() =>
     this.isIIIF() ? this.player.playing() : this.playback.transport() === 'playing',
   );
@@ -235,6 +282,123 @@ export class SequenceEditorComponent {
   /** CSS width of one view of the timeline, measured by the probe in the template */
   viewWidthCss = `calc${VIEW_WIDTH}`;
   private viewWidthProbe = viewChild<ElementRef<HTMLElement>>('viewWidthProbe');
+  readonly drag = signal<ItemDrag | null>(null);
+  /** Set after a drag: the click that follows it must not select or seek. */
+  #suppressClick = false;
+
+  /** Click on an item: selects the current object with its id, except right after a drag. */
+  onItemClick(item: TimelineItem): void {
+    if (this.#suppressClick) {
+      this.#suppressClick = false;
+      return;
+    }
+    this.service.selectItemById(item.id);
+  }
+
+  onItemPointerDown(event: PointerEvent, item: TimelineItem): void {
+    this.#suppressClick = false;
+    if (this.isIIIF() || event.button !== 0 || !('start' in item)) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const edge = (event.target as HTMLElement).closest<HTMLElement>('.trim-handle')?.dataset[
+      'edge'
+    ];
+    this.drag.set({
+      id: item.id,
+      duration: item.duration,
+      startAtDown: item.start,
+      xAtDown: event.clientX,
+      yAtDown: event.clientY,
+      moved: false,
+      row: this.service.rowOf(item.id),
+      start: item.start,
+      mode: edge === 'left' || edge === 'right' ? edge : 'move',
+      endAtDown: item.start + item.duration,
+      wanted: item.start,
+    });
+  }
+
+  onItemPointerMove(event: PointerEvent): void {
+    const drag = this.drag();
+    if (!drag) return;
+    const dx = event.clientX - drag.xAtDown;
+    const dy = event.clientY - drag.yAtDown;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    const units = (px: number) => pxToUnits(px, this.#viewWidth(), this.unitsInView());
+    if (drag.mode !== 'move') {
+      let wanted = (drag.mode === 'left' ? drag.startAtDown : drag.endAtDown) + units(dx);
+      if (!event.shiftKey) {
+        wanted = snapStart(wanted, 0, this.#snapTargets(drag.id), units(SNAP_PX));
+      }
+      const trimmed = this.service.trimPreview(drag.id, drag.mode, wanted);
+      this.drag.set({
+        ...drag,
+        moved: true,
+        wanted,
+        start: trimmed?.start ?? null,
+        duration: trimmed?.duration ?? drag.duration,
+      });
+      return;
+    }
+    const rowEl = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('.timeline[data-row]');
+    const row = rowEl ? Number(rowEl.dataset['row']) : drag.row;
+    let wanted = drag.startAtDown + units(dx);
+    if (!event.shiftKey) {
+      wanted = snapStart(wanted, drag.duration, this.#snapTargets(drag.id), units(SNAP_PX));
+    }
+    const track = (this.service.timelines()[row] ?? []) as Placed[];
+    this.drag.set({
+      ...drag,
+      moved: true,
+      row,
+      start: placeItem(track, drag.duration, wanted, drag.id),
+    });
+  }
+
+  onItemPointerUp(event: PointerEvent): void {
+    const drag = this.drag();
+    if (!drag) return;
+    (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
+    this.drag.set(null);
+    if (drag.moved) {
+      this.#suppressClick = true;
+      // the click (if any) follows in the same task; touch drags send none
+      setTimeout(() => (this.#suppressClick = false));
+    }
+    if (!drag.moved || drag.start === null) return;
+    if (drag.mode === 'move') this.service.moveItem(drag.id, drag.row, drag.start);
+    else this.service.trimItem(drag.id, drag.mode, drag.wanted);
+  }
+
+  /** Escape: the item stays where it was. */
+  cancelDrag(): void {
+    this.drag.set(null);
+  }
+
+  /** Arrow keys move the item by a frame, with Shift by 10; S splits it at the playhead. */
+  onItemKeyDown(event: KeyboardEvent, item: TimelineItem): void {
+    if (this.isIIIF()) return;
+    const modified = event.ctrlKey || event.metaKey || event.altKey;
+    if (!modified && (event.key === 's' || event.key === 'S')) {
+      event.preventDefault();
+      this.service.splitItem(item.id, this.playback.time());
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const step = event.shiftKey ? 10 : 1;
+    this.service.nudgeItem(item.id, event.key === 'ArrowLeft' ? -step : step);
+  }
+
+  /** Edges of all other items, the playhead and 0. */
+  #snapTargets(id: string): number[] {
+    const edges = (this.service.timelines().flat() as Placed[])
+      .filter(item => item.id !== id)
+      .flatMap(item => [item.start, item.start + item.duration]);
+    return [0, this.playback.time(), ...edges];
+  }
+
   /** pixels of one view of the timeline (as wide as FramesToWidthPipe makes unitsInView) */
   #viewWidth = signal(0);
   _observeViewWidth = effect(onCleanup => {
@@ -261,41 +425,46 @@ export class SequenceEditorComponent {
     this.numFramesInView.update(v => Math.min(this.#maxFrames, Math.round(v * 1.4)));
   }
 
-  onRowClick(event: MouseEvent, rowIndex: number): void {
-    const rowEl = event.currentTarget as HTMLElement;
-    const rect = rowEl.getBoundingClientRect();
-    if (this.isIIIF()) {
-      // Seconds from pixels: the rows can be wider than the view (zoomed in), so a ratio of the row
-      // width is wrong. One view is as wide as FramesToWidthPipe makes it (see #viewWidth).
-      const viewWidth = this.#viewWidth();
-      const x = event.clientX - rect.left - rowEl.clientLeft;
-      const seconds = viewWidth > 0 ? (x / viewWidth) * this.unitsInView() : 0;
-      this.player.seek(Math.max(0, Math.min(seconds, this.iiifDuration() ?? 0)));
+  /**
+   * A click on an empty spot of a row (any spot of an IIIF row) moves the playhead there. Pixels
+   * become frames or seconds through the measured width of one view, not the row's width: rows
+   * can be wider than the view (zoomed in).
+   */
+  onRowClick(event: MouseEvent): void {
+    if (this.#suppressClick) {
+      this.#suppressClick = false;
       return;
     }
-    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const targetFrame = ratio * this.numFramesInView();
-    this.playback.seekRow(rowIndex, targetFrame);
+    if (!this.isIIIF() && (event.target as HTMLElement).closest('.item')) return;
+    const rowEl = event.currentTarget as HTMLElement;
+    const rect = rowEl.getBoundingClientRect();
+    const x = event.clientX - rect.left - rowEl.clientLeft;
+    this.seekTo(pxToUnits(x, this.#viewWidth(), this.unitsInView()));
+  }
+
+  /** Moves the playhead: frames for a normal sequence, seconds for the IIIF sequence. */
+  seekTo(units: number): void {
+    if (this.isIIIF()) {
+      this.player.seek(Math.max(0, Math.min(units, this.iiifDuration() ?? 0)));
+      return;
+    }
+    // The IIIF player and the sequence playback must not run at the same time.
+    this.player.pause();
+    this.playback.seek(units);
   }
 
   isTimelineContainerScrollable = computed(() => {
-    const timelines = this.service.timelines();
-    const longest = Math.max(
-      0,
-      ...timelines.map(timeline => timeline.reduce((sum, item) => sum + item.duration, 0)),
-    );
-    const total = this.isIIIF()
-      ? longest
-      : timelines.reduce((sum, t) => sum + t.reduce((s, item) => s + item.duration, 0), 0);
-    return total > this.unitsInView();
+    const longest = this.isIIIF()
+      ? Math.max(
+          0,
+          ...this.service.timelines().map(t => t.reduce((sum, it) => sum + it.duration, 0)),
+        )
+      : this.playback.length();
+    return longest > this.unitsInView();
   });
 
-  drop(event: CdkDragDrop<TimelineItem[]>) {
-    this.service.moveItem(event);
-  }
-
   async editItem() {
-    const item = this.service.selectedItem();
+    const item = this.service.currentSelectedItem();
     if (!item || !this.canEdit()) return;
     const ref = this.#dialog.open<
       EditTimelineItemDialogComponent,
@@ -312,8 +481,19 @@ export class SequenceEditorComponent {
     this.service.updateItem(result);
   }
 
-  duplicateItem() {
+  /** the playhead lies at least a frame inside the selected item */
+  canSplit = computed(() => {
     const item = this.service.selectedItem();
+    return !!item && this.service.canSplit(item.id, this.playback.time());
+  });
+
+  splitItem() {
+    const item = this.service.currentSelectedItem();
+    if (item) this.service.splitItem(item.id, this.playback.time());
+  }
+
+  duplicateItem() {
+    const item = this.service.currentSelectedItem();
     if (!item) return;
     this.service.duplicateItem(item);
   }

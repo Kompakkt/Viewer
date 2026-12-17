@@ -1,4 +1,4 @@
-import { Service, inject } from '@angular/core';
+import { Service, inject, signal } from '@angular/core';
 import {
   AbstractMesh,
   AnimationGroup,
@@ -283,6 +283,8 @@ export const IIIF_SCENE_PREVIEW = 'assets/image-not-found.png';
 
 @Service()
 export class IIIFSceneBuilderService {
+  /** meshes whose click triggers an IIIF action (a click on them selects no object) */
+  readonly triggerMeshes = signal<ReadonlySet<AbstractMesh>>(new Set());
   private babylon = inject(BabylonService);
   private audioEngine = inject(IIIFAudioEngineService);
   /** fov/near/far of a Babylon camera before a IIIF camera was applied to it */
@@ -735,6 +737,7 @@ export class IIIFSceneBuilderService {
     triggerMeshes: Map<AbstractMesh, string>,
     onClick: (annotationId: string) => void,
   ) {
+    this.triggerMeshes.set(new Set(triggerMeshes.keys()));
     if (!triggerMeshes.size) return;
     const scene = this.babylon.getScene();
     const pickTrigger = () => {
@@ -760,6 +763,7 @@ export class IIIFSceneBuilderService {
     const [firstMesh] = triggerMeshes.keys();
     firstMesh.onDisposeObservable.addOnce(() => {
       scene.onPointerObservable.remove(observer);
+      this.triggerMeshes.set(new Set());
       if (hovering && canvas) canvas.style.cursor = '';
     });
   }
