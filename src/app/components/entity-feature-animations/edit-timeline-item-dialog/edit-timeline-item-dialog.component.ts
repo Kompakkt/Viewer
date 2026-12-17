@@ -48,17 +48,41 @@ export class EditTimelineItemDialogComponent {
   );
   reverse = signal(this.timelineItem.kind === 'sequence' ? this.timelineItem.reverse : false);
   speed = signal(this.timelineItem.kind === 'sequence' ? this.timelineItem.speed : 1);
-  /** frames of the item's animation at 1× (from its group, else from the item as opened) */
-  #animationLength =
-    this.timelineItem.kind === 'sequence'
-      ? this.timelineItem.animationGroup
-        ? this.timelineItem.animationGroup.to - this.timelineItem.animationGroup.from
-        : Math.round(this.timelineItem.duration * this.timelineItem.speed * 1e6) / 1e6
-      : 0;
+  /** the loaded animation of a sequence item (its frame numbers bound the range fields) */
+  readonly group =
+    this.timelineItem.kind === 'sequence' ? this.timelineItem.animationGroup : undefined;
+  /** first and last animation frame the item plays (trimmed range) */
+  clipFrom = signal(
+    this.timelineItem.kind === 'sequence' && this.group
+      ? this.group.from + this.timelineItem.trimStart
+      : 0,
+  );
+  clipTo = signal(
+    this.timelineItem.kind === 'sequence' && this.group
+      ? this.group.to - this.timelineItem.trimEnd
+      : 0,
+  );
+  validClip = computed(
+    () =>
+      !this.group ||
+      (this.clipFrom() >= this.group.from &&
+        this.clipTo() <= this.group.to &&
+        this.clipTo() > this.clipFrom()),
+  );
+  /** animation frames the item plays at 1× (without a group: as opened) */
+  #clipLength = computed(() =>
+    this.group
+      ? this.clipTo() - this.clipFrom()
+      : this.timelineItem.kind === 'sequence'
+        ? Math.round(this.timelineItem.duration * this.timelineItem.speed * 1e6) / 1e6
+        : 0,
+  );
   validSpeed = computed(() => this.kind !== 'sequence' || isValidSpeed(this.speed()));
-  /** the duration a sequence item gets at the entered speed */
+  /** the duration a sequence item gets at the entered speed and range */
   speedDurationFrames = computed(() =>
-    this.validSpeed() ? speedDuration(this.#animationLength, this.speed()) : this.duration(),
+    this.validSpeed() && this.validClip()
+      ? speedDuration(this.#clipLength(), this.speed())
+      : this.duration(),
   );
   /** spacer of an IIIF row: its duration is the start of the row's item, in seconds */
   isIIIFSpacer = this.timelineItem.kind === 'spacer' && !!this.timelineItem.rowOf;
@@ -79,6 +103,8 @@ export class EditTimelineItemDialogComponent {
       !(this.kind === 'sequence' || this.kind === 'spacer') ||
       (this.kind === 'sequence'
         ? this.validSpeed() &&
+          this.validClip() &&
+          this.speedDurationFrames() >= 1 &&
           this.#sequences.canPlace(this.timelineItem.id, this.start(), this.speedDurationFrames())
         : this.duration() >= 1 &&
           this.#sequences.canPlace(this.timelineItem.id, this.start(), this.duration())),
@@ -136,6 +162,8 @@ export class EditTimelineItemDialogComponent {
           start: this.start(),
           duration: this.speedDurationFrames(),
           speed: this.speed(),
+          trimStart: this.group ? this.clipFrom() - this.group.from : item.trimStart,
+          trimEnd: this.group ? this.group.to - this.clipTo() : item.trimEnd,
           holdEndState: this.holdEndState(),
           reverse: this.reverse(),
         });

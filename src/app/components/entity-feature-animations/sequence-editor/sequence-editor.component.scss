@@ -177,6 +177,29 @@ div.item.placed {
   &:focus-visible {
     outline: 2px solid var(--color-accent);
   }
+
+  .trim-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    // narrow items keep half their body for moving
+    width: min(6px, 25%);
+    cursor: ew-resize;
+    z-index: 1;
+
+    &.left {
+      left: 0;
+    }
+
+    &.right {
+      right: 0;
+    }
+
+    &:hover {
+      background: var(--color-accent);
+      opacity: 0.6;
+    }
+  }
 }
 
 // where a dragged item would land

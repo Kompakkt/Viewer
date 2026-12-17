@@ -17,6 +17,7 @@ import { OverlayService } from 'src/app/services/overlay/overlay.service';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 import { pxToUnits } from 'src/app/services/playback/playback-math';
 import { placeItem, snapStart, type Placed } from 'src/app/services/playback/track-math';
+import type { Edge } from 'src/app/services/playback/trim-math';
 import { PlaybackControllerService } from 'src/app/services/playback/playback-controller.service';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -63,6 +64,12 @@ type ItemDrag = {
   moved: boolean;
   row: number;
   start: number | null;
+  /** what the drag does: move the item, or trim it at one edge */
+  mode: 'move' | Edge;
+  /** end of the item when the drag began */
+  endAtDown: number;
+  /** the dragged edge's wanted position (trim modes), applied on release */
+  wanted: number;
 };
 
 /** CSS width of one view of the timeline: what numFramesInView (or secondsInView) spans */
@@ -292,6 +299,9 @@ export class SequenceEditorComponent {
     this.#suppressClick = false;
     if (this.isIIIF() || event.button !== 0 || !('start' in item)) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const edge = (event.target as HTMLElement).closest<HTMLElement>('.trim-handle')?.dataset[
+      'edge'
+    ];
     this.drag.set({
       id: item.id,
       duration: item.duration,
@@ -301,6 +311,9 @@ export class SequenceEditorComponent {
       moved: false,
       row: this.service.rowOf(item.id),
       start: item.start,
+      mode: edge === 'left' || edge === 'right' ? edge : 'move',
+      endAtDown: item.start + item.duration,
+      wanted: item.start,
     });
   }
 
@@ -310,11 +323,26 @@ export class SequenceEditorComponent {
     const dx = event.clientX - drag.xAtDown;
     const dy = event.clientY - drag.yAtDown;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    const units = (px: number) => pxToUnits(px, this.#viewWidth(), this.unitsInView());
+    if (drag.mode !== 'move') {
+      let wanted = (drag.mode === 'left' ? drag.startAtDown : drag.endAtDown) + units(dx);
+      if (!event.shiftKey) {
+        wanted = snapStart(wanted, 0, this.#snapTargets(drag.id), units(SNAP_PX));
+      }
+      const trimmed = this.service.trimPreview(drag.id, drag.mode, wanted);
+      this.drag.set({
+        ...drag,
+        moved: true,
+        wanted,
+        start: trimmed?.start ?? null,
+        duration: trimmed?.duration ?? drag.duration,
+      });
+      return;
+    }
     const rowEl = document
       .elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>('.timeline[data-row]');
     const row = rowEl ? Number(rowEl.dataset['row']) : drag.row;
-    const units = (px: number) => pxToUnits(px, this.#viewWidth(), this.unitsInView());
     let wanted = drag.startAtDown + units(dx);
     if (!event.shiftKey) {
       wanted = snapStart(wanted, drag.duration, this.#snapTargets(drag.id), units(SNAP_PX));
@@ -338,7 +366,9 @@ export class SequenceEditorComponent {
       // the click (if any) follows in the same task; touch drags send none
       setTimeout(() => (this.#suppressClick = false));
     }
-    if (drag.moved && drag.start !== null) this.service.moveItem(drag.id, drag.row, drag.start);
+    if (!drag.moved || drag.start === null) return;
+    if (drag.mode === 'move') this.service.moveItem(drag.id, drag.row, drag.start);
+    else this.service.trimItem(drag.id, drag.mode, drag.wanted);
   }
 
   /** Escape: the item stays where it was. */
@@ -346,9 +376,16 @@ export class SequenceEditorComponent {
     this.drag.set(null);
   }
 
-  /** Arrow keys move the item by a frame, with Shift by 10. */
+  /** Arrow keys move the item by a frame, with Shift by 10; S splits it at the playhead. */
   onItemKeyDown(event: KeyboardEvent, item: TimelineItem): void {
-    if (this.isIIIF() || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    if (this.isIIIF()) return;
+    const modified = event.ctrlKey || event.metaKey || event.altKey;
+    if (!modified && (event.key === 's' || event.key === 'S')) {
+      event.preventDefault();
+      this.service.splitItem(item.id, this.playback.time());
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const step = event.shiftKey ? 10 : 1;
     this.service.nudgeItem(item.id, event.key === 'ArrowLeft' ? -step : step);
@@ -442,6 +479,17 @@ export class SequenceEditorComponent {
       return;
     }
     this.service.updateItem(result);
+  }
+
+  /** the playhead lies at least a frame inside the selected item */
+  canSplit = computed(() => {
+    const item = this.service.selectedItem();
+    return !!item && this.service.canSplit(item.id, this.playback.time());
+  });
+
+  splitItem() {
+    const item = this.service.currentSelectedItem();
+    if (item) this.service.splitItem(item.id, this.playback.time());
   }
 
   duplicateItem() {

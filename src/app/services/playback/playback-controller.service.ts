@@ -263,8 +263,8 @@ export class PlaybackControllerService {
       const { from, to } = itemFrameRange({
         position: time - span.startFrame,
         duration: item.duration,
-        first: group.from,
-        last: group.to,
+        first: group.from + item.trimStart,
+        last: group.to - item.trimEnd,
         reverse: item.reverse,
         direction: this.direction(),
         speed: item.speed,
@@ -348,8 +348,8 @@ export class PlaybackControllerService {
     return itemFrameRange({
       position,
       duration: item.duration,
-      first: group.from,
-      last: group.to,
+      first: group.from + item.trimStart,
+      last: group.to - item.trimEnd,
       reverse: item.reverse,
       direction: 1,
       speed: item.speed,
@@ -413,7 +413,7 @@ export class PlaybackControllerService {
         row
           .map(
             it =>
-              `${it.id}:${'start' in it ? it.start : 0}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}${it.kind === 'sequence' ? `:s${it.speed}` : ''}`,
+              `${it.id}:${'start' in it ? it.start : 0}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}${it.kind === 'sequence' ? `:s${it.speed}:t${it.trimStart}-${it.trimEnd}` : ''}`,
           )
           .join(','),
       )

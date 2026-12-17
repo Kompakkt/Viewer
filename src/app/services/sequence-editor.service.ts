@@ -13,7 +13,18 @@ import {
   type IIIFRowRef,
 } from '../iiif/iiif-sequence';
 import { normalizeSpeed, speedDuration } from './playback/playback-math';
+import {
+  splitAt,
+  trimEdge,
+  type Edge,
+  type Neighbours,
+  type TrimResult,
+} from './playback/trim-math';
 import { normalizeTrack, placeItem, trackEnd, type Placed } from './playback/track-math';
+
+/** A trim read from a file: missing, negative or broken values are 0. */
+const cleanTrim = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 
 export type Sequence = {
   id: string;
@@ -28,6 +39,10 @@ export type Sequence = {
   reverse: boolean;
   /** playback speed of its animation (1 = as authored); duration = animation length / speed */
   speed: number;
+  /** animation frames left out at the start of its animation (trim, ≥ 0) */
+  trimStart: number;
+  /** animation frames left out at the end of its animation (trim, ≥ 0) */
+  trimEnd: number;
 };
 
 export type Spacer = {
@@ -164,6 +179,8 @@ export class SequenceEditorService {
       holdEndState: true,
       reverse: false,
       speed: 1,
+      trimStart: 0,
+      trimEnd: 0,
     });
   }
 
@@ -237,6 +254,77 @@ export class SequenceEditorService {
       }),
     );
     this.selectedItem.set(moved);
+    return true;
+  }
+
+  /** End of the item before and start of the item after `id` in its track. */
+  #neighbours(id: string): Neighbours {
+    const track = (this.timelines()[this.rowOf(id)] ?? []) as Placed[];
+    const index = track.findIndex(item => item.id === id);
+    const previous = track[index - 1];
+    const next = track[index + 1];
+    return {
+      previousEnd: previous ? previous.start + previous.duration : 0,
+      nextStart: next ? next.start : Infinity,
+    };
+  }
+
+  /** Where an item would lie with one edge dragged to `wanted` (null: no room). */
+  trimPreview(id: string, edge: Edge, wanted: number): TrimResult | null {
+    if (this.isIIIFActive()) return null;
+    const item = this.#find(id);
+    if (!item || (item.kind !== 'sequence' && item.kind !== 'spacer')) return null;
+    return trimEdge(item, edge, wanted, this.#neighbours(id), item.kind === 'sequence');
+  }
+
+  /** Drags one edge of an item; false when nothing changes. */
+  trimItem(id: string, edge: Edge, wanted: number): boolean {
+    const trimmed = this.trimPreview(id, edge, wanted);
+    const item = this.#find(id);
+    if (!trimmed || !item) return false;
+    if (
+      trimmed.start === item.start &&
+      trimmed.duration === item.duration &&
+      (item.kind !== 'sequence' ||
+        (trimmed.trimStart === item.trimStart && trimmed.trimEnd === item.trimEnd))
+    ) {
+      return false;
+    }
+    const changed =
+      item.kind === 'sequence'
+        ? { ...item, ...trimmed }
+        : { ...item, start: trimmed.start, duration: trimmed.duration };
+    this.updateActiveTimelines(timelines =>
+      timelines.map(row => row.map(it => (it.id === id ? (changed as TimelineItem) : it))),
+    );
+    this.selectItemById(id);
+    return true;
+  }
+
+  /** Whether the item can be split at `at` (a frame on each side). */
+  canSplit(id: string, at: number): boolean {
+    if (this.isIIIFActive()) return false;
+    const item = this.#find(id);
+    if (!item || (item.kind !== 'sequence' && item.kind !== 'spacer')) return false;
+    return splitAt(item, at, item.kind === 'sequence') !== null;
+  }
+
+  /** Splits an item at `at` into two; the second part gets a new id and is selected. */
+  splitItem(id: string, at: number): boolean {
+    if (!this.canSplit(id, at)) return false;
+    const item = this.#find(id)!;
+    const [first, second] = splitAt(item, at, item.kind === 'sequence')!;
+    const part = (values: TrimResult, partId: string) =>
+      (item.kind === 'sequence'
+        ? { ...item, ...values, id: partId }
+        : { ...item, id: partId, start: values.start, duration: values.duration }) as TimelineItem;
+    const secondId = uuid();
+    this.updateActiveTimelines(timelines =>
+      timelines.map(row =>
+        row.flatMap(it => (it.id === id ? [part(first, id), part(second, secondId)] : [it])),
+      ),
+    );
+    this.selectItemById(secondId);
     return true;
   }
 
@@ -339,6 +427,13 @@ export class SequenceEditorService {
                     const animationGroup = groups.find(g => g.name === item.name);
                     // files written before items had a speed play at 1×
                     const speed = normalizeSpeed(item.speed);
+                    const length = animationGroup ? animationGroup.to - animationGroup.from : 0;
+                    let trimStart = cleanTrim(item.trimStart);
+                    let trimEnd = cleanTrim(item.trimEnd);
+                    // trims that leave less than one frame on the time axis are dropped
+                    if (animationGroup && (length - trimStart - trimEnd) / speed < 1) {
+                      trimStart = trimEnd = 0;
+                    }
                     return {
                       ...item,
                       id: uuid(),
@@ -347,8 +442,10 @@ export class SequenceEditorService {
                       // files written before items had a direction play forwards
                       reverse: item.reverse ?? false,
                       speed,
+                      trimStart,
+                      trimEnd,
                       duration: animationGroup
-                        ? speedDuration(animationGroup.to - animationGroup.from, speed)
+                        ? speedDuration(length - trimStart - trimEnd, speed)
                         : item.duration,
                     };
                   })()

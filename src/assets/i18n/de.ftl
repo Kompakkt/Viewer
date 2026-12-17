@@ -462,6 +462,8 @@ k_sequence-editor-edit-tooltip = Ausgewählten Eintrag bearbeiten
 
 k_sequence-editor-duplicate-tooltip = Ausgewählten Eintrag verdoppeln
 
+k_sequence-editor-split-tooltip = Am Abspielkopf teilen (S)
+
 k_sequence-editor-remove-tooltip = Ausgewählten Eintrag entfernen
 
 k_sequence-editor-import-tooltip = Sequenzen importieren
@@ -482,7 +484,7 @@ k_sequence-editor-zoom-in-tooltip = Zoomen
 
 k_sequence-editor-ruler-label = Zeitleiste: klicken oder ziehen, um den Abspielkopf zu bewegen
 
-k_sequence-editor-item-drag-tooltip = Ziehen zum Verschieben (Shift: ohne Einrasten); Pfeiltasten verschieben um ein Bild (Shift: 10 Bilder)
+k_sequence-editor-item-drag-tooltip = Ziehen zum Verschieben, am Rand ziehen zum Kürzen (Shift: ohne Einrasten); Pfeiltasten verschieben um ein Bild (Shift: 10 Bilder); S teilt am Abspielkopf
 
 k_sequence-editor-time-readout-tooltip = Abspielkopf / Länge der Sequenz
 
@@ -568,7 +570,13 @@ k_edit-timeline-item-dialog-speed-duration = Dauer: { $duration } Bilder
 
 k_edit-timeline-item-dialog-speed-hint = Die Geschwindigkeit muss zwischen 0,1 und 10 liegen und darf höchstens zwei Nachkommastellen haben.
 
-k_edit-timeline-item-dialog-speed-overlap-hint = Mit dieser Geschwindigkeit überlappt es einen anderen Eintrag dieser Spur: Wähle einen anderen Start oder eine andere Geschwindigkeit.
+k_edit-timeline-item-dialog-speed-overlap-hint = Mit dieser Geschwindigkeit und diesem Bereich überlappt es einen anderen Eintrag dieser Spur: Wähle einen anderen Start, eine andere Geschwindigkeit oder einen anderen Bereich.
+
+k_edit-timeline-item-dialog-clip-from-label = Animation von (Bild)
+
+k_edit-timeline-item-dialog-clip-to-label = Animation bis (Bild)
+
+k_edit-timeline-item-dialog-clip-hint = Der Bereich muss zwischen Bild { $first } und { $last } liegen und nach seinem Anfang enden.
 
 k_animation-group-controls-stop-button = Animation stoppen
 

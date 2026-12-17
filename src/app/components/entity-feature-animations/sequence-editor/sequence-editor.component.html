@@ -175,6 +175,15 @@
 
     <k-button
       icon-button
+      [tooltip]="'k_sequence-editor-split-tooltip' | fluent"
+      (click)="splitItem()"
+      [disabled]="!canSplit()"
+    >
+      <mat-icon>content_cut</mat-icon>
+    </k-button>
+
+    <k-button
+      icon-button
       [tooltip]="'k_sequence-editor-remove-tooltip' | fluent"
       (click)="removeItem()"
       [disabled]="!service.selectedItem()"
@@ -323,6 +332,10 @@
                     (lostpointercapture)="cancelDrag()"
                     (keydown)="onItemKeyDown($event, item)"
                   >
+                    @if (!isIIIF()) {
+                      <span class="trim-handle left" data-edge="left"></span>
+                      <span class="trim-handle right" data-edge="right"></span>
+                    }
                     @if (item.reverse || !item.holdEndState || item.speed !== 1) {
                       <span class="badges">
                         @if (item.speed !== 1) {
@@ -373,6 +386,10 @@
                     (lostpointercapture)="cancelDrag()"
                     (keydown)="onItemKeyDown($event, item)"
                   >
+                    @if (!isIIIF()) {
+                      <span class="trim-handle left" data-edge="left"></span>
+                      <span class="trim-handle right" data-edge="right"></span>
+                    }
                     <span class="title">{{ 'k_sequence-editor-spacer-heading' | fluent }}</span>
                     <span>{{
                       'k_sequence-editor-duration-label'

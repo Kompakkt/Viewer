@@ -19,6 +19,25 @@
       [value]="'' + speed()"
       (valueChange)="setNumber(speed, $event)"
     ></k-input>
+    @if (group) {
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-clip-from-label' | fluent"
+        type="number"
+        [value]="'' + clipFrom()"
+        (valueChange)="setNumber(clipFrom, $event)"
+      ></k-input>
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-clip-to-label' | fluent"
+        type="number"
+        [value]="'' + clipTo()"
+        (valueChange)="setNumber(clipTo, $event)"
+      ></k-input>
+      @if (!validClip()) {
+        <span class="hint">{{
+          'k_edit-timeline-item-dialog-clip-hint' | fluent: { first: group.from, last: group.to }
+        }}</span>
+      }
+    }
     <span>
       {{
         'k_edit-timeline-item-dialog-speed-duration'
@@ -28,7 +47,7 @@
     @if (!validSpeed()) {
       <span class="hint">{{ 'k_edit-timeline-item-dialog-speed-hint' | fluent }}</span>
     }
-    @if (validSpeed() && !fits()) {
+    @if (validSpeed() && validClip() && !fits()) {
       <span class="hint">{{ 'k_edit-timeline-item-dialog-speed-overlap-hint' | fluent }}</span>
     }
     <k-slide-toggle
