@@ -1,6 +1,5 @@
 import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { AnimationGroup } from '@babylonjs/core';
-import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { v7 as uuid } from 'uuid';
 import { AnimationService } from './animation/animation.service';
 import { IIIFImportService } from '../iiif/import.service';
@@ -13,22 +12,42 @@ import {
   type IIIFPresenceItem,
   type IIIFRowRef,
 } from '../iiif/iiif-sequence';
+import { normalizeSpeed, speedDuration } from './playback/playback-math';
+import {
+  normalizeTrims,
+  splitAt,
+  trimEdge,
+  type Edge,
+  type Neighbours,
+  type TrimResult,
+} from './playback/trim-math';
+import { normalizeTrack, placeItem, trackEnd, type Placed } from './playback/track-math';
 
 export type Sequence = {
   id: string;
   kind: 'sequence';
   name: string;
+  /** first frame on the time axis (whole frames) */
+  start: number;
   duration: number;
   animationGroup: AnimationGroup | undefined;
   holdEndState: boolean;
   /** plays its animation backwards (from its last frame to its first) */
   reverse: boolean;
+  /** playback speed of its animation (1 = as authored); duration = animation length / speed */
+  speed: number;
+  /** animation frames left out at the start of its animation (trim, ≥ 0) */
+  trimStart: number;
+  /** animation frames left out at the end of its animation (trim, ≥ 0) */
+  trimEnd: number;
 };
 
 export type Spacer = {
   id: string;
   kind: 'spacer';
   name: string;
+  /** first frame on the time axis; spacers of the IIIF sequence start their row (0) */
+  start: number;
   duration: number;
   /** spacers of the IIIF sequence: the item of their row (seconds instead of frames) */
   rowOf?: IIIFRowRef;
@@ -88,28 +107,17 @@ export class SequenceEditorService {
     );
   }
 
-  private insertItem(item: TimelineItem): void {
+  private insertItem(item: TimelineItem & { start: number }): void {
     if (this.isIIIFActive()) this.switchSequence(this.sequences().find(s => !s.iiif)!.id);
-    const after = this.selectedItem();
-    const currentTimelines = this.timelines();
-    if (currentTimelines.length === 0) {
-      this.updateActiveTimelines(() => [[item]]);
-    } else if (after) {
-      this.updateActiveTimelines(() =>
-        currentTimelines.map(timeline => {
-          const idx = timeline.findIndex(it => it.id === after.id);
-          if (idx === -1) return timeline;
-          return [...timeline.slice(0, idx + 1), item, ...timeline.slice(idx + 1)];
-        }),
-      );
-    } else {
-      this.updateActiveTimelines(() => {
-        const next = [...currentTimelines];
-        next[0] = [...(next.at(0) ?? []), item];
-        return next;
-      });
-    }
-    this.latestItem.set(item);
+    const selected = this.selectedItem();
+    const row = Math.max(0, selected ? this.rowOf(selected.id) : 0);
+    this.updateActiveTimelines(timelines => {
+      const next = timelines.length === 0 ? [[]] : [...timelines];
+      const track = next[row] ?? [];
+      next[row] = [...track, { ...item, start: Math.ceil(trackEnd(track as Placed[])) }];
+      return next;
+    });
+    this.latestItem.set(this.#find(item.id) ?? item);
   }
 
   constructor() {
@@ -160,11 +168,16 @@ export class SequenceEditorService {
     this.insertItem({
       id: uuid(),
       kind: 'sequence',
+      start: 0,
       animationGroup,
       name: animationGroup.name,
       duration: animationGroup.to - animationGroup.from,
-      holdEndState: false,
+      // New items keep their last pose; resetting is the exception.
+      holdEndState: true,
       reverse: false,
+      speed: 1,
+      trimStart: 0,
+      trimEnd: 0,
     });
   }
 
@@ -174,6 +187,7 @@ export class SequenceEditorService {
       id: uuid(),
       kind: 'spacer',
       name: 'Spacer',
+      start: 0,
       duration: 60,
     });
   }
@@ -181,24 +195,26 @@ export class SequenceEditorService {
   updateItem(item: TimelineItem) {
     if (this.isIIIFActive()) return;
     this.updateActiveTimelines(timelines =>
-      timelines.map(row => row.map(it => (it.id === item.id ? item : it))),
+      timelines.map(row =>
+        row.some(it => it.id === item.id)
+          ? this.#sorted(row.map(it => (it.id === item.id ? item : it)))
+          : row,
+      ),
     );
     if (this.selectedItem()?.id === item.id) this.selectedItem.set(item);
   }
 
   duplicateItem(item: TimelineItem) {
     if (this.isIIIFActive()) return;
-    const newItem: TimelineItem = {
-      ...item,
-      id: uuid(),
-    };
-    const currentTimelines = this.timelines();
-    const newTimelines = currentTimelines.map(timeline => {
-      const idx = timeline.findIndex(seq => seq.id === item.id);
-      if (idx === -1) return timeline;
-      return [...timeline.slice(0, idx + 1), newItem, ...timeline.slice(idx + 1)];
-    });
-    this.updateActiveTimelines(() => newTimelines);
+    const row = this.rowOf(item.id);
+    if (row === -1 || !('start' in item)) return;
+    const track = this.timelines()[row] as Placed[];
+    const end = Math.ceil(item.start + item.duration);
+    const start = placeItem(track, item.duration, end) === end ? end : Math.ceil(trackEnd(track));
+    const copy = { ...item, id: uuid(), start } as TimelineItem;
+    this.updateActiveTimelines(timelines =>
+      timelines.map((t, i) => (i === row ? this.#sorted([...t, copy]) : t)),
+    );
   }
 
   removeItem(item: TimelineItem) {
@@ -215,37 +231,153 @@ export class SequenceEditorService {
     this.updateActiveTimelines(t => [...t, []]);
   }
 
-  moveItem(event: CdkDragDrop<TimelineItem[]>) {
-    if (this.isIIIFActive()) return;
-    const moved = event.previousContainer.data[event.previousIndex];
-    if (event.previousContainer === event.container) {
-      if (event.previousIndex === event.currentIndex) return;
-      this.updateActiveTimelines(timelines => {
-        const i = this.#timelineIndexOf(event.container.data, timelines);
-        if (i === -1) return timelines;
-        const row = [...timelines[i]];
-        row.splice(event.previousIndex, 1);
-        row.splice(event.currentIndex, 0, moved);
-        const next = [...timelines];
-        next[i] = row;
-        return next;
-      });
-    } else {
-      this.updateActiveTimelines(timelines => {
-        const fromI = this.#timelineIndexOf(event.previousContainer.data, timelines);
-        const toI = this.#timelineIndexOf(event.container.data, timelines);
-        if (fromI === -1 || toI === -1) return timelines;
-        const fromRow = [...timelines[fromI]];
-        const toRow = [...timelines[toI]];
-        fromRow.splice(event.previousIndex, 1);
-        toRow.splice(event.currentIndex, 0, moved);
-        const next = [...timelines];
-        next[fromI] = fromRow;
-        next[toI] = toRow;
-        return next;
-      });
-    }
+  /**
+   * Moves an item to `start` in track `row` (also another track): the start is limited by the
+   * neighbours there (see placeItem). Returns false, changing nothing, when it does not fit.
+   */
+  moveItem(id: string, row: number, start: number): boolean {
+    if (this.isIIIFActive()) return false;
+    const from = this.rowOf(id);
+    const item = this.#find(id);
+    const timelines = this.timelines();
+    if (from === -1 || !item || !timelines[row]) return false;
+    const placed = placeItem(timelines[row] as Placed[], item.duration, start, id);
+    if (placed === null) return false;
+    const moved = { ...item, start: placed } as TimelineItem;
+    this.updateActiveTimelines(ts =>
+      ts.map((t, i) => {
+        const without = i === from ? t.filter(it => it.id !== id) : t;
+        return i === row ? this.#sorted([...without, moved]) : without;
+      }),
+    );
     this.selectedItem.set(moved);
+    return true;
+  }
+
+  /** End of the item before and start of the item after `id` in its track. */
+  #neighbours(id: string): Neighbours {
+    const track = (this.timelines()[this.rowOf(id)] ?? []) as Placed[];
+    const index = track.findIndex(item => item.id === id);
+    const previous = track[index - 1];
+    const next = track[index + 1];
+    return {
+      previousEnd: previous ? previous.start + previous.duration : 0,
+      nextStart: next ? next.start : Infinity,
+    };
+  }
+
+  /** Where an item would lie with one edge dragged to `wanted` (null: no room). */
+  trimPreview(id: string, edge: Edge, wanted: number): TrimResult | null {
+    if (this.isIIIFActive()) return null;
+    const item = this.#find(id);
+    if (!item || (item.kind !== 'sequence' && item.kind !== 'spacer')) return null;
+    return trimEdge(item, edge, wanted, this.#neighbours(id), item.kind === 'sequence');
+  }
+
+  /** Drags one edge of an item; false when nothing changes. */
+  trimItem(id: string, edge: Edge, wanted: number): boolean {
+    const trimmed = this.trimPreview(id, edge, wanted);
+    const item = this.#find(id);
+    if (!trimmed || !item) return false;
+    if (
+      trimmed.start === item.start &&
+      trimmed.duration === item.duration &&
+      (item.kind !== 'sequence' ||
+        (trimmed.trimStart === item.trimStart && trimmed.trimEnd === item.trimEnd))
+    ) {
+      return false;
+    }
+    const changed =
+      item.kind === 'sequence'
+        ? { ...item, ...trimmed }
+        : { ...item, start: trimmed.start, duration: trimmed.duration };
+    this.updateActiveTimelines(timelines =>
+      timelines.map(row => row.map(it => (it.id === id ? (changed as TimelineItem) : it))),
+    );
+    this.selectItemById(id);
+    return true;
+  }
+
+  /** Whether the item can be split at `at` (a frame on each side). */
+  canSplit(id: string, at: number): boolean {
+    if (this.isIIIFActive()) return false;
+    const item = this.#find(id);
+    if (!item || (item.kind !== 'sequence' && item.kind !== 'spacer')) return false;
+    return splitAt(item, at, item.kind === 'sequence') !== null;
+  }
+
+  /** Splits an item at `at` into two; the second part gets a new id and is selected. */
+  splitItem(id: string, at: number): boolean {
+    if (!this.canSplit(id, at)) return false;
+    const item = this.#find(id)!;
+    const [first, second] = splitAt(item, at, item.kind === 'sequence')!;
+    const part = (values: TrimResult, partId: string) =>
+      (item.kind === 'sequence'
+        ? { ...item, ...values, id: partId }
+        : { ...item, id: partId, start: values.start, duration: values.duration }) as TimelineItem;
+    const secondId = uuid();
+    this.updateActiveTimelines(timelines =>
+      timelines.map(row =>
+        row.flatMap(it => (it.id === id ? [part(first, id), part(second, secondId)] : [it])),
+      ),
+    );
+    this.selectItemById(secondId);
+    return true;
+  }
+
+  /** Moves an item within its track by `delta` frames; it stops at its neighbours, never jumps one. */
+  nudgeItem(id: string, delta: number): void {
+    if (this.isIIIFActive()) return;
+    const item = this.#find(id);
+    if (!item || !('start' in item)) return;
+    const row = this.rowOf(id);
+    const track = this.timelines()[row] as Placed[];
+    const index = track.findIndex(it => it.id === id);
+    const previous = track[index - 1];
+    const next = track[index + 1];
+    const min = previous ? Math.ceil(previous.start + previous.duration) : 0;
+    const max = next ? Math.floor(next.start - item.duration) : Infinity;
+    const start = Math.max(min, Math.min(max, Math.round(item.start + delta)));
+    if (start === item.start) return;
+    const moved = { ...item, start } as TimelineItem;
+    this.updateActiveTimelines(ts =>
+      ts.map((t, i) => (i === row ? this.#sorted(t.map(it => (it.id === id ? moved : it))) : t)),
+    );
+    this.selectedItem.set(moved);
+  }
+
+  /** Whether an item fits in its track at exactly `start` with `duration` (edit dialog). */
+  canPlace(id: string, start: number, duration: number): boolean {
+    const row = this.rowOf(id);
+    if (row === -1 || start < 0 || !Number.isInteger(start)) return false;
+    return placeItem(this.timelines()[row] as Placed[], duration, start, id) === start;
+  }
+
+  /** The track index of an item in the active sequence, -1 if none. */
+  rowOf(id: string): number {
+    return this.timelines().findIndex(t => t.some(it => it.id === id));
+  }
+
+  /** Selects the current item with this id (not a possibly stale object of an old render). */
+  selectItemById(id: string): void {
+    const item = this.#find(id);
+    if (item) this.selectedItem.set(item);
+  }
+
+  /** The current version of the selected item (the signal may hold an older object). */
+  currentSelectedItem(): TimelineItem | undefined {
+    const selected = this.selectedItem();
+    return selected ? (this.#find(selected.id) ?? selected) : undefined;
+  }
+
+  #find(id: string): TimelineItem | undefined {
+    return this.timelines()
+      .flat()
+      .find(it => it.id === id);
+  }
+
+  #sorted(track: TimelineItem[]): TimelineItem[] {
+    return [...track].sort((a, b) => ('start' in a ? a.start : 0) - ('start' in b ? b.start : 0));
   }
 
   removeTimeline(index: number) {
@@ -282,23 +414,45 @@ export class SequenceEditorService {
     const imported: NamedSequence[] = data.map(seq => ({
       id: uuid(),
       name: seq.name,
-      timelines: seq.timelines.map(row =>
-        row.map(item =>
-          item.kind === 'sequence'
-            ? {
-                ...item,
-                id: uuid(),
-                animationGroup: groups.find(g => g.name === item.name),
-                holdEndState: item.holdEndState ?? false,
-                // files written before items had a direction play forwards
-                reverse: item.reverse ?? false,
-              }
-            : {
-                // ponytail: same as sequence above
-                ...item,
-                id: uuid(),
-              },
-        ),
+      timelines: seq.timelines.map(
+        row =>
+          // files written before items had a start are packed back to back
+          normalizeTrack(
+            row.map(item =>
+              item.kind === 'sequence'
+                ? (() => {
+                    const animationGroup = groups.find(g => g.name === item.name);
+                    // files written before items had a speed play at 1×
+                    const speed = normalizeSpeed(item.speed);
+                    const length = animationGroup ? animationGroup.to - animationGroup.from : 0;
+                    const { trimStart, trimEnd } = normalizeTrims(
+                      item.trimStart,
+                      item.trimEnd,
+                      animationGroup ? length : undefined,
+                      speed,
+                    );
+                    return {
+                      ...item,
+                      id: uuid(),
+                      animationGroup,
+                      holdEndState: item.holdEndState ?? false,
+                      // files written before items had a direction play forwards
+                      reverse: item.reverse ?? false,
+                      speed,
+                      trimStart,
+                      trimEnd,
+                      duration: animationGroup
+                        ? speedDuration(length - trimStart - trimEnd, speed)
+                        : item.duration,
+                    };
+                  })()
+                : {
+                    // ponytail: same as sequence above
+                    ...item,
+                    id: uuid(),
+                  },
+            ),
+          ) as TimelineItem[],
       ),
     }));
     if (imported.length === 0) return;
@@ -319,9 +473,5 @@ export class SequenceEditorService {
     if (selected && isIIIFItem(selected)) {
       this.selectedItem.set(sequence?.timelines.flat().find(item => item.id === selected.id));
     }
-  }
-
-  #timelineIndexOf(rowData: TimelineItem[], timelines: TimelineItem[][]): number {
-    return timelines.findIndex(t => t === rowData);
   }
 }

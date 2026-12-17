@@ -436,6 +436,12 @@ k_entity-feature-animations-targets-label = Ziel-Meshes:
 
 k_entity-feature-animations-focus-tooltip = Mesh fokussieren
 
+k_entity-feature-animations-selected = Ausgewählt: { $name }
+
+k_entity-feature-animations-clear-selection = Auswahl aufheben
+
+k_entity-feature-animations-none-for-selection = Keine Animation bewegt dieses Objekt.
+
 k_sequence-editor-title = Sequenzeditor
 
 k_sequence-editor-name-label = Name
@@ -454,7 +460,7 @@ k_sequence-editor-stop-tooltip = Stopp
 
 k_sequence-editor-loop-tooltip = Schleife
 
-k_sequence-editor-add-timeline-tooltip = Zeitstrahl hinzufügen
+k_sequence-editor-add-timeline-tooltip = Spur hinzufügen
 
 k_sequence-editor-add-spacer-tooltip = Platzhalter hinzufügen
 
@@ -462,9 +468,11 @@ k_sequence-editor-edit-tooltip = Ausgewählten Eintrag bearbeiten
 
 k_sequence-editor-duplicate-tooltip = Ausgewählten Eintrag verdoppeln
 
+k_sequence-editor-split-tooltip = Am Abspielkopf teilen (S)
+
 k_sequence-editor-remove-tooltip = Ausgewählten Eintrag entfernen
 
-k_sequence-editor-import-tooltip = Zeitstrahl importieren
+k_sequence-editor-import-tooltip = Sequenzen importieren
 
 k_sequence-editor-export-label = Export
 
@@ -474,23 +482,37 @@ k_sequence-editor-export-all-option = Alle Sequenzen exportieren
 
 k_sequence-editor-fps-label = FPS
 
+k_sequence-editor-fps-tooltip = Wiedergabegeschwindigkeit der ganzen Sequenz, in Bildern pro Sekunde
+
 k_sequence-editor-zoom-out-tooltip = Herauszoomen
 
 k_sequence-editor-zoom-in-tooltip = Zoomen
 
-k_sequence-editor-timeline-empty = Füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder ziehe eine Gruppe von einer anderen Timeline hierher.
+k_sequence-editor-ruler-label = Zeitleiste: klicken oder ziehen, um den Abspielkopf zu bewegen
 
-k_sequence-editor-timeline-empty-hint = Um eine Zeitleiste zu erstellen, füge erst eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder klicke auf die entsprechende Schaltfläche oben.
+k_sequence-editor-item-drag-tooltip = Ziehen zum Verschieben, am Rand ziehen zum Kürzen (Shift: ohne Einrasten); Pfeiltasten verschieben um ein Bild (Shift: 10 Bilder); S teilt am Abspielkopf
 
-k_sequence-editor-hold-tooltip = Endzustand halten
+k_sequence-editor-time-readout-tooltip = Abspielkopf / Länge der Sequenz
+
+k_sequence-editor-timeline-empty = Füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder ziehe eine Gruppe von einer anderen Spur hierher.
+
+k_sequence-editor-timeline-empty-hint = Um eine Spur zu erstellen, füge eine Animationsgruppe aus dem Animationsmenü auf der linken Seite hinzu oder klicke unten auf „Spur hinzufügen“.
 
 k_sequence-editor-reverse-tooltip = Läuft rückwärts
+
+k_sequence-editor-reset-tooltip = Setzt am Ende die Pose zurück
+
+k_sequence-editor-speed-tooltip = Spielt mit { $speed }-facher Geschwindigkeit
+
+k_sequence-editor-speed-badge = { $speed }×
 
 k_sequence-editor-duration-label = Dauer: { $duration }
 
 k_sequence-editor-spacer-heading = Spacer
 
-k_sequence-editor-delete-timeline-tooltip = Zeitleiste löschen
+k_sequence-editor-delete-timeline-tooltip = Spur löschen
+
+k_sequence-editor-add-track-button = Spur hinzufügen
 
 k_sequence-editor-iiif-duration-label = Dauer (s)
 
@@ -545,6 +567,26 @@ k_edit-timeline-item-dialog-iiif-no-time = Kein Zeitpunkt
 k_edit-timeline-item-dialog-iiif-interval-label = In einem Zeitraum angezeigt
 
 k_edit-timeline-item-dialog-iiif-runs-at-label = Startet bei (s)
+
+k_edit-timeline-item-dialog-start-label = Start (Bilder)
+
+k_edit-timeline-item-dialog-overlap-hint = Das überlappt einen anderen Eintrag dieser Spur: Wähle einen anderen Start oder eine andere Dauer.
+
+k_edit-timeline-item-dialog-speed-label = Geschwindigkeit
+
+k_edit-timeline-item-dialog-speed-duration = Dauer: { $duration } Bilder
+
+k_edit-timeline-item-dialog-speed-hint = Die Geschwindigkeit muss zwischen 0,1 und 10 liegen und darf höchstens zwei Nachkommastellen haben.
+
+k_edit-timeline-item-dialog-speed-overlap-hint = Mit dieser Geschwindigkeit und diesem Bereich überlappt es einen anderen Eintrag dieser Spur: Wähle einen anderen Start, eine andere Geschwindigkeit oder einen anderen Bereich.
+
+k_edit-timeline-item-dialog-clip-from-label = Animation von (Bild)
+
+k_edit-timeline-item-dialog-clip-to-label = Animation bis (Bild)
+
+k_edit-timeline-item-dialog-clip-hint = Der Bereich muss zwischen Bild { $first } und { $last } liegen und nach seinem Anfang enden.
+
+k_edit-timeline-item-dialog-short-hint = Ein Eintrag muss mindestens ein Bild lang sein.
 
 k_animation-group-controls-stop-button = Animation stoppen
 

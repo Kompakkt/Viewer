@@ -30,6 +30,13 @@ div.top-row {
     height: 24px;
     display: inline;
   }
+
+  .time-readout {
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 9em;
+  }
 }
 
 div.timelines {
@@ -39,6 +46,22 @@ div.timelines {
   width: 100%;
   flex: 1;
   min-height: 0;
+
+  // the ruler stays on top when the tracks scroll; the margin lines it up with the tracks'
+  // content (they have a 4px left border)
+  app-sequence-ruler.ruler {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-left: 4px;
+    background-color: var(--color-bg-solid);
+  }
+
+  // "Add track" below the last track
+  div.add-track {
+    display: flex;
+    padding: 4px 0;
+  }
 
   div.timeline-seperator {
     height: 2px;
@@ -80,11 +103,18 @@ div.timelines {
       flex: 1;
     }
 
+    // right after the track's last item
     .delete-timeline-btn {
-      margin-left: auto;
-      margin-right: 16px;
-      align-self: center;
-      flex-shrink: 0;
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      margin-left: 8px;
+
+      // an empty track has no item to follow: right-aligned
+      &.on-empty-track {
+        right: 16px;
+        margin-left: 0;
+      }
     }
   }
 
@@ -103,8 +133,9 @@ k-button {
   }
 }
 
+// no horizontal margin: an item starts at the frame the ruler shows
 div.item {
-  margin: 4px;
+  margin: 4px 0;
   box-sizing: border-box;
   border: solid 1px gray;
   padding: 4px;
@@ -131,6 +162,53 @@ div.item {
   }
 }
 
+// items of a normal sequence sit at their start time (IIIF rows stay packed)
+div.item.placed {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  touch-action: none;
+  user-select: none;
+
+  &.dragging {
+    opacity: 0.4;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+  }
+
+  .trim-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    // narrow items keep half their body for moving
+    width: min(6px, 25%);
+    cursor: ew-resize;
+    z-index: 1;
+
+    &.left {
+      left: 0;
+    }
+
+    &.right {
+      right: 0;
+    }
+
+    &:hover {
+      background: var(--color-accent);
+      opacity: 0.6;
+    }
+  }
+}
+
+// where a dragged item would land
+div.item.drag-preview {
+  border: 2px dashed var(--color-accent);
+  background: transparent;
+  pointer-events: none;
+}
+
 div.sequence.item {
   width: 36%;
   background: rgba(0, 0, 0, 0.5);
@@ -154,6 +232,13 @@ div.sequence.item {
       font-size: 14px;
       width: 14px;
       height: 14px;
+      color: var(--color-accent);
+    }
+
+    .speed-badge {
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 14px;
       color: var(--color-accent);
     }
   }

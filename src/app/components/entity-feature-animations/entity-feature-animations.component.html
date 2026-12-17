@@ -7,14 +7,39 @@
   />
 </div>
 
+@if (selection.selected()) {
+  <div class="selection">
+    <span>{{
+      'k_entity-feature-animations-selected' | fluent: { name: selection.selectedName() }
+    }}</span>
+    <k-button
+      icon-button
+      type="solid-transparent"
+      [tooltip]="'k_entity-feature-animations-clear-selection' | fluent"
+      [attr.aria-label]="'k_entity-feature-animations-clear-selection' | fluent"
+      (click)="selection.clear()"
+    >
+      <mat-icon>close</mat-icon>
+    </k-button>
+  </div>
+}
+
 @if (filteredTree().length === 0) {
-  <p class="empty-state">{{ 'k_entity-feature-animations-empty' | fluent }}</p>
+  <p class="empty-state">
+    {{
+      (selection.selected()
+        ? 'k_entity-feature-animations-none-for-selection'
+        : 'k_entity-feature-animations-empty'
+      ) | fluent
+    }}
+  </p>
 } @else {
   @for (node of filteredTree(); track node.group.uniqueId) {
     <k-details
       [marquee]="true"
       [title]="node.group.name || ('k_entity-feature-animations-unnamed' | fluent)"
-      [startCollapsed]="true"
+      [expanded]="openGroupId() === node.group.uniqueId"
+      (expandedChange)="onExpandedChange(node.group.uniqueId, $event)"
     >
       <div class="group-targets">
         <span class="target-label">{{ 'k_entity-feature-animations-targets-label' | fluent }}</span>
