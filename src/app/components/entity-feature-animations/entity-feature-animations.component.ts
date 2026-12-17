@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { AnimationGroup } from '@babylonjs/core';
 import {
@@ -12,6 +12,8 @@ import { FluentPipe } from '../../pipes/fluent.pipe';
 import { AnimationGroupControlsComponent } from './animation-group-controls/animation-group-controls.component';
 import { SequenceEditorService } from 'src/app/services/sequence-editor.service';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
+import { ObjectSelectionService } from '../../services/animation/object-selection.service';
+import { OverlayService } from '../../services/overlay/overlay.service';
 
 @Component({
   selector: 'app-entity-feature-animations',
@@ -27,19 +29,43 @@ import { ProcessingService } from 'src/app/services/processing/processing.servic
     AnimationGroupControlsComponent,
     ButtonComponent,
   ],
+  host: { '(document:keydown.escape)': 'onEscape($event)' },
 })
 export class EntityFeatureAnimationsComponent implements OnDestroy {
   #sequenceEditorService = inject(SequenceEditorService);
   processing = inject(ProcessingService);
   anim = inject(AnimationService);
+  selection = inject(ObjectSelectionService);
+  #overlay = inject(OverlayService);
+
+  /** the panel is shown: clicks in the scene select objects */
+  readonly #shown = computed(() => {
+    const sidenav = this.#overlay.sidenav();
+    return sidenav.open && sidenav.mode === 'animations';
+  });
+
+  constructor() {
+    effect(() => this.selection.enabled.set(this.#shown()));
+  }
 
   isAnnotationMode = computed(() => this.processing.mode() === 'annotation');
 
   readonly tree = this.anim.tree$;
   readonly activeGroup = this.anim.activeGroup$;
   readonly hideEmpty = signal(false);
+  /** Escape clears the selection, unless something else (a field, a drag, a dialog) used it. */
+  onEscape(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    const editing =
+      !!target &&
+      (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+    if (event.defaultPrevented || editing) return;
+    this.selection.clear();
+  }
+
   readonly filteredTree = computed(() => {
-    const nodes = this.tree();
+    this.selection.selected();
+    const nodes = this.tree().filter(n => this.selection.moves(n.group));
     if (!this.hideEmpty()) return nodes;
     return nodes.filter(n => !this.#isGroupEmpty(n.group));
   });
@@ -82,6 +108,7 @@ export class EntityFeatureAnimationsComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.selection.enabled.set(false);
     this.anim.dispose();
   }
 }

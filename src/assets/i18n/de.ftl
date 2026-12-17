@@ -436,6 +436,12 @@ k_entity-feature-animations-targets-label = Ziel-Meshes:
 
 k_entity-feature-animations-focus-tooltip = Mesh fokussieren
 
+k_entity-feature-animations-selected = Ausgewählt: { $name }
+
+k_entity-feature-animations-clear-selection = Auswahl aufheben
+
+k_entity-feature-animations-none-for-selection = Keine Animation bewegt dieses Objekt.
+
 k_sequence-editor-title = Sequenzeditor
 
 k_sequence-editor-name-label = Name

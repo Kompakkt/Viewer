@@ -254,6 +254,9 @@ k_entity-feature-animations-empty = No animations in this scene.
 k_entity-feature-animations-unnamed = unnamed
 k_entity-feature-animations-targets-label = Targeted meshes:
 k_entity-feature-animations-focus-tooltip = Focus mesh
+k_entity-feature-animations-selected = Selected: { $name }
+k_entity-feature-animations-clear-selection = Clear selection
+k_entity-feature-animations-none-for-selection = No animations move this object.
 
 # src/app/components/entity-feature-animations/sequence-editor/sequence-editor.component.html
 k_sequence-editor-title = Sequence Editor
