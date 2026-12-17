@@ -159,11 +159,16 @@ export class PlaybackControllerService {
   setFps(v: number): void {
     this.fps.set(Math.max(1, v));
     if (this.transport() !== 'playing') return;
-    this.forEachActiveSequence(group => {
+    const timelines = this.#seq.timelines();
+    this.playingRowItem.forEach((id, row) => {
+      const item = timelines[row]?.find(it => it.id === id);
+      if (item?.kind !== 'sequence' || !item.animationGroup) return;
+      const group = item.animationGroup;
       const nativeFps = group.targetedAnimations.at(0)?.animation.framePerSecond ?? 60;
       for (const animatable of group.animatables) {
         // Babylon stores a negative ratio for a range played backwards (from > to); keep its sign.
-        animatable.speedRatio = Math.sign(animatable.speedRatio || 1) * (v / nativeFps);
+        animatable.speedRatio =
+          Math.sign(animatable.speedRatio || 1) * (v / nativeFps) * item.speed;
       }
     });
   }
@@ -253,7 +258,7 @@ export class PlaybackControllerService {
         return;
       }
       const nativeFps = group.targetedAnimations.at(0)?.animation.framePerSecond ?? 60;
-      const speedRatio = this.fps() / nativeFps;
+      const speedRatio = (this.fps() / nativeFps) * item.speed;
       // from > to plays the group backwards; the speed ratio stays positive
       const { from, to } = itemFrameRange({
         position: time - span.startFrame,
@@ -262,6 +267,7 @@ export class PlaybackControllerService {
         last: group.to,
         reverse: item.reverse,
         direction: this.direction(),
+        speed: item.speed,
       });
       this.resetGroup(group);
       group.start(false, speedRatio, from, to);
@@ -346,6 +352,7 @@ export class PlaybackControllerService {
       last: group.to,
       reverse: item.reverse,
       direction: 1,
+      speed: item.speed,
     }).from;
   }
 
@@ -406,7 +413,7 @@ export class PlaybackControllerService {
         row
           .map(
             it =>
-              `${it.id}:${'start' in it ? it.start : 0}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}`,
+              `${it.id}:${'start' in it ? it.start : 0}:${it.duration}${it.kind === 'sequence' && it.reverse ? ':r' : ''}${it.kind === 'sequence' ? `:s${it.speed}` : ''}`,
           )
           .join(','),
       )

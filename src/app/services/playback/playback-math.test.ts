@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { itemFrameRange, minorStep, pxToUnits, rulerStep } from './playback-math';
+import {
+  MAX_SPEED,
+  MIN_SPEED,
+  isValidSpeed,
+  itemFrameRange,
+  minorStep,
+  normalizeSpeed,
+  pxToUnits,
+  rulerStep,
+  speedDuration,
+} from './playback-math';
 
 // an animation group from frame 10 to 40, in an item as long as the animation
 const group = { first: 10, last: 40, duration: 30 };
@@ -120,5 +130,75 @@ describe('pxToUnits', () => {
 
   test('no width yet: 0', () => {
     expect(pxToUnits(250, 0, 400)).toBe(0);
+  });
+});
+
+describe('itemFrameRange with speed', () => {
+  // an animation from frame 10 to 40 at 2×: the item is 15 frames long
+  const fast = { first: 10, last: 40, duration: 15, speed: 2 };
+
+  test('forwards: a position maps to position × speed frames into the animation', () => {
+    expect(itemFrameRange({ ...fast, position: 0, reverse: false, direction: 1 })).toEqual({
+      from: 10,
+      to: 40,
+    });
+    expect(itemFrameRange({ ...fast, position: 6, reverse: false, direction: 1 })).toEqual({
+      from: 22,
+      to: 40,
+    });
+  });
+
+  test('reversed and backwards use the same scale', () => {
+    expect(itemFrameRange({ ...fast, position: 6, reverse: true, direction: 1 })).toEqual({
+      from: 28,
+      to: 10,
+    });
+    expect(itemFrameRange({ ...fast, position: 15, reverse: false, direction: -1 })).toEqual({
+      from: 40,
+      to: 10,
+    });
+  });
+
+  test('slow items: 0.5× spreads the animation over twice the frames', () => {
+    const slow = { first: 10, last: 40, duration: 60, speed: 0.5 };
+    expect(itemFrameRange({ ...slow, position: 30, reverse: false, direction: 1 })).toEqual({
+      from: 25,
+      to: 40,
+    });
+  });
+
+  test('the position is clamped to the item', () => {
+    expect(itemFrameRange({ ...fast, position: 99, reverse: false, direction: 1 })).toEqual({
+      from: 40,
+      to: 40,
+    });
+  });
+});
+
+describe('speed helpers', () => {
+  test('isValidSpeed: within 0.1–10, at most two decimals', () => {
+    expect(MIN_SPEED).toBe(0.1);
+    expect(MAX_SPEED).toBe(10);
+    for (const ok of [0.1, 0.5, 1, 1.25, 2, 10]) expect(isValidSpeed(ok)).toBe(true);
+    for (const bad of [0, -1, 0.09, 10.01, 1.234, NaN, Infinity])
+      expect(isValidSpeed(bad)).toBe(false);
+  });
+
+  test('normalizeSpeed: missing or broken values give 1, others are rounded and clamped', () => {
+    expect(normalizeSpeed(undefined)).toBe(1);
+    expect(normalizeSpeed('2')).toBe(1);
+    expect(normalizeSpeed(NaN)).toBe(1);
+    expect(normalizeSpeed(0)).toBe(1);
+    expect(normalizeSpeed(-2)).toBe(1);
+    expect(normalizeSpeed(1.234)).toBe(1.23);
+    expect(normalizeSpeed(0.01)).toBe(0.1);
+    expect(normalizeSpeed(50)).toBe(10);
+    expect(normalizeSpeed(2)).toBe(2);
+  });
+
+  test('speedDuration: the animation length divided by the speed', () => {
+    expect(speedDuration(150, 1)).toBe(150);
+    expect(speedDuration(150, 2)).toBe(75);
+    expect(speedDuration(150, 0.5)).toBe(300);
   });
 });

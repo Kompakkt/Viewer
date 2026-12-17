@@ -12,6 +12,7 @@ import {
   type IIIFPresenceItem,
   type IIIFRowRef,
 } from '../iiif/iiif-sequence';
+import { normalizeSpeed, speedDuration } from './playback/playback-math';
 import { normalizeTrack, placeItem, trackEnd, type Placed } from './playback/track-math';
 
 export type Sequence = {
@@ -25,6 +26,8 @@ export type Sequence = {
   holdEndState: boolean;
   /** plays its animation backwards (from its last frame to its first) */
   reverse: boolean;
+  /** playback speed of its animation (1 = as authored); duration = animation length / speed */
+  speed: number;
 };
 
 export type Spacer = {
@@ -160,6 +163,7 @@ export class SequenceEditorService {
       // New items keep their last pose; resetting is the exception.
       holdEndState: true,
       reverse: false,
+      speed: 1,
     });
   }
 
@@ -331,14 +335,23 @@ export class SequenceEditorService {
           normalizeTrack(
             row.map(item =>
               item.kind === 'sequence'
-                ? {
-                    ...item,
-                    id: uuid(),
-                    animationGroup: groups.find(g => g.name === item.name),
-                    holdEndState: item.holdEndState ?? false,
-                    // files written before items had a direction play forwards
-                    reverse: item.reverse ?? false,
-                  }
+                ? (() => {
+                    const animationGroup = groups.find(g => g.name === item.name);
+                    // files written before items had a speed play at 1×
+                    const speed = normalizeSpeed(item.speed);
+                    return {
+                      ...item,
+                      id: uuid(),
+                      animationGroup,
+                      holdEndState: item.holdEndState ?? false,
+                      // files written before items had a direction play forwards
+                      reverse: item.reverse ?? false,
+                      speed,
+                      duration: animationGroup
+                        ? speedDuration(animationGroup.to - animationGroup.from, speed)
+                        : item.duration,
+                    };
+                  })()
                 : {
                     // ponytail: same as sequence above
                     ...item,

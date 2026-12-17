@@ -11,7 +11,8 @@ export type FrameRange = { from: number; to: number };
  * start). The item maps its position p to the frame `reverse ? last − p : first + p`, kept inside
  * the animation [first, last]. Playing forwards runs to the frame of the item's end, playing
  * backwards to the frame of its start; this covers all four combinations of item and sequence
- * direction.
+ * direction. `speed` scales the position: the animation frame at `position` is `position × speed`
+ * frames into the animation.
  */
 export function itemFrameRange(args: {
   position: number;
@@ -20,14 +21,41 @@ export function itemFrameRange(args: {
   last: number;
   reverse: boolean;
   direction: Direction;
+  /** animation frames per item frame (the item's playback speed) */
+  speed?: number;
 }): FrameRange {
   const { position, duration, first, last, reverse, direction } = args;
+  const speed = args.speed ?? 1;
   const frame = (p: number) => {
-    const f = reverse ? last - p : first + p;
+    const f = reverse ? last - p * speed : first + p * speed;
     return Math.min(last, Math.max(first, f));
   };
   const p = Math.min(duration, Math.max(0, position));
   return { from: frame(p), to: frame(direction === 1 ? duration : 0) };
+}
+
+export const MIN_SPEED = 0.1;
+export const MAX_SPEED = 10;
+
+/** A speed an item can have: within MIN_SPEED–MAX_SPEED, at most two decimals. */
+export function isValidSpeed(speed: number): boolean {
+  return (
+    Number.isFinite(speed) &&
+    speed >= MIN_SPEED &&
+    speed <= MAX_SPEED &&
+    Math.abs(speed * 100 - Math.round(speed * 100)) < 1e-9
+  );
+}
+
+/** The speed of an imported item: missing or broken values play at 1×. */
+export function normalizeSpeed(speed: unknown): number {
+  if (typeof speed !== 'number' || !Number.isFinite(speed) || speed <= 0) return 1;
+  return Math.min(MAX_SPEED, Math.max(MIN_SPEED, Math.round(speed * 100) / 100));
+}
+
+/** Frames an item lasts when it plays an animation of `length` frames at `speed`. */
+export function speedDuration(length: number, speed: number): number {
+  return length / speed;
 }
 
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;

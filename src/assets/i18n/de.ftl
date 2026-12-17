@@ -494,6 +494,8 @@ k_sequence-editor-reverse-tooltip = Läuft rückwärts
 
 k_sequence-editor-reset-tooltip = Setzt am Ende die Pose zurück
 
+k_sequence-editor-speed-tooltip = Spielt mit { $speed }-facher Geschwindigkeit
+
 k_sequence-editor-duration-label = Dauer: { $duration }
 
 k_sequence-editor-spacer-heading = Spacer
@@ -559,6 +561,14 @@ k_edit-timeline-item-dialog-iiif-runs-at-label = Startet bei (s)
 k_edit-timeline-item-dialog-start-label = Start (Bilder)
 
 k_edit-timeline-item-dialog-overlap-hint = Das überlappt einen anderen Eintrag dieser Spur: Wähle einen anderen Start oder eine andere Dauer.
+
+k_edit-timeline-item-dialog-speed-label = Geschwindigkeit
+
+k_edit-timeline-item-dialog-speed-duration = Dauer: { $duration } Bilder
+
+k_edit-timeline-item-dialog-speed-hint = Die Geschwindigkeit muss zwischen 0,1 und 10 liegen und darf höchstens zwei Nachkommastellen haben.
+
+k_edit-timeline-item-dialog-speed-overlap-hint = Mit dieser Geschwindigkeit überlappt es einen anderen Eintrag dieser Spur: Wähle einen anderen Start oder eine andere Geschwindigkeit.
 
 k_animation-group-controls-stop-button = Animation stoppen
 

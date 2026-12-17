@@ -323,8 +323,17 @@
                     (lostpointercapture)="cancelDrag()"
                     (keydown)="onItemKeyDown($event, item)"
                   >
-                    @if (item.reverse || !item.holdEndState) {
+                    @if (item.reverse || !item.holdEndState || item.speed !== 1) {
                       <span class="badges">
+                        @if (item.speed !== 1) {
+                          <span
+                            class="speed-badge"
+                            [tooltip]="
+                              'k_sequence-editor-speed-tooltip' | fluent: { speed: item.speed }
+                            "
+                            >{{ item.speed }}×</span
+                          >
+                        }
                         @if (item.reverse) {
                           <mat-icon [tooltip]="'k_sequence-editor-reverse-tooltip' | fluent"
                             >fast_rewind</mat-icon
@@ -339,7 +348,8 @@
                     }
                     <span class="title">{{ item.name }}</span>
                     <span>{{
-                      'k_sequence-editor-duration-label' | fluent: { duration: item.duration }
+                      'k_sequence-editor-duration-label'
+                        | fluent: { duration: roundFrames(item.duration) }
                     }}</span>
                   </div>
                 }

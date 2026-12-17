@@ -10,6 +10,7 @@ import type { IIIFItemEdit } from 'src/app/iiif/iiif-sequence';
 import { TimelinePlayerService } from 'src/app/iiif/timeline-player.service';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { FormatClockPipe } from 'src/app/pipes/format-clock.pipe';
+import { isValidSpeed, speedDuration } from 'src/app/services/playback/playback-math';
 import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
 
 /** What the dialog closes with: the changed item, or for the IIIF sequence the edit to apply */
@@ -46,6 +47,19 @@ export class EditTimelineItemDialogComponent {
     this.timelineItem.kind === 'sequence' ? this.timelineItem.holdEndState : false,
   );
   reverse = signal(this.timelineItem.kind === 'sequence' ? this.timelineItem.reverse : false);
+  speed = signal(this.timelineItem.kind === 'sequence' ? this.timelineItem.speed : 1);
+  /** frames of the item's animation at 1× (from its group, else from the item as opened) */
+  #animationLength =
+    this.timelineItem.kind === 'sequence'
+      ? this.timelineItem.animationGroup
+        ? this.timelineItem.animationGroup.to - this.timelineItem.animationGroup.from
+        : Math.round(this.timelineItem.duration * this.timelineItem.speed * 1e6) / 1e6
+      : 0;
+  validSpeed = computed(() => this.kind !== 'sequence' || isValidSpeed(this.speed()));
+  /** the duration a sequence item gets at the entered speed */
+  speedDurationFrames = computed(() =>
+    this.validSpeed() ? speedDuration(this.#animationLength, this.speed()) : this.duration(),
+  );
   /** spacer of an IIIF row: its duration is the start of the row's item, in seconds */
   isIIIFSpacer = this.timelineItem.kind === 'spacer' && !!this.timelineItem.rowOf;
   start = signal('start' in this.timelineItem ? this.timelineItem.start : 0);
@@ -63,9 +77,16 @@ export class EditTimelineItemDialogComponent {
     () =>
       this.isIIIFSpacer ||
       !(this.kind === 'sequence' || this.kind === 'spacer') ||
-      ((this.kind !== 'spacer' || this.duration() >= 1) &&
-        this.#sequences.canPlace(this.timelineItem.id, this.start(), this.duration())),
+      (this.kind === 'sequence'
+        ? this.validSpeed() &&
+          this.#sequences.canPlace(this.timelineItem.id, this.start(), this.speedDurationFrames())
+        : this.duration() >= 1 &&
+          this.#sequences.canPlace(this.timelineItem.id, this.start(), this.duration())),
   );
+
+  formatFrames(n: number) {
+    return Math.round(n * 100) / 100;
+  }
 
   /** a number field: empty leaves undefined */
   numberOf(value: string): number | undefined {
@@ -113,7 +134,8 @@ export class EditTimelineItemDialogComponent {
         this.#ref.close({
           ...item,
           start: this.start(),
-          duration: this.duration(),
+          duration: this.speedDurationFrames(),
+          speed: this.speed(),
           holdEndState: this.holdEndState(),
           reverse: this.reverse(),
         });

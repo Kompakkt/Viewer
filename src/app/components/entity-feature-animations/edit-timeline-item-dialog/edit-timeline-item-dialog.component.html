@@ -6,9 +6,6 @@
 
 @switch (timelineItem.kind) {
   @case ('sequence') {
-    <span>
-      {{ 'k_edit-timeline-item-dialog-duration' | fluent: { duration: timelineItem.duration } }}
-    </span>
     <k-input
       [label]="'k_edit-timeline-item-dialog-start-label' | fluent"
       type="number"
@@ -16,8 +13,23 @@
       [value]="'' + start()"
       (valueChange)="setNumber(start, $event)"
     ></k-input>
-    @if (!fits()) {
-      <span class="hint">{{ 'k_edit-timeline-item-dialog-overlap-hint' | fluent }}</span>
+    <k-input
+      [label]="'k_edit-timeline-item-dialog-speed-label' | fluent"
+      type="number"
+      [value]="'' + speed()"
+      (valueChange)="setNumber(speed, $event)"
+    ></k-input>
+    <span>
+      {{
+        'k_edit-timeline-item-dialog-speed-duration'
+          | fluent: { duration: formatFrames(speedDurationFrames()) }
+      }}
+    </span>
+    @if (!validSpeed()) {
+      <span class="hint">{{ 'k_edit-timeline-item-dialog-speed-hint' | fluent }}</span>
+    }
+    @if (validSpeed() && !fits()) {
+      <span class="hint">{{ 'k_edit-timeline-item-dialog-speed-overlap-hint' | fluent }}</span>
     }
     <k-slide-toggle
       [label]="'k_edit-timeline-item-dialog-hold-label' | fluent"

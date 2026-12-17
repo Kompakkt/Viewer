@@ -155,6 +155,11 @@ export class SequenceEditorComponent {
       : Math.max(this.playback.length(), this.unitsInView()),
   );
 
+  /** a duration in frames as shown on an item (fractional at speeds other than 1×) */
+  roundFrames(frames: number): number {
+    return Math.round(frames * 100) / 100;
+  }
+
   /** time and length next to the transport buttons */
   timeReadout = computed(() => {
     if (this.isIIIF()) {

@@ -285,6 +285,7 @@ k_sequence-editor-timeline-empty = Add an animation group from the animations me
 k_sequence-editor-timeline-empty-hint = To create a track, add an animation group from the animations menu on the left, or click "Add track" below.
 k_sequence-editor-reverse-tooltip = Plays backwards
 k_sequence-editor-reset-tooltip = Resets its pose at the end
+k_sequence-editor-speed-tooltip = Plays at { $speed }× speed
 k_sequence-editor-duration-label = Duration: { $duration }
 k_sequence-editor-spacer-heading = Spacer
 k_sequence-editor-delete-timeline-tooltip = Delete track
@@ -320,6 +321,10 @@ k_edit-timeline-item-dialog-iiif-interval-label = Shown in an interval
 k_edit-timeline-item-dialog-iiif-runs-at-label = Runs at (s)
 k_edit-timeline-item-dialog-start-label = Start (frames)
 k_edit-timeline-item-dialog-overlap-hint = It overlaps another item of this track: choose another start or duration.
+k_edit-timeline-item-dialog-speed-label = Speed
+k_edit-timeline-item-dialog-speed-duration = Duration: { $duration } frames
+k_edit-timeline-item-dialog-speed-hint = Speed must be between 0.1 and 10, with at most two decimals.
+k_edit-timeline-item-dialog-speed-overlap-hint = At this speed it overlaps another item of this track: choose another start or speed.
 
 # src/app/components/entity-feature-animations/animation-group-controls/animation-group-controls.component.html
 k_animation-group-controls-stop-button = Stop animation
