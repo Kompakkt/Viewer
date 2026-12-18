@@ -1,5 +1,6 @@
 import {
   AbstractMesh,
+  type AudioEngineV2,
   ActionManager,
   Color3,
   Constants,
@@ -12,7 +13,6 @@ import {
   MeshBuilder,
   PBRMaterial,
   Scene,
-  Sound,
   StandardMaterial,
   Tags,
   Texture,
@@ -21,6 +21,7 @@ import {
   VideoTexture,
 } from '@babylonjs/core';
 import '@babylonjs/loaders';
+import { createAudioClip } from '../../audio/audio-clip';
 import { AudioSpectrogram } from '../audio-spectrogram';
 import { IAudioContainer, IImageContainer, IVideoContainer } from '../container.interfaces';
 import { rememberLoaderMatrices } from '../../../iiif/loaded-model-placement';
@@ -255,51 +256,36 @@ const createVideoScene = (videoTexture: VideoTexture, texture: Texture, scene: S
   return { plane };
 };
 
+/**
+ * An audio entity: a looping clip on the shared audio engine, shown as a spectrogram plane. Audio
+ * that cannot be loaded leaves the plane silent, with a warning in the console.
+ */
 export const loadAudio = async (
   rootUrl: string,
   scene: Scene,
+  engine: Promise<AudioEngineV2>,
+  sampleRate: () => number | undefined,
 ): Promise<{ container: IAudioContainer; meshes: AbstractMesh[] }> => {
   const filename = Tools.GetFilename(rootUrl);
-  const audio = await new Promise<Sound>(resolve => {
-    const sound = new Sound(
-      `Sound: ${filename}`,
-      rootUrl,
-      scene,
-      () => {
-        resolve(sound);
-      },
-      { autoplay: false, loop: true, streaming: false },
-    );
+  await engine.catch(() => undefined);
+  const clip = createAudioClip({ url: rootUrl, name: filename }, engine, {
+    loop: true,
+    analyzer: true,
+    sampleRate: sampleRate(),
   });
-
+  await new Promise<void>(resolve => {
+    if (clip.state().status !== 'loading') return resolve();
+    const unsubscribe = clip.onStateChange(state => {
+      if (state.status === 'loading') return;
+      unsubscribe();
+      if (state.status === 'failed') {
+        console.warn(
+          `[loadAudio] ${filename} could not be loaded and stays silent: ${state.reason}`,
+        );
+      }
+      resolve();
+    });
+  });
   const spectrogram = new AudioSpectrogram(scene);
-  const { analyzer, analyzerSink } = createAudioAnalyzer(audio);
-
-  return { container: { audio, analyzer, analyzerSink, spectrogram }, meshes: [spectrogram.plane] };
-};
-
-const createAudioAnalyzer = (
-  audio: Sound,
-): { analyzer?: AnalyserNode; analyzerSink?: GainNode } => {
-  const gain = audio.getSoundGain();
-  if (!gain) {
-    console.warn('[loadAudio] Sound gain node unavailable, audio spectrogram disabled');
-    return {};
-  }
-
-  const context = gain.context;
-  const analyzer = context.createAnalyser();
-  analyzer.fftSize = 4096;
-  analyzer.smoothingTimeConstant = 0.8;
-  analyzer.minDecibels = -90;
-  analyzer.maxDecibels = -20;
-
-  // A silent sink keeps the analyzer part of the rendered graph without doubling the output
-  const analyzerSink = context.createGain();
-  analyzerSink.gain.value = 0;
-  gain.connect(analyzer);
-  analyzer.connect(analyzerSink);
-  analyzerSink.connect(context.destination);
-
-  return { analyzer, analyzerSink };
+  return { container: { clip, spectrogram }, meshes: [spectrogram.plane] };
 };

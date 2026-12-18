@@ -1,7 +1,8 @@
 import { IAudioContainer } from '../container.interfaces';
 
 export const beforeAudioRender = (audioContainer: IAudioContainer) => {
-  const { analyzer, audio, spectrogram } = audioContainer;
-  if (!analyzer || !audio.isPlaying) return;
+  const { clip, spectrogram } = audioContainer;
+  const analyzer = clip.analyzer();
+  if (!analyzer || !clip.isPlaying()) return;
   spectrogram.update(analyzer);
 };

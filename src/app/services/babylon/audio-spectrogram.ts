@@ -7,6 +7,7 @@ import {
   StandardMaterial,
   Tags,
 } from '@babylonjs/core';
+import type { AudioClipAnalyzer } from '../audio/audio-clip';
 
 /* oxlint-disable unicorn/prefer-at */
 
@@ -106,7 +107,7 @@ export class AudioSpectrogram {
     this.#texture.update();
   }
 
-  update(analyzer: AnalyserNode) {
+  update(analyzer: AudioClipAnalyzer) {
     const now = performance.now();
     if (now - this.#lastUpdate < UPDATE_INTERVAL_MS) return;
     this.#lastUpdate = now;
@@ -124,8 +125,8 @@ export class AudioSpectrogram {
     this.plane.dispose();
   }
 
-  #prepareBands(analyzer: AnalyserNode) {
-    const nyquist = analyzer.context.sampleRate / 2;
+  #prepareBands(analyzer: AudioClipAnalyzer) {
+    const nyquist = analyzer.sampleRate / 2;
     if (this.#binCount === analyzer.frequencyBinCount && this.#nyquist === nyquist) return;
 
     this.#binCount = analyzer.frequencyBinCount;

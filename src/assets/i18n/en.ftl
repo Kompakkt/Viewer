@@ -306,6 +306,23 @@ k_sequence-editor-group-lights = Lights
 k_sequence-editor-group-audio = Audio
 k_sequence-editor-group-comments = Comments
 k_sequence-editor-group-interactions = Interactions
+k_sequence-editor-add-animation-track = Animation track
+k_sequence-editor-add-audio-track = Audio track
+k_sequence-editor-audio-track-label = Audio track
+k_sequence-editor-add-audio-tooltip = Add audio to this track
+k_sequence-editor-audio-empty = Add audio with the + button of this track
+k_sequence-editor-audio-loading = Loading { $name }…
+k_sequence-editor-audio-failed = Audio could not be loaded: { $reason }
+k_sequence-editor-audio-missing = { $name } is missing. Click to choose the file.
+k_sequence-editor-audio-volume-badge = { $volume } %
+k_add-audio-dialog-title = Add audio
+k_add-audio-dialog-url-label = Link to an audio file
+k_add-audio-dialog-url-hint = The server must allow the Viewer to load it (CORS).
+k_add-audio-dialog-or = or
+k_add-audio-dialog-file-button = Choose file…
+k_add-audio-dialog-file-hint = A local file is only kept for this session; an export keeps its name.
+k_add-audio-dialog-add-button = Add
+k_add-audio-dialog-cancel-button = Cancel
 
 # src/app/components/entity-feature-animations/edit-timeline-item-dialog/edit-timeline-item-dialog.component.html
 k_edit-timeline-item-dialog-title = Edit item
@@ -334,6 +351,10 @@ k_edit-timeline-item-dialog-clip-from-label = Animation from (frame)
 k_edit-timeline-item-dialog-clip-to-label = Animation to (frame)
 k_edit-timeline-item-dialog-clip-hint = The range must lie within frames { $first } to { $last } and end after it starts.
 k_edit-timeline-item-dialog-short-hint = An item must be at least one frame long.
+k_edit-timeline-item-dialog-audio-from-label = Audio from (s)
+k_edit-timeline-item-dialog-audio-to-label = Audio to (s)
+k_edit-timeline-item-dialog-volume-label = Volume (%)
+k_edit-timeline-item-dialog-audio-hint = The range must lie within the file (0 to { $length } s) and end after it starts; the volume must be between 0 and 100 %.
 
 # src/app/components/entity-feature-animations/animation-group-controls/animation-group-controls.component.html
 k_animation-group-controls-stop-button = Stop animation

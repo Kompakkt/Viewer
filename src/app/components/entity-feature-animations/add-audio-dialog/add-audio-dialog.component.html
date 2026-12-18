@@ -1,0 +1,26 @@
+<h2>{{ 'k_add-audio-dialog-title' | fluent }}</h2>
+
+<k-input
+  type="url"
+  [label]="'k_add-audio-dialog-url-label' | fluent"
+  [value]="url()"
+  (valueChange)="url.set($event)"
+  (keydown.enter)="addUrl()"
+></k-input>
+<span class="hint">{{ 'k_add-audio-dialog-url-hint' | fluent }}</span>
+
+<span class="or">{{ 'k_add-audio-dialog-or' | fluent }}</span>
+
+<k-button type="outlined-primary" (click)="chooseFile()">
+  {{ 'k_add-audio-dialog-file-button' | fluent }}
+</k-button>
+<span class="hint">{{ 'k_add-audio-dialog-file-hint' | fluent }}</span>
+
+<k-button-row>
+  <k-button full-width type="solid-transparent" (click)="cancel()">
+    {{ 'k_add-audio-dialog-cancel-button' | fluent }}
+  </k-button>
+  <k-button full-width type="solid-primary" [disabled]="!validUrl()" (click)="addUrl()">
+    {{ 'k_add-audio-dialog-add-button' | fluent }}
+  </k-button>
+</k-button-row>

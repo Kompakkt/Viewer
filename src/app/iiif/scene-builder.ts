@@ -20,13 +20,13 @@ import {
 } from '@babylonjs/core';
 import type { IAnnotation, IEntitySettings } from '@kompakkt/common';
 import { minimalSettings } from '../../assets/settings/settings';
+import { AudioEngineService } from '../services/audio/audio-engine.service';
 import { BabylonService } from '../services/babylon/babylon.service';
 import type { RGB } from './color';
 import { hexToRgb } from './color';
 import { commentToAnnotation, perspectiveAlongNormal, perspectiveFromCamera } from './comments';
 import { pointToBabylon, pointToIIIF, type Vec3 } from './coordinates';
 import { createAudioEmitter, type AudioEmitter } from './audio-emitters';
-import { IIIFAudioEngineService } from './audio-engine.service';
 import type { ExportAudio, ExportCamera, ExportLight } from './exporter';
 import {
   createInteractionRunner,
@@ -286,7 +286,7 @@ export class IIIFSceneBuilderService {
   /** meshes whose click triggers an IIIF action (a click on them selects no object) */
   readonly triggerMeshes = signal<ReadonlySet<AbstractMesh>>(new Set());
   private babylon = inject(BabylonService);
-  private audioEngine = inject(IIIFAudioEngineService);
+  private audioEngine = inject(AudioEngineService);
   /** fov/near/far of a Babylon camera before a IIIF camera was applied to it */
   private cameraDefaults = new WeakMap<object, { fov: number; minZ: number; maxZ: number }>();
 

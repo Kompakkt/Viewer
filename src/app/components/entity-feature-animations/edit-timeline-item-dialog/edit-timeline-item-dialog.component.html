@@ -63,6 +63,48 @@
       [(checked)]="reverse"
     ></k-slide-toggle>
   }
+  @case ('audio') {
+    <k-input
+      [label]="'k_edit-timeline-item-dialog-start-label' | fluent"
+      type="number"
+      [min]="0"
+      [value]="'' + start()"
+      (valueChange)="setNumber(start, $event)"
+    ></k-input>
+    @if (audioLoaded) {
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-audio-from-label' | fluent"
+        type="number"
+        [min]="0"
+        [max]="audioLength"
+        [value]="'' + audioFrom()"
+        (valueChange)="setNumber(audioFrom, $event)"
+      ></k-input>
+      <k-input
+        [label]="'k_edit-timeline-item-dialog-audio-to-label' | fluent"
+        type="number"
+        [min]="0"
+        [max]="audioLength"
+        [value]="'' + audioTo()"
+        (valueChange)="setNumber(audioTo, $event)"
+      ></k-input>
+    }
+    <k-input
+      [label]="'k_edit-timeline-item-dialog-volume-label' | fluent"
+      type="number"
+      [min]="0"
+      [max]="100"
+      [value]="'' + volume()"
+      (valueChange)="setNumber(volume, $event)"
+    ></k-input>
+    @if (!validAudio()) {
+      <span class="hint">{{
+        'k_edit-timeline-item-dialog-audio-hint' | fluent: { length: audioLength }
+      }}</span>
+    } @else if (!fits()) {
+      <span class="hint">{{ 'k_edit-timeline-item-dialog-overlap-hint' | fluent }}</span>
+    }
+  }
   @case ('spacer') {
     @if (isIIIFSpacer) {
       <k-input

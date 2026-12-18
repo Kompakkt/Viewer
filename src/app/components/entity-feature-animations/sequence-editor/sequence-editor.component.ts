@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   computed,
   effect,
   ElementRef,
@@ -14,7 +15,15 @@ import {
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
 import { ProcessingService } from 'src/app/services/processing/processing.service';
 import { OverlayService } from 'src/app/services/overlay/overlay.service';
-import { SequenceEditorService, TimelineItem } from 'src/app/services/sequence-editor.service';
+import {
+  SequenceEditorService,
+  TimelineItem,
+  type AudioItem,
+  type AudioSource,
+  type TrackKind,
+} from 'src/app/services/sequence-editor.service';
+import { SequenceAudioService } from 'src/app/services/audio/sequence-audio.service';
+import { pickAudioFile } from 'src/app/services/audio/pick-audio-file';
 import { pxToUnits } from 'src/app/services/playback/playback-math';
 import { placeItem, snapStart, type Placed } from 'src/app/services/playback/track-math';
 import type { Edge } from 'src/app/services/playback/trim-math';
@@ -47,6 +56,7 @@ import {
   EditTimelineItemDialogComponent,
   type EditTimelineItemResult,
 } from '../edit-timeline-item-dialog/edit-timeline-item-dialog.component';
+import { AddAudioDialogComponent } from '../add-audio-dialog/add-audio-dialog.component';
 import { firstValueFrom } from 'rxjs';
 
 /** pointer movement before a press becomes a drag */
@@ -132,6 +142,9 @@ export class SequenceEditorComponent {
   #processing = inject(ProcessingService);
   service = inject(SequenceEditorService);
   playback = inject(PlaybackControllerService);
+  audio = inject(SequenceAudioService);
+  // a drag cut short by destroying the editor must not leave scrubbing on
+  #unscrub = inject(DestroyRef).onDestroy(() => this.playback.setScrubbing(false));
   isAnimationMode = computed(() => this.#overlay.sidenav()?.mode === 'animations');
   isVisible = computed(
     () =>
@@ -292,7 +305,40 @@ export class SequenceEditorComponent {
       this.#suppressClick = false;
       return;
     }
+    if (item.kind === 'audio' && this.audio.states().get(item.id)?.status === 'missing') {
+      void this.chooseMissingFile(item);
+    }
     this.service.selectItemById(item.id);
+  }
+
+  /** Adds a track of `kind` (the add-track buttons are only shown for Kompakkt sequences). */
+  addTrack(kind: TrackKind): void {
+    if (this.service.canAddTrack(kind)) this.service.addTimeline(kind);
+  }
+
+  /** Asks for a link or a local file and adds it as an audio item at the end of track `row`. */
+  async addAudio(row: number) {
+    const ref = this.#dialog.open<AddAudioDialogComponent, void, AudioSource | undefined>(
+      AddAudioDialogComponent,
+    );
+    const source = await firstValueFrom(ref.afterClosed());
+    if (source) this.service.addAudioItem(row, source);
+  }
+
+  /**
+   * A click on an item whose local file is missing asks for that file. The file is re-wrapped
+   * under the item's stored name so every item with that name uses it, even a renamed copy.
+   */
+  async chooseMissingFile(item: AudioItem) {
+    if (item.source.kind !== 'file') return;
+    const name = item.source.name;
+    const file = await pickAudioFile();
+    if (file) this.audio.setFile(name, file);
+  }
+
+  /** the volume of an audio item in whole percent */
+  volumePercent(item: AudioItem): number {
+    return Math.round(item.volume * 100);
   }
 
   onItemPointerDown(event: PointerEvent, item: TimelineItem): void {
@@ -343,15 +389,21 @@ export class SequenceEditorComponent {
       .elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>('.timeline[data-row]');
     const row = rowEl ? Number(rowEl.dataset['row']) : drag.row;
+    // a track that cannot hold the item (audio vs. animation) keeps it on its previous track
+    const item = this.service
+      .timelines()
+      .flat()
+      .find(it => it.id === drag.id);
+    const target = item && this.service.canHold(row, item) ? row : drag.row;
     let wanted = drag.startAtDown + units(dx);
     if (!event.shiftKey) {
       wanted = snapStart(wanted, drag.duration, this.#snapTargets(drag.id), units(SNAP_PX));
     }
-    const track = (this.service.timelines()[row] ?? []) as Placed[];
+    const track = (this.service.timelines()[target] ?? []) as Placed[];
     this.drag.set({
       ...drag,
       moved: true,
-      row,
+      row: target,
       start: placeItem(track, drag.duration, wanted, drag.id),
     });
   }
@@ -440,6 +492,11 @@ export class SequenceEditorComponent {
     const rect = rowEl.getBoundingClientRect();
     const x = event.clientX - rect.left - rowEl.clientLeft;
     this.seekTo(pxToUnits(x, this.#viewWidth(), this.unitsInView()));
+  }
+
+  /** The ruler's drag starts or ends: scrubbing is silent. */
+  scrubbing(on: boolean): void {
+    if (!this.isIIIF()) this.playback.setScrubbing(on);
   }
 
   /** Moves the playhead: frames for a normal sequence, seconds for the IIIF sequence. */

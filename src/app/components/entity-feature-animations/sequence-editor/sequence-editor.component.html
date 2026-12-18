@@ -137,13 +137,28 @@
 
     <div class="top-row-divider"></div>
   } @else {
+    <!-- a menu of track kinds; a kind whose last track is still empty is disabled -->
     <k-button
       icon-button
+      color="transparent"
       [tooltip]="'k_sequence-editor-add-timeline-tooltip' | fluent"
-      (click)="service.addTimeline()"
       [disabled]="!service.canAddTimeline()"
     >
       <mat-icon>playlist_add</mat-icon>
+      <k-menu [label]="'k_sequence-editor-add-track-button' | fluent">
+        <k-menu-option
+          [disabled]="service.canAddTrack('animation') ? undefined : ''"
+          (click)="addTrack('animation')"
+        >
+          {{ 'k_sequence-editor-add-animation-track' | fluent }}
+        </k-menu-option>
+        <k-menu-option
+          [disabled]="service.canAddTrack('audio') ? undefined : ''"
+          (click)="addTrack('audio')"
+        >
+          {{ 'k_sequence-editor-add-audio-track' | fluent }}
+        </k-menu-option>
+      </k-menu>
     </k-button>
 
     <k-button
@@ -260,6 +275,7 @@
       [fps]="playback.fps()"
       [label]="'k_sequence-editor-ruler-label' | fluent"
       (seek)="seekTo($event)"
+      (scrub)="scrubbing($event)"
     />
   }
   @if (isIIIF() && !iiifDuration()) {
@@ -275,8 +291,10 @@
       @if (isIIIF() && header.group) {
         <div class="iiif-group">{{ header.group | fluent }}</div>
       }
+      @let audioTrack = !isIIIF() && service.trackKinds()[$index] === 'audio';
       <div
         class="timeline"
+        [class.audio-track]="audioTrack"
         [attr.data-row]="$index"
         [style.min-width]="isIIIF() ? null : (rulerEnd() | framesToWidth: unitsInView())"
         (click)="onRowClick($event)"
@@ -284,9 +302,29 @@
         @if (isIIIF()) {
           <span class="iiif-row-label">{{ header.label }}</span>
         }
+        <!-- audio tracks: a header strip above the items, so it never covers one -->
+        @if (audioTrack) {
+          <span class="track-kind">
+            <mat-icon [tooltip]="'k_sequence-editor-audio-track-label' | fluent"
+              >volume_up</mat-icon
+            >
+            <k-button
+              icon-button
+              color="transparent"
+              [icon-size]="12"
+              [tooltip]="'k_sequence-editor-add-audio-tooltip' | fluent"
+              (click)="addAudio($index); $event.stopPropagation()"
+            >
+              <mat-icon>add</mat-icon>
+            </k-button>
+          </span>
+        }
         @if (timeline.length === 0) {
           <span class="timeline-empty-text">
-            {{ 'k_sequence-editor-timeline-empty' | fluent }}
+            {{
+              (audioTrack ? 'k_sequence-editor-audio-empty' : 'k_sequence-editor-timeline-empty')
+                | fluent
+            }}
           </span>
         } @else {
           @for (item of timeline; track item.id) {
@@ -402,6 +440,56 @@
                     }}</span>
                   </div>
                 }
+                @case ('audio') {
+                  @let state = audio.states().get(item.id);
+                  <div
+                    class="audio item placed"
+                    [class.selected]="item.id === service.selectedItem()?.id"
+                    [class.is-loading]="state?.status === 'loading'"
+                    [class.is-failed]="state?.status === 'failed'"
+                    [class.is-missing]="state?.status === 'missing'"
+                    [style.left]="item.start | framesToWidth: unitsInView()"
+                    [style.width]="item.duration | framesToWidth: unitsInView()"
+                    (click)="onItemClick(item)"
+                    tabindex="0"
+                    [class.dragging]="drag()?.id === item.id && drag()?.moved"
+                    [tooltip]="
+                      state?.status === 'failed'
+                        ? ('k_sequence-editor-audio-failed'
+                          | fluent: { reason: $any(state).reason })
+                        : state?.status === 'missing'
+                          ? ('k_sequence-editor-audio-missing' | fluent: { name: item.name })
+                          : state?.status === 'loading'
+                            ? ('k_sequence-editor-audio-loading' | fluent: { name: item.name })
+                            : ('k_sequence-editor-item-drag-tooltip' | fluent)
+                    "
+                    (pointerdown)="onItemPointerDown($event, item)"
+                    (pointermove)="onItemPointerMove($event)"
+                    (pointerup)="onItemPointerUp($event)"
+                    (pointercancel)="cancelDrag()"
+                    (lostpointercapture)="cancelDrag()"
+                    (keydown)="onItemKeyDown($event, item)"
+                  >
+                    <span class="trim-handle left" data-edge="left"></span>
+                    <span class="trim-handle right" data-edge="right"></span>
+                    <span class="badges">
+                      @if (state?.status === 'failed') {
+                        <mat-icon>warning</mat-icon>
+                      } @else if (state?.status === 'missing') {
+                        <mat-icon>help_outline</mat-icon>
+                      } @else if (state?.status === 'loading') {
+                        <mat-icon>hourglass_empty</mat-icon>
+                      }
+                      @if (item.volume !== 1) {
+                        <span class="volume-badge">{{
+                          'k_sequence-editor-audio-volume-badge'
+                            | fluent: { volume: volumePercent(item) }
+                        }}</span>
+                      }
+                    </span>
+                    <span class="title">{{ item.name }}</span>
+                  </div>
+                }
               }
             }
           }
@@ -452,9 +540,23 @@
     <!-- Hidden while the last track is empty: a disabled k-button looks enabled. -->
     @if (!isIIIF() && service.canAddTimeline()) {
       <div class="add-track">
-        <k-button type="outlined-primary" (click)="service.addTimeline()">
+        <k-button type="outlined-primary">
           <mat-icon>add</mat-icon>
           {{ 'k_sequence-editor-add-track-button' | fluent }}
+          <k-menu [label]="'k_sequence-editor-add-track-button' | fluent">
+            <k-menu-option
+              [disabled]="service.canAddTrack('animation') ? undefined : ''"
+              (click)="addTrack('animation')"
+            >
+              {{ 'k_sequence-editor-add-animation-track' | fluent }}
+            </k-menu-option>
+            <k-menu-option
+              [disabled]="service.canAddTrack('audio') ? undefined : ''"
+              (click)="addTrack('audio')"
+            >
+              {{ 'k_sequence-editor-add-audio-track' | fluent }}
+            </k-menu-option>
+          </k-menu>
         </k-button>
       </div>
     }
