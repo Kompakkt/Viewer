@@ -28,10 +28,12 @@
   (backdropClick)="close()"
 >
   <div class="color-field-popover">
-    <color-chrome
-      [color]="color()"
-      [disableAlpha]="disableAlpha()"
-      (onChange)="onPickerChange($event)"
-    />
+    @defer (on immediate) {
+      <app-color-picker
+        [color]="color()"
+        [disableAlpha]="disableAlpha()"
+        (pick)="onPickerChange($event)"
+      />
+    }
   </div>
 </ng-template>
