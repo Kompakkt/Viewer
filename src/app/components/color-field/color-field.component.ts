@@ -11,15 +11,15 @@ import {
 import { OverlayModule } from '@angular/cdk/overlay';
 import { CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { IColor } from '@kompakkt/common';
-import { ColorChromeModule } from 'ngx-color/chrome';
 import { TooltipDirective } from '@kompakkt/komponents';
 import { FluentPipe } from 'src/app/pipes/fluent.pipe';
+import { ColorPickerComponent } from './color-picker.component';
 
 @Component({
   selector: 'app-color-field',
   templateUrl: './color-field.component.html',
   styleUrls: ['./color-field.component.scss'],
-  imports: [OverlayModule, ColorChromeModule, TooltipDirective, FluentPipe],
+  imports: [OverlayModule, ColorPickerComponent, TooltipDirective, FluentPipe],
   host: {
     '(click)': 'toggle()',
   },

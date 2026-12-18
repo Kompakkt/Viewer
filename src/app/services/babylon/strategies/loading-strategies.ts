@@ -20,7 +20,6 @@ import {
   Vector3,
   VideoTexture,
 } from '@babylonjs/core';
-import '@babylonjs/loaders';
 import { createAudioClip } from '../../audio/audio-clip';
 import { AudioSpectrogram } from '../audio-spectrogram';
 import { IAudioContainer, IImageContainer, IVideoContainer } from '../container.interfaces';

@@ -31,7 +31,6 @@ import {
   WebGPUEngine,
   AxesViewer,
   CreateGround,
-  RegisterSceneLoaderPlugin,
   ISceneLoaderProgressEvent,
   StandardMaterial,
   Color3,
@@ -39,8 +38,7 @@ import {
   ShadowGenerator,
   Observable,
 } from '@babylonjs/core';
-// tslint:disable-next-line:no-import-side-effect
-import '@babylonjs/loaders';
+import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import { DracoDecoder } from '@babylonjs/core';
 import { RenderCanvasComponent } from '../../components/render-canvas/render-canvas.component';
 import { CameraHandlerService } from './camera-handler.service';
@@ -55,15 +53,15 @@ import {
   loadVideo,
 } from './strategies/loading-strategies';
 import { beforeAudioRender } from './strategies/render-strategies';
-import { EptImporter } from './importers/ept/ept-importer';
-import { CopcImporter } from './importers/copc/copc-importer';
+import { registerPointCloudImporters } from './importers/register-point-cloud-importers';
 import { LoadingScreenService } from './loadingscreen';
 import type { InspectorToken } from '@babylonjs/inspector';
 import { createOrbitGizmo } from './orbit-gizmo';
 import { SKYBOX_PRESETS } from './skyboxes';
 
-RegisterSceneLoaderPlugin(new CopcImporter());
-RegisterSceneLoaderPlugin(new EptImporter());
+// Loaders register by file extension only; each one is fetched on its first use.
+registerBuiltInLoaders();
+registerPointCloudImporters();
 
 // Self-hosted Draco decoder (src/assets/draco); absolute URLs required since the wrapper is importScripts'd inside a blob worker.
 const dracoAssetsUrl = new URL('assets/draco/', document.baseURI).href;
